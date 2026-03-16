@@ -1,0 +1,95 @@
+@import '../../styles/theme.wxss';
+
+.payment {
+  min-height: 100vh;
+  background-color: var(--color-bg-secondary);
+}
+
+.payment__body {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: var(--spacing-12);
+}
+
+/* ---- Amount ---- */
+
+.payment__amount-section {
+  text-align: center;
+  margin: var(--spacing-16) 0;
+}
+
+.payment__countdown {
+  display: block;
+  font-size: var(--font-size-xs);
+  color: var(--color-text-secondary);
+  letter-spacing: var(--letter-spacing-widest);
+  margin-bottom: var(--spacing-4);
+}
+
+.payment__amount {
+  display: block;
+  font-size: 60rpx;
+  font-weight: var(--font-weight-bold);
+  color: var(--color-text);
+}
+
+/* ---- Info Card ---- */
+
+.payment__info-card {
+  width: 100%;
+  background-color: var(--color-bg);
+  border: 2rpx solid var(--color-border);
+  padding: var(--spacing-8);
+  margin-bottom: var(--spacing-12);
+}
+
+.payment__info-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: var(--spacing-6) 0;
+  border-bottom: 2rpx solid var(--color-border-light);
+}
+
+.payment__info-row--last {
+  border-bottom: none;
+}
+
+.payment__info-label {
+  font-size: var(--font-size-xs);
+  color: var(--color-text-secondary);
+}
+
+.payment__info-value {
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-bold);
+  color: var(--color-text);
+}
+
+/* ---- Pay Button ---- */
+
+.payment__actions {
+  width: 100%;
+}
+
+.payment__pay-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--spacing-4);
+  background-color: #07C160;
+  padding: var(--spacing-8) 0;
+}
+
+.payment__pay-icon {
+  width: 32rpx;
+  height: 32rpx;
+}
+
+.payment__pay-text {
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-bold);
+  color: var(--color-text-inverse);
+  letter-spacing: var(--letter-spacing-widest);
+}

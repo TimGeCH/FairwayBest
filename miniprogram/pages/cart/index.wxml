@@ -1,0 +1,28 @@
+<view class="cart">
+  <view wx:if="{{isEmpty}}" class="cart__empty">
+    <view class="cart__empty-icon-box">
+      <image class="cart__empty-icon" src="/assets/icons/shopping-bag.svg" />
+    </view>
+    <text class="cart__empty-title">您的购物车为空</text>
+    <text class="cart__empty-subtitle">添加商品开始购物</text>
+    <button class="cart__empty-btn" bindtap="onGoShopping">去购物</button>
+  </view>
+
+  <view wx:else class="cart__content">
+    <view class="cart__header">
+      <text class="cart__title">购物车 ({{totalItems}})</text>
+    </view>
+    <view class="cart__list">
+      <cart-item wx:for="{{cartItems}}" wx:key="cartItemId"
+        item="{{item}}" bind:quantitychange="onQuantityChange" bind:remove="onRemoveItem" />
+    </view>
+
+    <view class="cart__bottom-bar">
+      <view class="cart__bottom-summary">
+        <text class="cart__bottom-label">小计</text>
+        <text class="cart__bottom-price">¥{{totalPriceDisplay}}</text>
+      </view>
+      <button class="cart__bottom-btn" bindtap="onCheckout">去结算</button>
+    </view>
+  </view>
+</view>

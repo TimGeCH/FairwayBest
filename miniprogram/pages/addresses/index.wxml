@@ -1,0 +1,48 @@
+<view class="addresses">
+  <page-header title="收货地址" />
+
+  <view class="addresses__list" wx:if="{{addresses.length > 0}}">
+    <view wx:for="{{addresses}}" wx:key="id" class="addresses__card">
+      <view class="addresses__card-top">
+        <view class="addresses__card-info">
+          <text class="addresses__card-name">{{item.name}}</text>
+          <text class="addresses__card-phone">{{item.phone}}</text>
+        </view>
+        <view wx:if="{{item.isDefault}}" class="addresses__card-tag">
+          <text class="addresses__card-tag-text">默认</text>
+        </view>
+      </view>
+
+      <text class="addresses__card-detail">{{item.province}} {{item.city}} {{item.district}} {{item.detail}}</text>
+
+      <view class="addresses__card-actions">
+        <view class="addresses__card-default" bindtap="onSetDefault" data-id="{{item.id}}">
+          <view class="addresses__radio {{item.isDefault ? 'addresses__radio--active' : ''}}"></view>
+          <text class="addresses__card-default-text">设为默认</text>
+        </view>
+        <view class="addresses__card-btns">
+          <view class="addresses__card-btn" bindtap="onEdit" data-index="{{index}}">
+            <image class="addresses__card-btn-icon" src="/assets/icons/edit.svg" />
+            <text class="addresses__card-btn-text">编辑</text>
+          </view>
+          <view class="addresses__card-btn" bindtap="onDelete" data-id="{{item.id}}">
+            <image class="addresses__card-btn-icon" src="/assets/icons/trash.svg" />
+            <text class="addresses__card-btn-text">删除</text>
+          </view>
+        </view>
+      </view>
+    </view>
+  </view>
+
+  <view wx:else class="addresses__empty">
+    <image class="addresses__empty-icon" src="/assets/icons/map-pin.svg" />
+    <text class="addresses__empty-text">暂无收货地址</text>
+  </view>
+
+  <view class="addresses__bottom">
+    <view class="addresses__add-btn" bindtap="onAdd">
+      <image class="addresses__add-icon" src="/assets/icons/plus.svg" />
+      <text class="addresses__add-text">新建收货地址</text>
+    </view>
+  </view>
+</view>

@@ -1,0 +1,36 @@
+.page-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 24rpx 32rpx;
+  background-color: #ffffff;
+  border-bottom: 2rpx solid #e5e7eb;
+  position: sticky;
+  top: 0;
+  z-index: 20;
+}
+
+.page-header__back {
+  width: 60rpx;
+  height: 60rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.page-header__back-icon {
+  width: 40rpx;
+  height: 40rpx;
+}
+
+.page-header__title {
+  font-size: 24rpx;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  color: #000000;
+  text-align: center;
+}
+
+.page-header__placeholder {
+  width: 60rpx;
+}

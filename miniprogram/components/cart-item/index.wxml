@@ -1,0 +1,32 @@
+<view class="cart-item">
+  <image
+    class="cart-item__image"
+    src="{{item.image}}"
+    mode="aspectFill"
+    lazy-load
+  />
+
+  <view class="cart-item__info">
+    <view class="cart-item__header">
+      <text class="cart-item__name">{{item.name}}</text>
+      <view class="cart-item__remove" bindtap="onRemove">
+        <text class="cart-item__remove-icon">×</text>
+      </view>
+    </view>
+
+    <text class="cart-item__category" wx:if="{{item.category}}">{{item.category}}</text>
+
+    <text
+      wx:if="{{item.variant}}"
+      class="cart-item__variant"
+    >规格: {{item.variant.name}}</text>
+
+    <view class="cart-item__footer">
+      <text class="cart-item__price">¥{{item.price}}</text>
+      <quantity-selector
+        quantity="{{item.quantity}}"
+        bind:change="onQuantityChange"
+      />
+    </view>
+  </view>
+</view>

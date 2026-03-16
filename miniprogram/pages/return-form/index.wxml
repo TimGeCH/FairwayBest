@@ -1,0 +1,47 @@
+<view class="return-form">
+  <page-header title="申请售后" />
+
+  <view class="return-form__body">
+    <view class="return-form__card return-form__product">
+      <view class="return-form__product-image">
+        <image class="return-form__product-img" src="https://images.unsplash.com/photo-1595341888016-a392ef81b7de?auto=format&fit=crop&q=80&w=400" mode="aspectFill" />
+      </view>
+      <view class="return-form__product-info">
+        <text class="return-form__product-name">FootJoy Pro|SL Spikeless Shoes</text>
+        <text class="return-form__product-variant">42码</text>
+      </view>
+    </view>
+
+    <view class="return-form__card">
+      <text class="return-form__card-title">售后类型</text>
+      <view class="return-form__type-btns">
+        <view class="return-form__type-btn {{returnType === 'refund' ? 'return-form__type-btn--active' : ''}}" bindtap="onTypeSelect" data-type="refund">仅退款</view>
+        <view class="return-form__type-btn {{returnType === 'return' ? 'return-form__type-btn--active' : ''}}" bindtap="onTypeSelect" data-type="return">退货退款</view>
+        <view class="return-form__type-btn {{returnType === 'exchange' ? 'return-form__type-btn--active' : ''}}" bindtap="onTypeSelect" data-type="exchange">换货</view>
+      </view>
+    </view>
+
+    <view class="return-form__card">
+      <text class="return-form__card-title">申请原因</text>
+      <picker mode="selector" range="{{reasons}}" bindchange="onReasonChange">
+        <view class="return-form__select">
+          <text class="return-form__select-text {{reason ? '' : 'return-form__select-text--placeholder'}}">{{reason || '请选择申请原因'}}</text>
+          <image class="return-form__select-arrow" src="/assets/icons/chevron-right.svg" />
+        </view>
+      </picker>
+
+      <text class="return-form__card-title return-form__card-title--mt">问题描述</text>
+      <textarea class="return-form__textarea" placeholder="请详细描述您遇到的问题，以便我们更好地为您处理" value="{{description}}" bindinput="onDescInput" />
+
+      <text class="return-form__card-title return-form__card-title--mt">上传凭证 (最多3张)</text>
+      <view class="return-form__upload-area" bindtap="onUpload">
+        <image class="return-form__upload-icon" src="/assets/icons/upload.svg" />
+        <text class="return-form__upload-text">上传图片</text>
+      </view>
+    </view>
+  </view>
+
+  <view class="return-form__bottom">
+    <view class="return-form__submit" bindtap="onSubmit">提交申请</view>
+  </view>
+</view>

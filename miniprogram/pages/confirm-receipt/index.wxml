@@ -1,0 +1,14 @@
+<view class="confirm-receipt">
+  <page-header title="确认收货" />
+
+  <view class="confirm-receipt__body">
+    <image class="confirm-receipt__icon" src="/assets/icons/check-circle.svg" />
+    <text class="confirm-receipt__title">确认已收到商品？</text>
+    <text class="confirm-receipt__desc">请确保您已收到商品，并且商品完好无损。\n确认收货后，订单将变更为已完成状态，货款将打给商家。</text>
+
+    <view class="confirm-receipt__actions">
+      <view class="confirm-receipt__btn confirm-receipt__btn--primary" bindtap="onConfirm">确认收货</view>
+      <view class="confirm-receipt__btn confirm-receipt__btn--outline" bindtap="onCancel">暂不确认</view>
+    </view>
+  </view>
+</view>

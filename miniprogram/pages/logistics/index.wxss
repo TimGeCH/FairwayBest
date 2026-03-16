@@ -1,0 +1,128 @@
+@import '../../styles/theme.wxss';
+
+.logistics {
+  min-height: 100vh;
+  background-color: var(--color-bg-secondary);
+}
+
+.logistics__body {
+  padding: var(--spacing-8);
+}
+
+/* ---- Carrier ---- */
+
+.logistics__carrier {
+  background-color: var(--color-bg);
+  border: 2rpx solid var(--color-border);
+  padding: var(--spacing-8);
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-8);
+  margin-bottom: var(--spacing-8);
+}
+
+.logistics__carrier-icon-wrap {
+  width: 96rpx;
+  height: 96rpx;
+  background-color: var(--color-bg-gray);
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.logistics__carrier-icon {
+  width: 48rpx;
+  height: 48rpx;
+}
+
+.logistics__carrier-name {
+  display: block;
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-bold);
+  color: var(--color-text);
+  margin-bottom: var(--spacing-2);
+}
+
+.logistics__carrier-code {
+  display: block;
+  font-size: var(--font-size-2xs);
+  color: var(--color-text-secondary);
+}
+
+/* ---- Timeline ---- */
+
+.logistics__timeline {
+  background-color: var(--color-bg);
+  border: 2rpx solid var(--color-border);
+  padding: var(--spacing-12);
+  position: relative;
+}
+
+.logistics__timeline-line {
+  position: absolute;
+  left: 60rpx;
+  top: var(--spacing-12);
+  bottom: var(--spacing-12);
+  width: 2rpx;
+  background-color: var(--color-border);
+}
+
+.logistics__timeline-item {
+  display: flex;
+  gap: var(--spacing-12);
+  margin-bottom: var(--spacing-16);
+  position: relative;
+}
+
+.logistics__timeline-item:last-child {
+  margin-bottom: 0;
+}
+
+.logistics__timeline-dot {
+  width: 16rpx;
+  height: 16rpx;
+  border-radius: 50%;
+  background-color: var(--color-text-placeholder);
+  flex-shrink: 0;
+  margin-top: 6rpx;
+  z-index: 1;
+}
+
+.logistics__timeline-dot--active {
+  background-color: var(--color-black);
+}
+
+.logistics__timeline-content {
+  flex: 1;
+}
+
+.logistics__timeline-title {
+  display: block;
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-bold);
+  color: var(--color-text-secondary);
+}
+
+.logistics__timeline-title--active {
+  color: var(--color-text);
+}
+
+.logistics__timeline-desc {
+  display: block;
+  font-size: var(--font-size-2xs);
+  color: var(--color-text-tertiary);
+  margin-top: var(--spacing-2);
+}
+
+.logistics__timeline-desc--active {
+  color: var(--color-text-muted);
+}
+
+.logistics__timeline-time {
+  display: block;
+  font-size: 18rpx;
+  color: var(--color-text-tertiary);
+  margin-top: var(--spacing-2);
+}

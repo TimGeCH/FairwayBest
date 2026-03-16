@@ -1,0 +1,34 @@
+@import '../../styles/theme.wxss';
+
+.quantity-selector {
+  display: flex;
+  align-items: center;
+  border: 2rpx solid var(--color-border);
+}
+
+.quantity-selector__btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 64rpx;
+  height: 64rpx;
+}
+
+.quantity-selector__btn--disabled {
+  opacity: 0.3;
+  pointer-events: none;
+}
+
+.quantity-selector__btn-text {
+  font-size: var(--font-size-base);
+  color: var(--color-text-secondary);
+  line-height: 1;
+}
+
+.quantity-selector__value {
+  width: 64rpx;
+  text-align: center;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+  color: var(--color-text);
+}

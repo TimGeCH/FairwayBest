@@ -1,0 +1,39 @@
+@import '../../styles/theme.wxss';
+
+.badge-tag {
+  display: inline-block;
+  padding: 4rpx 16rpx;
+  border-radius: 0;
+  line-height: var(--line-height-tight);
+}
+
+.badge-tag__text {
+  font-size: var(--font-size-2xs);
+  font-weight: var(--font-weight-bold);
+  letter-spacing: var(--letter-spacing-widest);
+  text-transform: uppercase;
+}
+
+.badge-tag--new {
+  background-color: var(--color-black);
+}
+
+.badge-tag--new .badge-tag__text {
+  color: var(--color-text-inverse);
+}
+
+.badge-tag--hot {
+  background-color: var(--color-white);
+}
+
+.badge-tag--hot .badge-tag__text {
+  color: var(--color-text);
+}
+
+.badge-tag--default {
+  background-color: var(--color-bg-gray);
+}
+
+.badge-tag--default .badge-tag__text {
+  color: var(--color-text);
+}

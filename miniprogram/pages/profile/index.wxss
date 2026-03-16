@@ -1,0 +1,194 @@
+@import '../../styles/theme.wxss';
+
+.profile {
+  min-height: 100vh;
+  background-color: var(--color-bg);
+  padding-bottom: calc(var(--tab-bar-height) + env(safe-area-inset-bottom) + 60rpx);
+}
+
+/* ---- Header ---- */
+
+.profile__header {
+  background-color: var(--color-black);
+  padding: 96rpx var(--spacing-12) var(--spacing-24);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--spacing-4);
+}
+
+.profile__avatar {
+  width: 160rpx;
+  height: 160rpx;
+  background-color: var(--color-white);
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: var(--spacing-4);
+}
+
+.profile__avatar-text {
+  font-size: var(--font-size-3xl);
+  font-weight: var(--font-weight-bold);
+  color: var(--color-text);
+  letter-spacing: var(--letter-spacing-widest);
+}
+
+.profile__name {
+  font-size: var(--font-size-xl);
+  font-weight: var(--font-weight-bold);
+  color: var(--color-text-inverse);
+  letter-spacing: var(--letter-spacing-widest);
+}
+
+.profile__phone {
+  font-size: var(--font-size-sm);
+  color: var(--color-text-tertiary);
+  letter-spacing: var(--letter-spacing-widest);
+}
+
+/* ---- Orders ---- */
+
+.profile__orders {
+  padding: var(--spacing-16) var(--spacing-10);
+  border-bottom: 2rpx solid var(--color-border);
+}
+
+.profile__orders-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: var(--spacing-12);
+}
+
+.profile__orders-title {
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-bold);
+  letter-spacing: var(--letter-spacing-widest);
+  color: var(--color-text);
+}
+
+.profile__orders-link {
+  font-size: var(--font-size-xs);
+  color: var(--color-text-secondary);
+  letter-spacing: var(--letter-spacing-widest);
+}
+
+.profile__orders-grid {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+}
+
+.profile__orders-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--spacing-4);
+}
+
+.profile__orders-icon-wrap {
+  position: relative;
+}
+
+.profile__orders-icon {
+  width: 48rpx;
+  height: 48rpx;
+}
+
+.profile__orders-badge {
+  position: absolute;
+  top: -8rpx;
+  right: -16rpx;
+  width: 32rpx;
+  height: 32rpx;
+  background-color: var(--color-black);
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.profile__orders-badge-text {
+  font-size: var(--font-size-2xs);
+  font-weight: var(--font-weight-bold);
+  color: var(--color-text-inverse);
+}
+
+.profile__orders-label {
+  font-size: var(--font-size-2xs);
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-text);
+  letter-spacing: var(--letter-spacing-widest);
+  text-align: center;
+}
+
+/* ---- Menu ---- */
+
+.profile__menu {
+  padding: var(--spacing-8) var(--spacing-10);
+}
+
+.profile__menu-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--spacing-10) 0;
+  border-bottom: 2rpx solid var(--color-border-light);
+}
+
+.profile__menu-item:last-child {
+  border-bottom: none;
+}
+
+.profile__menu-item-left {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-8);
+}
+
+.profile__menu-item-icon {
+  width: 36rpx;
+  height: 36rpx;
+}
+
+.profile__menu-item-name {
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+  letter-spacing: var(--letter-spacing-widest);
+  color: var(--color-text);
+}
+
+.profile__menu-item-arrow {
+  width: 32rpx;
+  height: 32rpx;
+}
+
+/* ---- Actions ---- */
+
+.profile__actions {
+  padding: 0 var(--spacing-10);
+}
+
+.profile__btn {
+  width: 100%;
+  padding: 32rpx 0;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-bold);
+  letter-spacing: var(--letter-spacing-widest);
+  text-align: center;
+}
+
+.profile__btn--primary {
+  background-color: var(--color-black);
+  color: var(--color-text-inverse);
+  margin-top: var(--spacing-16);
+}
+
+.profile__btn--outline {
+  background-color: var(--color-white);
+  color: var(--color-text);
+  border: 2rpx solid var(--color-black);
+  margin-top: var(--spacing-8);
+}

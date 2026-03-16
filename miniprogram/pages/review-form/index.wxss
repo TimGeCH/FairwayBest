@@ -1,0 +1,119 @@
+@import '../../styles/theme.wxss';
+
+.review-form {
+  min-height: 100vh;
+  background-color: var(--color-bg-secondary);
+  display: flex;
+  flex-direction: column;
+}
+
+.review-form__body {
+  flex: 1;
+  padding: var(--spacing-8);
+}
+
+.review-form__card {
+  background-color: var(--color-bg);
+  border: 2rpx solid var(--color-border);
+  padding: var(--spacing-8);
+}
+
+/* ---- Product ---- */
+
+.review-form__product {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-8);
+  padding-bottom: var(--spacing-12);
+  margin-bottom: var(--spacing-12);
+  border-bottom: 2rpx solid var(--color-border-light);
+}
+
+.review-form__product-image {
+  width: 128rpx;
+  height: 128rpx;
+  background-color: var(--color-bg-gray);
+  flex-shrink: 0;
+  overflow: hidden;
+}
+
+.review-form__product-img {
+  width: 100%;
+  height: 100%;
+}
+
+.review-form__product-name {
+  display: block;
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-bold);
+  color: var(--color-text);
+  margin-bottom: var(--spacing-2);
+}
+
+.review-form__product-variant {
+  font-size: var(--font-size-2xs);
+  color: var(--color-text-secondary);
+}
+
+/* ---- Rating ---- */
+
+.review-form__rating {
+  margin-bottom: var(--spacing-12);
+}
+
+.review-form__rating-label {
+  display: block;
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-bold);
+  color: var(--color-text);
+  margin-bottom: var(--spacing-6);
+}
+
+.review-form__stars {
+  display: flex;
+  gap: var(--spacing-4);
+}
+
+.review-form__star {
+  width: 56rpx;
+  height: 56rpx;
+}
+
+/* ---- Content ---- */
+
+.review-form__content-label {
+  display: block;
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-bold);
+  color: var(--color-text);
+  margin-bottom: var(--spacing-6);
+}
+
+.review-form__textarea {
+  width: 100%;
+  height: 200rpx;
+  border: 2rpx solid var(--color-border);
+  padding: var(--spacing-6);
+  font-size: var(--font-size-xs);
+  color: var(--color-text);
+  background-color: var(--color-bg-secondary);
+  box-sizing: border-box;
+}
+
+/* ---- Bottom ---- */
+
+.review-form__bottom {
+  padding: var(--spacing-8);
+  border-top: 2rpx solid var(--color-border);
+  background-color: var(--color-bg);
+}
+
+.review-form__submit {
+  background-color: var(--color-black);
+  color: var(--color-text-inverse);
+  text-align: center;
+  padding: var(--spacing-8) 0;
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-bold);
+  letter-spacing: var(--letter-spacing-widest);
+}

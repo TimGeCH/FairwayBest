@@ -1,0 +1,7 @@
+<view class="page-header">
+  <view class="page-header__back" bindtap="onBack">
+    <image class="page-header__back-icon" src="/assets/icons/arrow-left.svg" />
+  </view>
+  <text class="page-header__title">{{title}}</text>
+  <view class="page-header__placeholder"></view>
+</view>

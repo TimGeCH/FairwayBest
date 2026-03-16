@@ -1,0 +1,11 @@
+<view class="section-header">
+  <text class="section-header__title">{{title}}</text>
+  <view
+    wx:if="{{showMore}}"
+    class="section-header__more"
+    bindtap="onTapMore"
+  >
+    <text class="section-header__more-text">{{moreText}}</text>
+    <text class="section-header__more-arrow">></text>
+  </view>
+</view>

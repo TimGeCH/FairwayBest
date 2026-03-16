@@ -1,0 +1,85 @@
+/* ============================================
+ * FairwayBest Design System
+ * Minimalist Black & White Luxury Aesthetic
+ * ============================================ */
+
+page {
+  /* ---- Colors ---- */
+  --color-primary: #000000;
+  --color-primary-light: #333333;
+  --color-white: #ffffff;
+  --color-black: #000000;
+
+  --color-bg: #ffffff;
+  --color-bg-secondary: #f9fafb;
+  --color-bg-gray: #f3f4f6;
+
+  --color-text: #000000;
+  --color-text-secondary: #6b7280;
+  --color-text-tertiary: #9ca3af;
+  --color-text-placeholder: #d1d5db;
+  --color-text-inverse: #ffffff;
+  --color-text-muted: #374151;
+
+  --color-border: #e5e7eb;
+  --color-border-light: #f3f4f6;
+  --color-divider: #f3f4f6;
+
+  --color-success: #22c55e;
+  --color-wx-green: #22c55e;
+  --color-aud-blue: #2563eb;
+
+  /* ---- Typography ---- */
+  --font-size-2xs: 18rpx;
+  --font-size-xs: 20rpx;
+  --font-size-sm: 24rpx;
+  --font-size-base: 28rpx;
+  --font-size-md: 30rpx;
+  --font-size-lg: 32rpx;
+  --font-size-xl: 36rpx;
+  --font-size-2xl: 40rpx;
+  --font-size-3xl: 48rpx;
+  --font-size-4xl: 60rpx;
+
+  --font-weight-normal: 400;
+  --font-weight-medium: 500;
+  --font-weight-semibold: 600;
+  --font-weight-bold: 700;
+  --font-weight-extrabold: 800;
+
+  --line-height-tight: 1.2;
+  --line-height-snug: 1.375;
+  --line-height-normal: 1.5;
+  --line-height-relaxed: 1.625;
+
+  --letter-spacing-wide: 0.025em;
+  --letter-spacing-wider: 0.05em;
+  --letter-spacing-widest: 0.1em;
+  --letter-spacing-title: 0.2em;
+
+  /* ---- Spacing ---- */
+  --spacing-0: 0;
+  --spacing-1: 4rpx;
+  --spacing-1h: 6rpx;
+  --spacing-2: 8rpx;
+  --spacing-3: 12rpx;
+  --spacing-4: 16rpx;
+  --spacing-5: 20rpx;
+  --spacing-6: 24rpx;
+  --spacing-8: 32rpx;
+  --spacing-10: 40rpx;
+  --spacing-12: 48rpx;
+  --spacing-16: 64rpx;
+  --spacing-20: 80rpx;
+  --spacing-24: 96rpx;
+  --spacing-32: 128rpx;
+
+  /* ---- Z-index ---- */
+  --z-base: 1;
+  --z-dropdown: 10;
+  --z-sticky: 20;
+  --z-modal: 30;
+
+  /* ---- Layout ---- */
+  --tab-bar-height: 120rpx;
+}

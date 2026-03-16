@@ -1,0 +1,53 @@
+<view class="product-detail" wx:if="{{product}}">
+  <view class="product-detail__image-wrapper">
+    <image class="product-detail__image" src="{{product.image}}" mode="aspectFill" />
+    <view wx:if="{{product.isNew}}" class="product-detail__tag">
+      <text class="product-detail__tag-text">新品</text>
+    </view>
+  </view>
+
+  <view class="product-detail__info">
+    <view class="product-detail__info-top">
+      <text class="product-detail__category">{{product.category}}</text>
+      <view class="product-detail__favorite" bindtap="onToggleFavorite">
+        <text class="product-detail__favorite-icon">{{isFavorited ? '♥' : '♡'}}</text>
+      </view>
+    </view>
+    <text class="product-detail__name">{{product.name}}</text>
+    <text class="product-detail__price">¥{{displayPrice}}</text>
+
+    <view wx:if="{{product.variants && product.variants.length > 0}}" class="product-detail__variants">
+      <text class="product-detail__variants-title">规格</text>
+      <view class="product-detail__variants-list">
+        <view wx:for="{{product.variants}}" wx:key="name"
+          class="product-detail__variant {{selectedVariant.name === item.name ? 'product-detail__variant--active' : ''}}"
+          data-index="{{index}}" bindtap="onSelectVariant">
+          <text class="product-detail__variant-text {{selectedVariant.name === item.name ? 'product-detail__variant-text--active' : ''}}">{{item.name}}</text>
+        </view>
+      </view>
+    </view>
+
+    <view class="product-detail__meta">
+      <view class="product-detail__meta-tag"><text class="product-detail__meta-text">已售 100+</text></view>
+      <view class="product-detail__meta-tag"><text class="product-detail__meta-text">免运费</text></view>
+    </view>
+  </view>
+
+  <view class="product-detail__description">
+    <text class="product-detail__desc-title">商品描述</text>
+    <text class="product-detail__desc-text">{{product.description}}</text>
+    <image class="product-detail__desc-image" src="{{product.image}}" mode="widthFix" />
+  </view>
+
+  <view class="product-detail__spacer"></view>
+
+  <view class="product-detail__action-bar">
+    <view class="product-detail__action-cart" bindtap="onGoToCart">
+      <image class="product-detail__action-cart-icon" src="/assets/icons/shopping-cart-detail.svg" />
+      <view wx:if="{{cartCount > 0}}" class="product-detail__action-badge">
+        <text class="product-detail__action-badge-text">{{cartCount > 99 ? '99+' : cartCount}}</text>
+      </view>
+    </view>
+    <button class="product-detail__btn product-detail__btn--primary" bindtap="onBuyNow">立即购买</button>
+  </view>
+</view>

@@ -1,0 +1,64 @@
+@import '../styles/theme.wxss';
+
+.custom-tab-bar {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-around;
+  height: var(--tab-bar-height);
+  background-color: #ffffff;
+  border-top: 2rpx solid #e5e7eb;
+  padding-bottom: env(safe-area-inset-bottom);
+  box-sizing: content-box;
+}
+
+.custom-tab-bar__item {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  padding: 10rpx 0;
+}
+
+.custom-tab-bar__icon-wrapper {
+  position: relative;
+  width: 44rpx;
+  height: 44rpx;
+  margin-bottom: 6rpx;
+}
+
+.custom-tab-bar__icon {
+  width: 44rpx;
+  height: 44rpx;
+}
+
+.custom-tab-bar__badge {
+  position: absolute;
+  top: -10rpx;
+  right: -18rpx;
+  min-width: 28rpx;
+  height: 28rpx;
+  padding: 0 8rpx;
+  border-radius: 50%;
+  background-color: #000000;
+  color: #ffffff;
+  font-size: 18rpx;
+  font-weight: 700;
+  line-height: 28rpx;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.custom-tab-bar__label {
+  font-size: 20rpx;
+  color: #9ca3af;
+  letter-spacing: 0.05em;
+  line-height: 1;
+}
+
+.custom-tab-bar__label--active {
+  color: #000000;
+  font-weight: 600;
+}

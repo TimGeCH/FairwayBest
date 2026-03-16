@@ -1,0 +1,27 @@
+<view class="logistics">
+  <page-header title="查看物流" />
+
+  <view class="logistics__body">
+    <view class="logistics__carrier">
+      <view class="logistics__carrier-icon-wrap">
+        <image class="logistics__carrier-icon" src="/assets/icons/truck.svg" />
+      </view>
+      <view class="logistics__carrier-info">
+        <text class="logistics__carrier-name">顺丰速运</text>
+        <text class="logistics__carrier-code">运单号：SF1234567890123</text>
+      </view>
+    </view>
+
+    <view class="logistics__timeline">
+      <view class="logistics__timeline-line"></view>
+      <view wx:for="{{timeline}}" wx:key="index" class="logistics__timeline-item">
+        <view class="logistics__timeline-dot {{item.active ? 'logistics__timeline-dot--active' : ''}}"></view>
+        <view class="logistics__timeline-content">
+          <text class="logistics__timeline-title {{item.active ? 'logistics__timeline-title--active' : ''}}">{{item.title}}</text>
+          <text class="logistics__timeline-desc {{item.active ? 'logistics__timeline-desc--active' : ''}}">{{item.desc}}</text>
+          <text class="logistics__timeline-time">{{item.time}}</text>
+        </view>
+      </view>
+    </view>
+  </view>
+</view>

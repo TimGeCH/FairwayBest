@@ -1,0 +1,19 @@
+<view class="search-bar">
+  <view class="search-bar__input-wrap">
+    <view class="search-bar__icon">
+      <view class="search-bar__icon-circle"></view>
+      <view class="search-bar__icon-line"></view>
+    </view>
+    <input
+      class="search-bar__input"
+      type="text"
+      placeholder="{{placeholder}}"
+      placeholder-class="search-bar__placeholder"
+      value="{{value}}"
+      confirm-type="search"
+      bindinput="onInput"
+      bindconfirm="onConfirm"
+      bindfocus="onFocus"
+    />
+  </view>
+</view>

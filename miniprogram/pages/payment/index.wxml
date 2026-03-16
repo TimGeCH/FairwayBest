@@ -1,0 +1,28 @@
+<view class="payment">
+  <page-header title="收银台" />
+
+  <view class="payment__body">
+    <view class="payment__amount-section">
+      <text class="payment__countdown">支付剩余时间 14:59</text>
+      <text class="payment__amount">¥499.00</text>
+    </view>
+
+    <view class="payment__info-card">
+      <view class="payment__info-row">
+        <text class="payment__info-label">订单编号</text>
+        <text class="payment__info-value">ORD-20231015-03</text>
+      </view>
+      <view class="payment__info-row payment__info-row--last">
+        <text class="payment__info-label">收款方</text>
+        <text class="payment__info-value">FairwayBest</text>
+      </view>
+    </view>
+
+    <view class="payment__actions">
+      <view class="payment__pay-btn" bindtap="onPay">
+        <image class="payment__pay-icon" src="/assets/icons/credit-card.svg" />
+        <text class="payment__pay-text">微信支付</text>
+      </view>
+    </view>
+  </view>
+</view>

@@ -1,0 +1,69 @@
+<view class="orders">
+  <page-header title="我的订单" />
+
+  <view class="orders__search">
+    <view class="orders__search-wrap">
+      <image class="orders__search-icon" src="/assets/icons/category.svg" />
+      <input class="orders__search-input" placeholder="搜索订单编号、商品名称" placeholder-class="orders__search-placeholder" />
+    </view>
+  </view>
+
+  <view class="orders__tabs">
+    <view wx:for="{{tabs}}" wx:key="id"
+      class="orders__tab {{activeTab === item.id ? 'orders__tab--active' : ''}}"
+      data-id="{{item.id}}" bindtap="onTabTap">
+      <text class="orders__tab-text">{{item.label}}</text>
+      <view wx:if="{{activeTab === item.id}}" class="orders__tab-bar"></view>
+    </view>
+  </view>
+
+  <view class="orders__list" wx:if="{{filteredOrders.length > 0}}">
+    <view wx:for="{{filteredOrders}}" wx:key="id" class="orders__card">
+      <view class="orders__card-header">
+        <text class="orders__card-date">{{item.date}}</text>
+        <text class="orders__card-status {{item.status === 'pending_payment' ? 'orders__card-status--warn' : ''}}">{{item.statusLabel}}</text>
+      </view>
+
+      <view class="orders__card-items">
+        <view wx:for="{{item.items}}" wx:for-item="product" wx:for-index="pIdx" wx:key="pIdx" class="orders__product">
+          <view class="orders__product-image-wrap">
+            <image class="orders__product-image" src="{{product.image}}" mode="aspectFill" />
+          </view>
+          <view class="orders__product-info">
+            <text class="orders__product-name">{{product.name}}</text>
+            <text wx:if="{{product.variant}}" class="orders__product-variant">{{product.variant}}</text>
+            <view class="orders__product-bottom">
+              <text class="orders__product-price">¥{{product.priceDisplay}}</text>
+              <text class="orders__product-qty">x{{product.quantity}}</text>
+            </view>
+          </view>
+        </view>
+      </view>
+
+      <view class="orders__card-total">
+        <text class="orders__card-total-count">共 {{item.totalCount}} 件商品</text>
+        <text class="orders__card-total-price">实付款: ¥{{item.totalDisplay}}</text>
+      </view>
+
+      <view class="orders__card-actions">
+        <block wx:if="{{item.status === 'pending_payment'}}">
+          <view class="orders__btn orders__btn--outline" data-order="{{item}}" bindtap="onCancelOrder">取消订单</view>
+          <view class="orders__btn orders__btn--primary" data-order="{{item}}" bindtap="onPayNow">立即付款</view>
+        </block>
+        <block wx:if="{{item.status === 'pending_receipt'}}">
+          <view class="orders__btn orders__btn--outline" data-order="{{item}}" bindtap="onViewLogistics">查看物流</view>
+          <view class="orders__btn orders__btn--primary" data-order="{{item}}" bindtap="onConfirmReceipt">确认收货</view>
+        </block>
+        <block wx:if="{{item.status === 'pending_review'}}">
+          <view class="orders__btn orders__btn--outline" data-order="{{item}}" bindtap="onReturnForm">申请售后</view>
+          <view class="orders__btn orders__btn--outline-dark" data-order="{{item}}" bindtap="onReviewForm">评价商品</view>
+        </block>
+      </view>
+    </view>
+  </view>
+
+  <view wx:else class="orders__empty">
+    <image class="orders__empty-icon" src="/assets/icons/package.svg" />
+    <text class="orders__empty-text">暂无相关订单</text>
+  </view>
+</view>

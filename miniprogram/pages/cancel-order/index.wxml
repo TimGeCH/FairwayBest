@@ -1,0 +1,14 @@
+<view class="cancel-order">
+  <page-header title="取消订单" />
+
+  <view class="cancel-order__body">
+    <image class="cancel-order__icon" src="/assets/icons/alert-circle.svg" />
+    <text class="cancel-order__title">确定要取消订单吗？</text>
+    <text class="cancel-order__desc">订单取消后将无法恢复，如果您使用了优惠券，优惠券将退回您的账户。</text>
+
+    <view class="cancel-order__actions">
+      <view class="cancel-order__btn cancel-order__btn--primary" bindtap="onConfirm">确认取消</view>
+      <view class="cancel-order__btn cancel-order__btn--outline" bindtap="onBack">暂不取消</view>
+    </view>
+  </view>
+</view>

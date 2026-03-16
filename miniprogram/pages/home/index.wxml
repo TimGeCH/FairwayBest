@@ -1,0 +1,77 @@
+<view class="home">
+  <announcement-bar announcements="{{announcements}}" />
+
+  <view class="home__carousel">
+    <swiper
+      class="home__swiper"
+      autoplay
+      interval="{{4000}}"
+      circular
+      indicator-dots="{{false}}"
+      bindchange="onCarouselChange"
+      duration="{{700}}"
+    >
+      <swiper-item wx:for="{{carouselProducts}}" wx:key="id">
+        <view class="home__slide" data-id="{{item.id}}" bindtap="onCarouselTap">
+          <image class="home__slide-image" src="{{item.image}}" mode="aspectFill" />
+          <view class="home__slide-overlay">
+            <view class="home__slide-tag">
+              <text class="home__slide-tag-text">精选</text>
+            </view>
+            <text class="home__slide-name">{{item.name}}</text>
+            <text class="home__slide-price">¥{{item.price}}</text>
+          </view>
+        </view>
+      </swiper-item>
+    </swiper>
+    <view class="home__indicators">
+      <view
+        wx:for="{{carouselProducts}}"
+        wx:key="id"
+        class="home__indicator {{currentCarousel === index ? 'home__indicator--active' : ''}}"
+      ></view>
+    </view>
+  </view>
+
+  <view class="home__search">
+    <search-bar placeholder="搜索装备、服饰..." bind:focus="onSearchFocus" />
+  </view>
+
+  <view
+    wx:for="{{sections}}"
+    wx:key="filterKey"
+    class="home__section"
+  >
+    <section-header
+      title="{{item.title}}"
+      showMore
+      moreText="查看全部"
+      data-filterkey="{{item.filterKey}}"
+      bind:more="onViewMore"
+    />
+    <scroll-view
+      class="home__scroll"
+      scroll-x
+      enhanced
+      show-scrollbar="{{false}}"
+    >
+      <view class="home__scroll-inner">
+        <view
+          wx:for="{{item.products}}"
+          wx:for-item="product"
+          wx:key="id"
+          class="home__product-item"
+        >
+          <product-card
+            product="{{product}}"
+            cardStyle="vertical"
+            bind:tap="onProductTap"
+            bind:addcart="onAddCart"
+          />
+        </view>
+      </view>
+    </scroll-view>
+  </view>
+
+  <view class="home__bottom-spacer"></view>
+</view>

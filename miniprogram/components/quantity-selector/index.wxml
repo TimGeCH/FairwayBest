@@ -1,0 +1,15 @@
+<view class="quantity-selector">
+  <view
+    class="quantity-selector__btn {{quantity <= min ? 'quantity-selector__btn--disabled' : ''}}"
+    bindtap="onDecrease"
+  >
+    <text class="quantity-selector__btn-text">-</text>
+  </view>
+  <text class="quantity-selector__value">{{quantity}}</text>
+  <view
+    class="quantity-selector__btn {{quantity >= max ? 'quantity-selector__btn--disabled' : ''}}"
+    bindtap="onIncrease"
+  >
+    <text class="quantity-selector__btn-text">+</text>
+  </view>
+</view>

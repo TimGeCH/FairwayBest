@@ -1,0 +1,40 @@
+<view class="category">
+  <scroll-view class="category__sidebar" scroll-y enhanced show-scrollbar="{{false}}">
+    <view
+      wx:for="{{allCategories}}"
+      wx:key="id"
+      class="category__sidebar-item {{activeCategory === item.id ? 'category__sidebar-item--active' : ''}}"
+      data-id="{{item.id}}"
+      bindtap="onCategoryTap"
+    >
+      <view wx:if="{{activeCategory === item.id}}" class="category__sidebar-bar"></view>
+      <text class="category__sidebar-text {{activeCategory === item.id ? 'category__sidebar-text--active' : ''}}">
+        {{item.name}}
+      </text>
+    </view>
+  </scroll-view>
+
+  <scroll-view class="category__content" scroll-y enhanced show-scrollbar="{{false}}">
+    <text class="category__title">{{activeCategoryName}}</text>
+    <view class="category__grid">
+      <view
+        wx:for="{{filteredProducts}}"
+        wx:key="id"
+        class="category__grid-item"
+      >
+        <product-card
+          product="{{item}}"
+          cardStyle="vertical"
+          bind:tap="onProductTap"
+          bind:addcart="onAddCart"
+        />
+      </view>
+    </view>
+
+    <view wx:if="{{filteredProducts.length === 0}}" class="category__empty">
+      <text class="category__empty-text">未找到商品</text>
+    </view>
+
+    <view class="category__bottom-spacer"></view>
+  </scroll-view>
+</view>

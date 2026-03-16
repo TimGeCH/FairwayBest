@@ -1,0 +1,9 @@
+<view class="announcement-bar" wx:if="{{announcements.length > 0}}">
+  <swiper class="announcement-bar__swiper" vertical autoplay circular interval="{{3000}}" duration="{{500}}">
+    <swiper-item wx:for="{{announcements}}" wx:key="index">
+      <view class="announcement-bar__item">
+        <text class="announcement-bar__text">{{item}}</text>
+      </view>
+    </swiper-item>
+  </swiper>
+</view>

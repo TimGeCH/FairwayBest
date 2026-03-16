@@ -1,0 +1,175 @@
+@import '../../styles/theme.wxss';
+
+.addresses {
+  min-height: 100vh;
+  background-color: var(--color-bg-secondary);
+  padding-bottom: 160rpx;
+}
+
+.addresses__list {
+  padding: var(--spacing-8);
+}
+
+.addresses__card {
+  background-color: var(--color-bg);
+  border: 2rpx solid var(--color-border);
+  padding: var(--spacing-10);
+  margin-bottom: var(--spacing-8);
+}
+
+.addresses__card-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  margin-bottom: var(--spacing-6);
+}
+
+.addresses__card-info {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-6);
+}
+
+.addresses__card-name {
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-bold);
+  color: var(--color-text);
+}
+
+.addresses__card-phone {
+  font-size: var(--font-size-xs);
+  color: var(--color-text-secondary);
+}
+
+.addresses__card-tag {
+  background-color: var(--color-black);
+  padding: var(--spacing-1) var(--spacing-4);
+}
+
+.addresses__card-tag-text {
+  font-size: 18rpx;
+  font-weight: var(--font-weight-bold);
+  color: var(--color-text-inverse);
+  letter-spacing: var(--letter-spacing-widest);
+}
+
+.addresses__card-detail {
+  font-size: var(--font-size-xs);
+  color: var(--color-text-secondary);
+  line-height: var(--line-height-relaxed);
+  margin-bottom: var(--spacing-8);
+  display: block;
+}
+
+.addresses__card-actions {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding-top: var(--spacing-8);
+  border-top: 2rpx solid var(--color-border-light);
+}
+
+.addresses__card-default {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-4);
+}
+
+.addresses__radio {
+  width: 32rpx;
+  height: 32rpx;
+  border-radius: 50%;
+  border: 2rpx solid var(--color-border);
+  background-color: var(--color-bg);
+}
+
+.addresses__radio--active {
+  border-color: var(--color-black);
+  background-color: var(--color-black);
+}
+
+.addresses__card-default-text {
+  font-size: var(--font-size-2xs);
+  color: var(--color-text-secondary);
+  letter-spacing: var(--letter-spacing-widest);
+}
+
+.addresses__card-btns {
+  display: flex;
+  gap: var(--spacing-8);
+}
+
+.addresses__card-btn {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-2);
+}
+
+.addresses__card-btn-icon {
+  width: 28rpx;
+  height: 28rpx;
+}
+
+.addresses__card-btn-text {
+  font-size: var(--font-size-2xs);
+  color: var(--color-text-tertiary);
+  letter-spacing: var(--letter-spacing-widest);
+}
+
+/* ---- Empty ---- */
+
+.addresses__empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 256rpx 0;
+}
+
+.addresses__empty-icon {
+  width: 96rpx;
+  height: 96rpx;
+  opacity: 0.5;
+  margin-bottom: var(--spacing-8);
+}
+
+.addresses__empty-text {
+  font-size: var(--font-size-xs);
+  color: var(--color-text-tertiary);
+  letter-spacing: var(--letter-spacing-widest);
+}
+
+/* ---- Bottom ---- */
+
+.addresses__bottom {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  padding: var(--spacing-8);
+  padding-bottom: calc(var(--spacing-8) + env(safe-area-inset-bottom));
+  background-color: var(--color-bg);
+  border-top: 2rpx solid var(--color-border);
+  z-index: 20;
+}
+
+.addresses__add-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--spacing-4);
+  background-color: var(--color-black);
+  padding: var(--spacing-8) 0;
+}
+
+.addresses__add-icon {
+  width: 32rpx;
+  height: 32rpx;
+}
+
+.addresses__add-text {
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-bold);
+  color: var(--color-text-inverse);
+  letter-spacing: var(--letter-spacing-widest);
+}

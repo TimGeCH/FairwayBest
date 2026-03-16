@@ -1,0 +1,39 @@
+<view class="help">
+  <page-header title="帮助与客服" />
+
+  <view class="help__body">
+    <view class="help__contact">
+      <text class="help__section-title">联系我们</text>
+      <view class="help__contact-grid">
+        <view class="help__contact-card" bindtap="onOnlineService">
+          <image class="help__contact-icon" src="/assets/icons/message-circle.svg" />
+          <text class="help__contact-label">在线客服</text>
+          <text class="help__contact-sub">9:00 - 22:00</text>
+        </view>
+        <view class="help__contact-card" bindtap="onCallService">
+          <image class="help__contact-icon" src="/assets/icons/phone.svg" />
+          <text class="help__contact-label">电话客服</text>
+          <text class="help__contact-sub">400-123-4567</text>
+        </view>
+      </view>
+    </view>
+
+    <view class="help__faq">
+      <view class="help__faq-header">
+        <image class="help__faq-header-icon" src="/assets/icons/help-circle.svg" />
+        <text class="help__section-title">常见问题</text>
+      </view>
+      <view class="help__faq-list">
+        <view wx:for="{{faqs}}" wx:key="id" class="help__faq-item">
+          <view class="help__faq-question" bindtap="onToggleFaq" data-id="{{item.id}}">
+            <text class="help__faq-question-text">{{item.question}}</text>
+            <image class="help__faq-arrow {{openFaqId === item.id ? 'help__faq-arrow--open' : ''}}" src="/assets/icons/chevron-right.svg" />
+          </view>
+          <view class="help__faq-answer {{openFaqId === item.id ? 'help__faq-answer--open' : ''}}">
+            <text class="help__faq-answer-text">{{item.answer}}</text>
+          </view>
+        </view>
+      </view>
+    </view>
+  </view>
+</view>

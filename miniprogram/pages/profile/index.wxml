@@ -1,0 +1,52 @@
+<view class="profile">
+  <view class="profile__header">
+    <view class="profile__avatar">
+      <text class="profile__avatar-text">ZS</text>
+    </view>
+    <text class="profile__name">张三</text>
+    <text class="profile__phone">138****8000</text>
+  </view>
+
+  <view class="profile__orders">
+    <view class="profile__orders-top">
+      <text class="profile__orders-title">我的订单</text>
+      <text class="profile__orders-link" bindtap="onViewAllOrders">查看全部</text>
+    </view>
+    <view class="profile__orders-grid">
+      <view class="profile__orders-item" bindtap="onOrderTab" data-tab="pending_payment">
+        <image class="profile__orders-icon" src="/assets/icons/package.svg" />
+        <text class="profile__orders-label">待付款</text>
+      </view>
+      <view class="profile__orders-item" bindtap="onOrderTab" data-tab="pending_receipt">
+        <view class="profile__orders-icon-wrap">
+          <image class="profile__orders-icon" src="/assets/icons/truck.svg" />
+          <view class="profile__orders-badge"><text class="profile__orders-badge-text">1</text></view>
+        </view>
+        <text class="profile__orders-label">待收货</text>
+      </view>
+      <view class="profile__orders-item" bindtap="onOrderTab" data-tab="pending_review">
+        <image class="profile__orders-icon" src="/assets/icons/star.svg" />
+        <text class="profile__orders-label">待评价</text>
+      </view>
+      <view class="profile__orders-item" bindtap="onOrderTab" data-tab="returns">
+        <image class="profile__orders-icon" src="/assets/icons/refresh.svg" />
+        <text class="profile__orders-label">退换/售后</text>
+      </view>
+    </view>
+  </view>
+
+  <view class="profile__menu">
+    <view wx:for="{{menuItems}}" wx:key="id" class="profile__menu-item" bindtap="onMenuItemTap" data-url="{{item.url}}">
+      <view class="profile__menu-item-left">
+        <image class="profile__menu-item-icon" src="{{item.iconPath}}" />
+        <text class="profile__menu-item-name">{{item.label}}</text>
+      </view>
+      <image class="profile__menu-item-arrow" src="/assets/icons/chevron-right.svg" />
+    </view>
+  </view>
+
+  <view class="profile__actions">
+    <button class="profile__btn profile__btn--primary" bindtap="onViewAllOrders">管理后台</button>
+    <button class="profile__btn profile__btn--outline" bindtap="onLogout">退出登录</button>
+  </view>
+</view>
