@@ -1,8 +1,8 @@
 /**
  * Cloud database access layer - replaces mock-data.js
- * Products are fetched from the cloud database.
- * Non-product data (announcements, categories, etc.) uses static defaults
- * until those collections are populated.
+ *
+ * READ operations: direct database queries (fast, no cloud function overhead)
+ * WRITE operations: via productApi cloud function (admin privileges, validation)
  */
 
 var _db = null;
@@ -13,6 +13,23 @@ function _getDb() {
     _db = wx.cloud.database();
   }
   return _db;
+}
+
+function _callProductApi(action, data) {
+  return wx.cloud.callFunction({
+    name: 'productApi',
+    data: { action: action, data: data },
+  }).then(function (res) {
+    var result = res.result;
+    if (!result.success) {
+      throw new Error(result.errMsg || 'Cloud function error');
+    }
+    return result.data;
+  });
+}
+
+function _invalidateCache() {
+  _productCache = null;
 }
 
 function _fetchAll(collectionName) {
@@ -37,6 +54,8 @@ function _fetchAll(collectionName) {
     return [];
   });
 }
+
+// ── READ (direct database) ──────────────────────────────────────
 
 function getAllProducts(forceRefresh) {
   if (_productCache && !forceRefresh) {
@@ -73,6 +92,33 @@ function getProductById(id) {
       return p.id === numId || p.id === id || p._id === id;
     }) || null;
   });
+}
+
+// ── WRITE (via cloud function) ──────────────────────────────────
+
+function createProduct(data) {
+  return _callProductApi('create', data).then(function (result) {
+    _invalidateCache();
+    return result;
+  });
+}
+
+function updateProduct(data) {
+  return _callProductApi('update', data).then(function (result) {
+    _invalidateCache();
+    return result;
+  });
+}
+
+function deleteProduct(_id) {
+  return _callProductApi('delete', { _id: _id }).then(function (result) {
+    _invalidateCache();
+    return result;
+  });
+}
+
+function listProducts(params) {
+  return _callProductApi('list', params);
 }
 
 // Static fallback data for collections not yet in the database
@@ -129,12 +175,20 @@ var mockAddress = {
 };
 
 module.exports = {
+  // Read (direct database)
   getAllProducts: getAllProducts,
   getCarouselProducts: getCarouselProducts,
   getProductsByFilter: getProductsByFilter,
   getProductsByCategory: getProductsByCategory,
   getProductById: getProductById,
 
+  // Write (via cloud function)
+  createProduct: createProduct,
+  updateProduct: updateProduct,
+  deleteProduct: deleteProduct,
+  listProducts: listProducts,
+
+  // Static fallback data
   announcements: announcements,
   specialCategories: specialCategories,
   categories: categories,
