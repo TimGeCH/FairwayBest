@@ -66,14 +66,37 @@ async function callCloudFunction(fnName, body) {
 }
 
 // ── Batch Convert cloud:// to HTTPS ─────────────────────────────
+// Temp URLs are valid for max_age=7200s (2h). Cache for 90 min so we never
+// re-request the same fileID within a server session.
+
+const _urlCache = new Map(); // fileID → { url, expiresAt }
+const URL_CACHE_TTL = 90 * 60 * 1000; // 90 minutes
 
 async function getTempFileURLs(fileIdList) {
   if (!fileIdList || fileIdList.length === 0) return {};
 
+  const urlMap = {};
+  const toFetch = [];
+
+  for (const fid of fileIdList) {
+    const entry = _urlCache.get(fid);
+    if (entry && Date.now() < entry.expiresAt) {
+      urlMap[fid] = entry.url;
+    } else {
+      toFetch.push(fid);
+    }
+  }
+
+  if (toFetch.length === 0) {
+    console.log('[TempURL] All', fileIdList.length, 'URL(s) from cache — 0 downloads');
+    return urlMap;
+  }
+
+  console.log('[TempURL] Fetching', toFetch.length, 'new URL(s) (', fileIdList.length - toFetch.length, 'from cache)');
   const token = await getAccessToken();
   const url = `https://api.weixin.qq.com/tcb/batchdownloadfile?access_token=${token}`;
 
-  const fileList = fileIdList.map(fid => ({ fileid: fid, max_age: 7200 }));
+  const fileList = toFetch.map(fid => ({ fileid: fid, max_age: 7200 }));
   const res = await fetch(url, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -83,13 +106,14 @@ async function getTempFileURLs(fileIdList) {
   const data = await res.json();
   if (data.errcode && data.errcode !== 0) {
     console.error('[TempURL] Error:', data.errcode, data.errmsg);
-    return {};
+    return urlMap;
   }
 
-  const urlMap = {};
+  const expiresAt = Date.now() + URL_CACHE_TTL;
   (data.file_list || []).forEach(item => {
     if (item.status === 0) {
       urlMap[item.fileid] = item.download_url;
+      _urlCache.set(item.fileid, { url: item.download_url, expiresAt });
     }
   });
   return urlMap;

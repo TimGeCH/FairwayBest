@@ -9,10 +9,14 @@
  */
 
 var PRODUCTS_CACHE_KEY = 'fw_products_cache';
-var PRODUCTS_CACHE_TTL = 5 * 60 * 1000; // 5 minutes
+var PRODUCTS_CACHE_TTL = 30 * 60 * 1000; // 30 minutes (temp URLs valid 2h, so this is safe)
 
 var _db = null;
 var _productCache = null;
+
+// Separate URL cache: fileID → tempURL
+// Lives for the entire app session; avoids repeated getTempFileURL calls on every cache miss.
+var _urlCache = {};
 
 function _getDb() {
   if (!_db) {
@@ -40,44 +44,57 @@ function _invalidateCache() {
 }
 
 // ── Image URL resolution: cloud:// fileID → temp HTTPS URL ──────
+// Uses a session-level _urlCache so the same fileID is never re-requested
+// across multiple product-cache misses within one app session.
+
+function _applyUrlCache(products) {
+  return products.map(function (p) {
+    var np = Object.assign({}, p);
+    if (np.image && _urlCache[np.image]) np.image = _urlCache[np.image];
+    if (Array.isArray(np.detailImages)) {
+      np.detailImages = np.detailImages.map(function (fid) {
+        return _urlCache[fid] || fid;
+      });
+    }
+    return np;
+  });
+}
 
 function _resolveProductImages(products) {
-  var fileIDs = [];
+  // Collect only fileIDs not already in the URL cache
+  var toFetch = [];
   products.forEach(function (p) {
-    if (p.image && p.image.indexOf('cloud://') === 0) fileIDs.push(p.image);
+    if (p.image && p.image.indexOf('cloud://') === 0 && !_urlCache[p.image]) {
+      toFetch.push(p.image);
+    }
     if (Array.isArray(p.detailImages)) {
       p.detailImages.forEach(function (fid) {
-        if (fid && fid.indexOf('cloud://') === 0) fileIDs.push(fid);
+        if (fid && fid.indexOf('cloud://') === 0 && !_urlCache[fid]) toFetch.push(fid);
       });
     }
   });
 
-  if (fileIDs.length === 0) return Promise.resolve(products);
+  // Deduplicate
+  var unique = toFetch.filter(function (fid, i, arr) { return arr.indexOf(fid) === i; });
 
+  if (unique.length === 0) {
+    console.log('[cloud-data] all image URLs from cache — 0 downloads');
+    return Promise.resolve(_applyUrlCache(products));
+  }
+
+  console.log('[cloud-data] fetching ' + unique.length + ' new temp URL(s)');
   return new Promise(function (resolve) {
     wx.cloud.getTempFileURL({
-      fileList: fileIDs,
+      fileList: unique,
       success: function (res) {
-        var urlMap = {};
         (res.fileList || []).forEach(function (item) {
-          if (item.tempFileURL) urlMap[item.fileID] = item.tempFileURL;
+          if (item.tempFileURL) _urlCache[item.fileID] = item.tempFileURL;
         });
-        var resolved = products.map(function (p) {
-          var np = Object.assign({}, p);
-          if (np.image && urlMap[np.image]) np.image = urlMap[np.image];
-          if (Array.isArray(np.detailImages)) {
-            np.detailImages = np.detailImages.map(function (fid) {
-              return urlMap[fid] || fid;
-            });
-          }
-          return np;
-        });
-        console.log('[cloud-data] resolved ' + fileIDs.length + ' image URL(s)');
-        resolve(resolved);
+        resolve(_applyUrlCache(products));
       },
       fail: function (err) {
-        console.warn('[cloud-data] getTempFileURL failed, using raw fileIDs:', err);
-        resolve(products);
+        console.warn('[cloud-data] getTempFileURL failed:', err);
+        resolve(_applyUrlCache(products));
       },
     });
   });
