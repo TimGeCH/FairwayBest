@@ -1,6 +1,6 @@
-import { useState, useEffect, type FormEvent, type ChangeEvent } from 'react';
+import { useState, useEffect, useRef, useCallback, type FormEvent, type ChangeEvent } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { Plus, Trash2, ArrowLeft, Upload, X } from 'lucide-react';
+import { Plus, Trash2, ArrowLeft, X, GripVertical } from 'lucide-react';
 import ReactQuill from 'react-quill-new';
 import 'react-quill-new/dist/quill.snow.css';
 import {
@@ -10,6 +10,7 @@ import {
   updateProduct,
   uploadFile,
   deleteFiles,
+  resolveFileUrls,
   generateCloudPath,
   type Category,
   type Variant,
@@ -19,25 +20,42 @@ import { showToast } from '../utils/toast';
 
 interface ImageItem {
   file?: File;
-  preview: string;
-  fileID?: string;
+  preview: string;   // HTTPS URL for display
+  fileID?: string;   // cloud:// fileID (exists for uploaded/existing)
   isExisting: boolean;
 }
 
+// ── Quill toolbar — image button triggers custom handler ──────────
 const quillModules = {
-  toolbar: [
-    [{ header: [1, 2, false] }],
-    ['bold', 'italic', 'underline', 'strike', 'blockquote'],
-    [{ list: 'ordered' }, { list: 'bullet' }, { indent: '-1' }, { indent: '+1' }],
-    ['link', 'image'],
-    ['clean'],
-  ],
+  toolbar: {
+    container: [
+      [{ header: [1, 2, false] }],
+      ['bold', 'italic', 'underline', 'strike', 'blockquote'],
+      [{ list: 'ordered' }, { list: 'bullet' }, { indent: '-1' }, { indent: '+1' }],
+      ['link', 'image'],
+      ['clean'],
+    ],
+    // handlers wired up inside the component via quillRef
+  },
 };
+
+// Extract cloud:// fileIDs from HTML string
+function extractCloudIds(html: string): string[] {
+  const ids: string[] = [];
+  const re = /src="(cloud:\/\/[^"]+)"/g;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(html)) !== null) ids.push(m[1]);
+  return [...new Set(ids)];
+}
 
 export default function ProductForm() {
   const navigate = useNavigate();
   const { id: editId } = useParams<{ id: string }>();
   const isEditing = Boolean(editId);
+
+  const quillRef = useRef<ReactQuill>(null);
+  // Maps tempURL → fileID for images inserted via Quill during this session
+  const urlToFileId = useRef<Map<string, string>>(new Map());
 
   const [categories, setCategories] = useState<Category[]>([]);
   const [loading, setLoading] = useState(false);
@@ -54,13 +72,13 @@ export default function ProductForm() {
   const [isFeatured, setIsFeatured] = useState(false);
   const [variants, setVariants] = useState<Variant[]>([]);
 
-  // Image state
-  const [mainImage, setMainImage] = useState<ImageItem | null>(null);
-  const [detailImages, setDetailImages] = useState<ImageItem[]>([]);
+  // Multiple main images (replaces single mainImage)
+  const [mainImages, setMainImages] = useState<ImageItem[]>([]);
+  const [dragIndex, setDragIndex] = useState<number | null>(null);
 
-  // Original data for detecting changes during edit
   const [originalProduct, setOriginalProduct] = useState<Product | null>(null);
 
+  // ── Load categories ──────────────────────────────────────────────
   useEffect(() => {
     fetchCategories().then(res => {
       if (res.success && res.data.length > 0) {
@@ -70,84 +88,150 @@ export default function ProductForm() {
     });
   }, []);
 
+  // ── Load product for edit ────────────────────────────────────────
   useEffect(() => {
     if (!editId) return;
     setLoading(true);
-    fetchProduct(editId).then(res => {
-      if (res.success) {
-        const p = res.data;
-        setOriginalProduct(p);
-        setName(p.name);
-        setPrice(String(p.price));
-        setCategory(p.category);
-        setDescription(p.description || '');
-        setIsNew(p.isNew);
-        setIsHot(p.isHot);
-        setIsFeatured(p.isFeatured);
-        setVariants(p.variants || []);
+    fetchProduct(editId).then(async res => {
+      if (!res.success) return;
+      const p = res.data;
+      setOriginalProduct(p);
+      setName(p.name);
+      setPrice(String(p.price));
+      setCategory(p.category);
+      setIsNew(p.isNew);
+      setIsHot(p.isHot);
+      setIsFeatured(p.isFeatured);
+      setVariants(p.variants || []);
 
-        if (p.image) {
-          setMainImage({
-            preview: p.imageUrl || p.image,
-            fileID: p.image,
-            isExisting: true,
+      // Build mainImages from images[] or fall back to image
+      const fileIds: string[] = p.images && p.images.length > 0
+        ? p.images
+        : (p.image ? [p.image] : []);
+      const displayUrls: string[] = p.imageUrls && p.imageUrls.length > 0
+        ? p.imageUrls
+        : (p.imageUrl ? [p.imageUrl] : fileIds);
+      setMainImages(fileIds.map((fid, i) => ({
+        fileID: fid,
+        preview: displayUrls[i] || fid,
+        isExisting: true,
+      })));
+
+      // Resolve cloud:// srcs in description HTML for Quill display
+      let desc = p.description || '';
+      const cloudIds = extractCloudIds(desc);
+      if (cloudIds.length > 0) {
+        const urlRes = await resolveFileUrls(cloudIds);
+        if (urlRes.success) {
+          const map = urlRes.data;
+          cloudIds.forEach(fid => {
+            const tempUrl = map[fid];
+            if (tempUrl) {
+              urlToFileId.current.set(tempUrl, fid);
+              desc = desc.replaceAll(fid, tempUrl);
+            }
           });
         }
-
-        if (p.detailImages && p.detailImages.length > 0) {
-          setDetailImages(
-            p.detailImages.map((fid, i) => ({
-              preview: p.detailImageUrls?.[i] || fid,
-              fileID: fid,
-              isExisting: true,
-            })),
-          );
-        }
       }
+      setDescription(desc);
     }).finally(() => setLoading(false));
   }, [editId]);
 
-  function handleMainImageChange(e: ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    setMainImage({
-      file,
-      preview: URL.createObjectURL(file),
-      isExisting: false,
+  // ── Wire Quill image handler after editor mounts ─────────────────
+  const wireQuillImageHandler = useCallback(() => {
+    const editor = quillRef.current?.getEditor();
+    if (!editor) return;
+    const toolbar = editor.getModule('toolbar') as { addHandler: (name: string, fn: () => void) => void };
+    toolbar.addHandler('image', () => {
+      const input = document.createElement('input');
+      input.type = 'file';
+      input.accept = 'image/*';
+      input.click();
+      input.onchange = async () => {
+        const file = input.files?.[0];
+        if (!file) return;
+
+        const range = editor.getSelection(true);
+        editor.insertText(range.index, '⏳ 图片上传中...', 'user');
+        editor.setSelection(range.index + 8, 0);
+
+        const productId = originalProduct?.id ?? 'draft';
+        const cloudPath = generateCloudPath(productId, 'desc', file.name);
+        const uploadRes = await uploadFile(file, cloudPath);
+
+        editor.deleteText(range.index, 8);
+
+        if (uploadRes.success) {
+          const fileID = uploadRes.data.fileID;
+          // Get a temp display URL for the editor
+          const urlRes = await resolveFileUrls([fileID]);
+          const tempUrl = urlRes.success && urlRes.data[fileID]
+            ? urlRes.data[fileID]
+            : fileID;
+          urlToFileId.current.set(tempUrl, fileID);
+          editor.insertEmbed(range.index, 'image', tempUrl);
+          editor.setSelection(range.index + 1, 0);
+        } else {
+          editor.insertText(range.index, '[图片上传失败]', 'user');
+        }
+      };
     });
+  }, [originalProduct]);
+
+  // Re-wire handler when editor is ready or originalProduct changes
+  useEffect(() => {
+    // Small delay to ensure Quill is fully mounted
+    const t = setTimeout(wireQuillImageHandler, 300);
+    return () => clearTimeout(t);
+  }, [wireQuillImageHandler]);
+
+  // ── Description transform: replace temp URLs with fileIDs before save ──
+  function transformDescriptionForSave(html: string): string {
+    let result = html;
+    urlToFileId.current.forEach((fileID, tempUrl) => {
+      result = result.replaceAll(tempUrl, fileID);
+    });
+    return result;
   }
 
-  function handleDetailImagesChange(e: ChangeEvent<HTMLInputElement>) {
+  // ── Main image handlers ──────────────────────────────────────────
+  function handleMainImagesAdd(e: ChangeEvent<HTMLInputElement>) {
     const files = Array.from(e.target.files || []);
     const newItems: ImageItem[] = files.map(f => ({
       file: f,
       preview: URL.createObjectURL(f),
       isExisting: false,
     }));
-    setDetailImages(prev => [...prev, ...newItems]);
+    setMainImages(prev => [...prev, ...newItems]);
+    e.target.value = '';
   }
 
-  function removeMainImage() {
-    if (mainImage && !mainImage.isExisting) URL.revokeObjectURL(mainImage.preview);
-    setMainImage(null);
-  }
-
-  function removeDetailImage(index: number) {
-    setDetailImages(prev => {
+  function removeMainImage(index: number) {
+    setMainImages(prev => {
       const item = prev[index];
       if (item && !item.isExisting) URL.revokeObjectURL(item.preview);
       return prev.filter((_, i) => i !== index);
     });
   }
 
-  function handleAddVariant() {
-    setVariants(prev => [...prev, { name: '', price: 0 }]);
+  // Drag-and-drop reorder
+  function onDragStart(index: number) { setDragIndex(index); }
+  function onDragOver(e: React.DragEvent, index: number) {
+    e.preventDefault();
+    if (dragIndex === null || dragIndex === index) return;
+    setMainImages(prev => {
+      const next = [...prev];
+      const [moved] = next.splice(dragIndex, 1);
+      next.splice(index, 0, moved);
+      setDragIndex(index);
+      return next;
+    });
   }
+  function onDragEnd() { setDragIndex(null); }
 
-  function handleRemoveVariant(index: number) {
-    setVariants(prev => prev.filter((_, i) => i !== index));
-  }
-
+  // ── Variant handlers ─────────────────────────────────────────────
+  function handleAddVariant() { setVariants(prev => [...prev, { name: '', price: 0 }]); }
+  function handleRemoveVariant(index: number) { setVariants(prev => prev.filter((_, i) => i !== index)); }
   function handleVariantChange(index: number, field: keyof Variant, value: string | number) {
     setVariants(prev => {
       const updated = [...prev];
@@ -156,26 +240,26 @@ export default function ProductForm() {
     });
   }
 
+  // ── Submit ───────────────────────────────────────────────────────
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
     if (saving) return;
     setSaving(true);
 
     try {
+      const savedDescription = transformDescriptionForSave(description);
       const productData: Partial<Product> = {
         name,
         price: Number(price),
         category,
-        description,
+        description: savedDescription,
         isNew,
         isHot,
         isFeatured,
         variants,
       };
 
-      const hasNewImages =
-        (mainImage && !mainImage.isExisting && mainImage.file) ||
-        detailImages.some(d => !d.isExisting && d.file);
+      const hasNewImages = mainImages.some(img => !img.isExisting && img.file);
 
       if (isEditing && editId && originalProduct) {
         const docId = editId;
@@ -183,48 +267,35 @@ export default function ProductForm() {
         const savedName = name;
 
         if (hasNewImages) {
-          // Navigate immediately, upload in background
           navigate('/products');
           setSaving(false);
-          handleImageUploads(productId)
-            .then(async imageUpdates => {
-              await updateProduct(docId, { ...productData, ...imageUpdates });
-              showToast(`"${savedName}" 已更新`);
-            })
-            .catch(err => {
-              console.error('[ProductForm] background upload failed:', err);
-              showToast(`图片上传失败: ${err.message}`, 'error');
-            });
+          uploadMainImages(productId).then(async newFileIds => {
+            const allImages = buildFinalImagesArray(newFileIds);
+            await updateProduct(docId, { ...productData, images: allImages, image: allImages[0] || '' } as Partial<Product>);
+            showToast(`"${savedName}" 已更新`);
+          }).catch(err => showToast(`图片上传失败: ${err.message}`, 'error'));
         } else {
-          await updateProduct(docId, productData);
+          const allImages = buildFinalImagesArray([]);
+          await updateProduct(docId, { ...productData, images: allImages, image: allImages[0] || '' } as Partial<Product>);
           navigate('/products');
           setSaving(false);
           showToast(`"${savedName}" 已更新`);
         }
       } else {
-        // Create product doc first (fast)
         const createRes = await createProduct(productData);
         if (!createRes.success) throw new Error(createRes.errMsg || 'Failed to create');
         const docId = createRes.data._id;
         const productId = createRes.data.id;
         const savedName = name;
 
-        // Navigate immediately — user sees the list right away
         navigate('/products');
         setSaving(false);
 
         if (hasNewImages) {
-          handleImageUploads(productId)
-            .then(async imageUpdates => {
-              if (imageUpdates.image || (imageUpdates.detailImages && imageUpdates.detailImages.length > 0)) {
-                await updateProduct(docId, imageUpdates);
-              }
-              showToast(`"${savedName}" 上架成功`);
-            })
-            .catch(err => {
-              console.error('[ProductForm] background upload failed:', err);
-              showToast(`图片上传失败: ${err.message}`, 'error');
-            });
+          uploadMainImages(productId).then(async newFileIds => {
+            await updateProduct(docId, { images: newFileIds, image: newFileIds[0] || '' } as Partial<Product>);
+            showToast(`"${savedName}" 上架成功`);
+          }).catch(err => showToast(`图片上传失败: ${err.message}`, 'error'));
         } else {
           showToast(`"${savedName}" 上架成功`);
         }
@@ -236,71 +307,40 @@ export default function ProductForm() {
     }
   }
 
-  async function handleImageUploads(productId: number): Promise<Partial<Product>> {
-    const result: Partial<Product> = {};
-    const filesToDelete: string[] = [];
-
-    console.log('[handleImageUploads] START — productId:', productId);
-    console.log('[handleImageUploads] mainImage:', mainImage ? { isExisting: mainImage.isExisting, hasFile: !!mainImage.file, name: mainImage.file?.name } : null);
-    console.log('[handleImageUploads] detailImages count:', detailImages.length);
-
-    // Handle main image
-    if (mainImage && !mainImage.isExisting && mainImage.file) {
-      setUploadProgress('上传主图...');
-      const cloudPath = generateCloudPath(productId, 'main', mainImage.file.name);
-      console.log('[handleImageUploads] uploading main image to:', cloudPath);
-      const res = await uploadFile(mainImage.file, cloudPath);
-      console.log('[handleImageUploads] main image upload result:', res);
-      if (res.success) {
-        result.image = res.data.fileID;
-        if (isEditing && originalProduct?.image) {
-          filesToDelete.push(originalProduct.image);
-        }
-      }
-    } else if (!mainImage && isEditing && originalProduct?.image) {
-      result.image = '';
-      filesToDelete.push(originalProduct.image);
-    } else if (mainImage?.isExisting && mainImage.fileID) {
-      // Keep existing, no change needed
-    }
-
-    // Handle detail images
-    const newDetailFileIDs: string[] = [];
-    let detailIndex = 0;
-
-    for (const item of detailImages) {
+  // Upload all new main images in order, return their fileIDs
+  async function uploadMainImages(productId: number): Promise<string[]> {
+    const results: string[] = [];
+    let idx = 0;
+    for (const item of mainImages) {
       if (item.isExisting && item.fileID) {
-        newDetailFileIDs.push(item.fileID);
-      } else if (item.file) {
-        detailIndex++;
-        setUploadProgress(`上传详情图 ${detailIndex}...`);
-        const cloudPath = generateCloudPath(productId, 'detail', item.file.name);
-        console.log('[handleImageUploads] uploading detail image', detailIndex, 'to:', cloudPath);
+        results.push(item.fileID);
+      } else if (!item.isExisting && item.file) {
+        idx++;
+        setUploadProgress(`上传主图 ${idx}...`);
+        const cloudPath = generateCloudPath(productId, 'main', item.file.name);
         const res = await uploadFile(item.file, cloudPath);
-        console.log('[handleImageUploads] detail image', detailIndex, 'result:', res);
-        if (res.success) newDetailFileIDs.push(res.data.fileID);
+        if (res.success) results.push(res.data.fileID);
       }
     }
 
-    result.detailImages = newDetailFileIDs;
-
-    // Find removed existing detail images for cleanup
-    if (isEditing && originalProduct?.detailImages) {
-      originalProduct.detailImages.forEach(fid => {
-        if (!newDetailFileIDs.includes(fid)) filesToDelete.push(fid);
-      });
+    // Clean up removed existing images
+    if (originalProduct) {
+      const oldIds = originalProduct.images && originalProduct.images.length > 0
+        ? originalProduct.images
+        : (originalProduct.image ? [originalProduct.image] : []);
+      const toDelete = oldIds.filter(fid => !results.includes(fid));
+      if (toDelete.length > 0) deleteFiles(toDelete).catch(() => {});
     }
-
-    // Best-effort cleanup of old files
-    if (filesToDelete.length > 0) {
-      deleteFiles(filesToDelete).catch(err =>
-        console.warn('Failed to cleanup old files:', err),
-      );
-    }
-
-    return result;
+    return results;
   }
 
+  // Build final images array merging existing + new (for edit without new uploads)
+  function buildFinalImagesArray(newFileIds: string[]): string[] {
+    if (newFileIds.length > 0) return newFileIds;
+    return mainImages.filter(img => img.isExisting && img.fileID).map(img => img.fileID!);
+  }
+
+  // ── Render ───────────────────────────────────────────────────────
   if (loading) {
     return (
       <div className="flex items-center justify-center h-64">
@@ -325,7 +365,60 @@ export default function ProductForm() {
 
       <div className="bg-white border border-gray-200">
         <form onSubmit={handleSubmit} className="p-8 space-y-8">
-          {/* Name & Price */}
+
+          {/* ── 商品主图 (TOP) ── */}
+          <div className="space-y-3">
+            <div>
+              <label className="text-xs font-bold uppercase tracking-widest text-black">商品主图</label>
+              <p className="text-[10px] text-gray-400 uppercase tracking-widest mt-1">
+                拖拽图片可调整顺序 · 第一张为首图 · 存储至 product_images/{'{id}'}/main/
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-4">
+              {mainImages.map((item, index) => (
+                <div
+                  key={index}
+                  draggable
+                  onDragStart={() => onDragStart(index)}
+                  onDragOver={e => onDragOver(e, index)}
+                  onDragEnd={onDragEnd}
+                  className={`relative group cursor-grab active:cursor-grabbing transition-opacity ${dragIndex === index ? 'opacity-50' : ''}`}
+                >
+                  <div className="w-36 aspect-[4/5] bg-gray-100 border border-gray-200 overflow-hidden">
+                    <img src={item.preview} alt={`主图 ${index + 1}`} className="w-full h-full object-cover" />
+                  </div>
+                  {/* First image badge */}
+                  {index === 0 && (
+                    <div className="absolute top-0 left-0 bg-black text-white text-[9px] font-bold uppercase tracking-widest px-2 py-1">
+                      首图
+                    </div>
+                  )}
+                  {/* Drag handle */}
+                  <div className="absolute bottom-1 left-1/2 -translate-x-1/2 text-white opacity-0 group-hover:opacity-80 transition-opacity">
+                    <GripVertical size={16} />
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => removeMainImage(index)}
+                    className="absolute -top-2 -right-2 w-6 h-6 bg-black text-white flex items-center justify-center hover:bg-gray-700 transition-colors"
+                  >
+                    <X size={14} />
+                  </button>
+                </div>
+              ))}
+
+              {/* Add image button */}
+              <label className="flex items-center justify-center w-36 aspect-[4/5] border-2 border-dashed border-gray-300 cursor-pointer hover:border-black transition-colors group">
+                <div className="text-center">
+                  <Plus size={28} className="mx-auto text-gray-300 group-hover:text-gray-500 transition-colors mb-1" strokeWidth={1.5} />
+                  <span className="text-[9px] text-gray-400 uppercase tracking-widest font-bold">添加主图</span>
+                </div>
+                <input type="file" accept="image/*" multiple onChange={handleMainImagesAdd} className="hidden" />
+              </label>
+            </div>
+          </div>
+
+          {/* ── 名称 & 价格 ── */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
             <div className="space-y-2">
               <label className="text-xs font-bold uppercase tracking-widest text-black">商品名称</label>
@@ -351,7 +444,7 @@ export default function ProductForm() {
             </div>
           </div>
 
-          {/* Category */}
+          {/* ── 分类 ── */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
             <div className="space-y-2">
               <label className="text-xs font-bold uppercase tracking-widest text-black">主分类</label>
@@ -367,68 +460,7 @@ export default function ProductForm() {
             </div>
           </div>
 
-          {/* Main Image Upload */}
-          <div className="space-y-2">
-            <label className="text-xs font-bold uppercase tracking-widest text-black">商品主图</label>
-            <p className="text-[10px] text-gray-500 uppercase tracking-widest">
-              上传后存储至 product_images/{'{id}'}/main/
-            </p>
-            {mainImage ? (
-              <div className="relative inline-block">
-                <div className="w-40 aspect-[4/5] bg-gray-100 border border-gray-200 overflow-hidden">
-                  <img src={mainImage.preview} alt="主图预览" className="w-full h-full object-cover" />
-                </div>
-                <button
-                  type="button"
-                  onClick={removeMainImage}
-                  className="absolute -top-2 -right-2 w-6 h-6 bg-black text-white flex items-center justify-center hover:bg-gray-700 transition-colors"
-                >
-                  <X size={14} />
-                </button>
-              </div>
-            ) : (
-              <label className="flex items-center justify-center w-40 aspect-[4/5] border-2 border-dashed border-gray-300 cursor-pointer hover:border-black transition-colors">
-                <div className="text-center">
-                  <Upload size={24} className="mx-auto text-gray-400 mb-2" strokeWidth={1.5} />
-                  <span className="text-[10px] text-gray-500 uppercase tracking-widest font-bold">上传主图</span>
-                </div>
-                <input type="file" accept="image/*" onChange={handleMainImageChange} className="hidden" />
-              </label>
-            )}
-          </div>
-
-          {/* Detail Images Upload */}
-          <div className="space-y-2">
-            <label className="text-xs font-bold uppercase tracking-widest text-black">商品详情图</label>
-            <p className="text-[10px] text-gray-500 uppercase tracking-widest">
-              上传后存储至 product_images/{'{id}'}/detail/
-            </p>
-            <div className="flex flex-wrap gap-4">
-              {detailImages.map((item, index) => (
-                <div key={index} className="relative">
-                  <div className="w-28 aspect-square bg-gray-100 border border-gray-200 overflow-hidden">
-                    <img src={item.preview} alt={`详情图 ${index + 1}`} className="w-full h-full object-cover" />
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => removeDetailImage(index)}
-                    className="absolute -top-2 -right-2 w-6 h-6 bg-black text-white flex items-center justify-center hover:bg-gray-700 transition-colors"
-                  >
-                    <X size={14} />
-                  </button>
-                </div>
-              ))}
-              <label className="flex items-center justify-center w-28 aspect-square border-2 border-dashed border-gray-300 cursor-pointer hover:border-black transition-colors">
-                <div className="text-center">
-                  <Plus size={20} className="mx-auto text-gray-400 mb-1" strokeWidth={1.5} />
-                  <span className="text-[9px] text-gray-500 uppercase tracking-widest font-bold">添加</span>
-                </div>
-                <input type="file" accept="image/*" multiple onChange={handleDetailImagesChange} className="hidden" />
-              </label>
-            </div>
-          </div>
-
-          {/* Status Checkboxes */}
+          {/* ── 商品状态 ── */}
           <div className="space-y-4">
             <label className="text-xs font-bold uppercase tracking-widest text-black">商品状态 (多选)</label>
             <div className="flex flex-wrap gap-6">
@@ -447,21 +479,31 @@ export default function ProductForm() {
             </div>
           </div>
 
-          {/* Description */}
+          {/* ── 商品描述 (Quill with image upload) ── */}
           <div className="space-y-2">
-            <label className="text-xs font-bold uppercase tracking-widest text-black">商品描述</label>
+            <div>
+              <label className="text-xs font-bold uppercase tracking-widest text-black">商品描述</label>
+              <p className="text-[10px] text-gray-400 uppercase tracking-widest mt-1">
+                点击工具栏图片按钮可直接上传图片嵌入描述，图片存至 product_images/{'{'}{'{'}id{'}'}{'}'}/desc/
+              </p>
+            </div>
             <div className="border border-gray-200">
               <ReactQuill
+                ref={quillRef}
                 theme="snow"
                 value={description}
                 onChange={setDescription}
                 modules={quillModules}
-                className="h-64 mb-12"
+                className="h-72 mb-12"
+                onChangeSelection={() => {
+                  // Re-wire handler if editor was just mounted
+                  wireQuillImageHandler();
+                }}
               />
             </div>
           </div>
 
-          {/* Variants */}
+          {/* ── 商品规格 ── */}
           <div className="space-y-4 pt-4 border-t border-gray-200">
             <div className="flex justify-between items-center">
               <label className="text-xs font-bold uppercase tracking-widest text-black">商品规格 (可选)</label>
@@ -510,7 +552,7 @@ export default function ProductForm() {
             ))}
           </div>
 
-          {/* Submit */}
+          {/* ── 提交 ── */}
           <div className="pt-8 border-t border-gray-200 flex justify-end gap-4 items-center">
             {uploadProgress && (
               <span className="text-xs text-gray-500 uppercase tracking-widest font-bold animate-pulse">
@@ -532,6 +574,7 @@ export default function ProductForm() {
               {saving ? '保存中...' : '保存商品'}
             </button>
           </div>
+
         </form>
       </div>
     </div>

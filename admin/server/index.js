@@ -124,6 +124,9 @@ function collectCloudFileIds(products) {
   const items = Array.isArray(products) ? products : [products];
   items.forEach(p => {
     if (p.image && p.image.startsWith('cloud://')) ids.push(p.image);
+    if (Array.isArray(p.images)) {
+      p.images.forEach(fid => { if (fid && fid.startsWith('cloud://')) ids.push(fid); });
+    }
     if (Array.isArray(p.detailImages)) {
       p.detailImages.forEach(fid => {
         if (fid && fid.startsWith('cloud://')) ids.push(fid);
@@ -137,6 +140,9 @@ function applyTempURLs(products, urlMap) {
   const items = Array.isArray(products) ? products : [products];
   items.forEach(p => {
     if (p.image && urlMap[p.image]) p.imageUrl = urlMap[p.image];
+    if (Array.isArray(p.images)) {
+      p.imageUrls = p.images.map(fid => urlMap[fid] || fid);
+    }
     if (Array.isArray(p.detailImages)) {
       p.detailImageUrls = p.detailImages.map(fid => urlMap[fid] || fid);
     }
@@ -444,15 +450,19 @@ app.post('/api/delete-files', async (req, res) => {
   }
 });
 
-// ── Temp URLs ───────────────────────────────────────────────────
+// ── Resolve cloud:// fileIDs → temp HTTPS URLs ─────────────────
+// Used by the CMS editor to display cloud images in the Quill rich text editor.
 
-app.post('/api/temp-urls', async (req, res) => {
+app.post('/api/resolve-urls', async (req, res) => {
   try {
     const { fileIds } = req.body;
-    const urlMap = await getTempFileURLs(fileIds || []);
+    if (!Array.isArray(fileIds) || fileIds.length === 0) {
+      return res.json({ success: true, data: {} });
+    }
+    const urlMap = await getTempFileURLs(fileIds);
     res.json({ success: true, data: urlMap });
   } catch (err) {
-    console.error('[POST /api/temp-urls]', err.message);
+    console.error('[POST /api/resolve-urls]', err.message);
     res.status(500).json({ success: false, errMsg: err.message });
   }
 });

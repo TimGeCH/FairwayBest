@@ -15,9 +15,39 @@
   background-color: var(--color-bg-gray);
 }
 
+.product-detail__swiper {
+  width: 100%;
+  height: 938rpx;
+}
+
 .product-detail__image {
   width: 100%;
   height: 100%;
+}
+
+/* Swiper dots */
+.product-detail__dots {
+  position: absolute;
+  bottom: 20rpx;
+  left: 0;
+  right: 0;
+  display: flex;
+  flex-direction: row;
+  justify-content: center;
+  gap: 10rpx;
+}
+
+.product-detail__dot {
+  width: 12rpx;
+  height: 12rpx;
+  border-radius: 50%;
+  background-color: rgba(255, 255, 255, 0.5);
+}
+
+.product-detail__dot--active {
+  background-color: var(--color-text-inverse);
+  width: 28rpx;
+  border-radius: 6rpx;
 }
 
 .product-detail__tag {
@@ -171,11 +201,25 @@
   font-size: var(--font-size-sm);
   color: var(--color-text-secondary);
   line-height: var(--line-height-relaxed);
-  margin-bottom: var(--spacing-8);
 }
 
-.product-detail__desc-image {
+.product-detail__desc-rich {
+  display: block;
   width: 100%;
+  max-width: 100%;
+  /* Force all child content to stay within the container */
+  overflow: hidden;
+  word-break: break-word;
+  overflow-wrap: break-word;
+  font-size: var(--font-size-sm);
+  color: var(--color-text-secondary);
+  line-height: var(--line-height-relaxed);
+  /* Ensure images and tables inside rich-text don't overflow */
+  box-sizing: border-box;
+}
+
+.product-detail__desc-empty {
+  padding: var(--spacing-4) 0;
 }
 
 /* ---- Bottom Spacer ---- */

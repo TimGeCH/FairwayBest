@@ -106,12 +106,14 @@ async function createProduct(data) {
   const nextId = await getNextId();
   const now = db.serverDate();
 
+  const images = Array.isArray(data.images) ? data.images : (data.image ? [data.image] : []);
   const doc = {
     id: nextId,
     name: String(data.name).trim(),
     price: Number(data.price),
     category: String(data.category).trim(),
-    image: data.image || '',
+    images: images,
+    image: images[0] || '',           // backward compat: first image = primary
     detailImages: Array.isArray(data.detailImages) ? data.detailImages : [],
     description: data.description || '',
     inCarousel: Boolean(data.inCarousel),
@@ -138,7 +140,13 @@ async function updateProduct(data) {
   if (fields.name !== undefined) updateFields.name = String(fields.name).trim();
   if (fields.price !== undefined) updateFields.price = Number(fields.price);
   if (fields.category !== undefined) updateFields.category = String(fields.category).trim();
-  if (fields.image !== undefined) updateFields.image = fields.image;
+  if (fields.images !== undefined) {
+    const imgs = Array.isArray(fields.images) ? fields.images : [];
+    updateFields.images = imgs;
+    updateFields.image = imgs[0] || '';  // keep image in sync with images[0]
+  } else if (fields.image !== undefined) {
+    updateFields.image = fields.image;
+  }
   if (fields.detailImages !== undefined) updateFields.detailImages = Array.isArray(fields.detailImages) ? fields.detailImages : [];
   if (fields.description !== undefined) updateFields.description = fields.description;
   if (fields.inCarousel !== undefined) updateFields.inCarousel = Boolean(fields.inCarousel);

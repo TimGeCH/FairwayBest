@@ -4,9 +4,11 @@ export interface Product {
   name: string;
   price: number;
   category: string;
-  image: string;
-  imageUrl?: string;
-  detailImages: string[];
+  image: string;        // = images[0], kept for backward compat
+  imageUrl?: string;    // resolved temp URL for image
+  images?: string[];    // array of cloud:// fileIDs for main images
+  imageUrls?: string[]; // resolved temp URLs for images[]
+  detailImages?: string[];
   detailImageUrls?: string[];
   description: string;
   inCarousel: boolean;
@@ -150,9 +152,17 @@ export async function deleteFiles(fileIds: string[]): Promise<ApiResponse<{ dele
   });
 }
 
+export async function resolveFileUrls(fileIds: string[]): Promise<ApiResponse<Record<string, string>>> {
+  return request('/api/resolve-urls', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ fileIds }),
+  });
+}
+
 // ── Helpers ─────────────────────────────────────────────────────
 
-export function generateCloudPath(productId: number, type: 'main' | 'detail', filename: string): string {
+export function generateCloudPath(productId: number | string, type: 'main' | 'desc', filename: string): string {
   const ext = filename.split('.').pop() || 'jpg';
   const rand = Math.random().toString(36).slice(2, 8);
   const ts = Date.now();

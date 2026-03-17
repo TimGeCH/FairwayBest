@@ -170,6 +170,75 @@ function getProductById(id) {
   });
 }
 
+// Always fetches fresh from DB — used by product detail page to show latest data
+// (bypasses the products-list cache which may be stale after admin edits)
+function getProductByIdFresh(id) {
+  var numId = Number(id);
+  var query;
+  if (!isNaN(numId)) {
+    query = _getDb().collection('products').where({ id: numId }).limit(1).get()
+      .then(function (res) { return res.data || []; });
+  } else {
+    query = _getDb().collection('products').doc(id).get()
+      .then(function (res) { return res.data ? [res.data] : []; })
+      .catch(function () { return []; });
+  }
+  return query.then(function (products) {
+    if (products.length === 0) {
+      // Fallback to cached list
+      return getProductById(id);
+    }
+    return _resolveProductImages(products).then(function (resolved) {
+      return resolved[0] || null;
+    });
+  });
+}
+
+// Resolves cloud:// fileIDs inside an HTML string (description) to temp HTTPS URLs.
+// Also injects responsive inline styles so content wraps correctly inside <rich-text>.
+function resolveHtmlImages(html) {
+  if (!html) return Promise.resolve('');
+
+  var cloudPattern = /src="(cloud:\/\/[^"]+)"/g;
+  var toFetch = [];
+  var match;
+  while ((match = cloudPattern.exec(html)) !== null) {
+    var fid = match[1];
+    if (!_urlCache[fid]) toFetch.push(fid);
+  }
+
+  var unique = toFetch.filter(function (fid, i, arr) { return arr.indexOf(fid) === i; });
+
+  function applyToHtml(h) {
+    // Replace cloud:// with temp HTTPS URLs
+    var resolved = h.replace(/src="(cloud:\/\/[^"]+)"/g, function (_, fid) {
+      return 'src="' + (_urlCache[fid] || fid) + '"';
+    });
+    // Make all images responsive — prevents horizontal overflow in rich-text
+    resolved = resolved.replace(/<img([^>]*?)>/gi, function (_, attrs) {
+      // Remove any existing width/height attributes that force fixed size
+      var cleaned = attrs.replace(/\s*(width|height)\s*=\s*["']?[^"'\s>]*["']?/gi, '');
+      return '<img' + cleaned + ' style="max-width:100%;width:auto;height:auto;display:block;">';
+    });
+    return resolved;
+  }
+
+  if (unique.length === 0) return Promise.resolve(applyToHtml(html));
+
+  return new Promise(function (resolve) {
+    wx.cloud.getTempFileURL({
+      fileList: unique,
+      success: function (res) {
+        (res.fileList || []).forEach(function (item) {
+          if (item.tempFileURL) _urlCache[item.fileID] = item.tempFileURL;
+        });
+        resolve(applyToHtml(html));
+      },
+      fail: function () { resolve(applyToHtml(html)); },
+    });
+  });
+}
+
 // ── WRITE (via cloud function) ──────────────────────────────────
 
 function createProduct(data) {
@@ -281,6 +350,8 @@ module.exports = {
   getProductsByFilter: getProductsByFilter,
   getProductsByCategory: getProductsByCategory,
   getProductById: getProductById,
+  getProductByIdFresh: getProductByIdFresh,
+  resolveHtmlImages: resolveHtmlImages,
   getCategories: getCategories,
 
   // Write (via cloud function)
