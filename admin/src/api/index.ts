@@ -24,6 +24,7 @@ export interface Variant {
 }
 
 export interface Category {
+  _id?: string;
   id: number | string;
   name: string;
 }
@@ -101,6 +102,26 @@ export async function deleteProduct(id: string): Promise<ApiResponse<{ removed: 
 
 export async function fetchCategories(): Promise<ApiResponse<Category[]>> {
   return request('/api/categories');
+}
+
+export async function createCategory(name: string): Promise<ApiResponse<{ _id: string; id: number; name: string }>> {
+  return request('/api/categories', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name }),
+  });
+}
+
+export async function updateCategory(id: string, name: string): Promise<ApiResponse<{ updated: number }>> {
+  return request(`/api/categories/${id}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name }),
+  });
+}
+
+export async function deleteCategory(id: string): Promise<ApiResponse<{ removed: number }>> {
+  return request(`/api/categories/${id}`, { method: 'DELETE' });
 }
 
 // ── Stats ───────────────────────────────────────────────────────

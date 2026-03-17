@@ -1,20 +1,57 @@
-import { Outlet, NavLink } from 'react-router-dom';
-import { LayoutDashboard, Package, ShoppingCart, Users, Settings, PlusSquare } from 'lucide-react';
+import { useState, useEffect } from 'react';
+import { Outlet, NavLink, useLocation } from 'react-router-dom';
+import {
+  LayoutDashboard,
+  Package,
+  ShoppingCart,
+  Users,
+  Settings,
+  ChevronDown,
+  List,
+  PlusSquare,
+  Tag,
+  CheckCircle,
+  XCircle,
+} from 'lucide-react';
+import { subscribeToast } from '../utils/toast';
 
-const navItems = [
-  { to: '/', icon: <LayoutDashboard size={18} strokeWidth={1.5} />, label: '仪表盘', end: true },
-  { to: '/products', icon: <Package size={18} strokeWidth={1.5} />, label: '商品管理', end: false },
-  { to: '/add-product', icon: <PlusSquare size={18} strokeWidth={1.5} />, label: '上架商品', end: false },
-  { to: '/orders', icon: <ShoppingCart size={18} strokeWidth={1.5} />, label: '订单管理', end: false },
-  { to: '/users', icon: <Users size={18} strokeWidth={1.5} />, label: '客户管理', end: false },
-  { to: '/settings', icon: <Settings size={18} strokeWidth={1.5} />, label: '设置', end: false },
-];
+interface ToastItem {
+  id: number;
+  text: string;
+  type: 'success' | 'error';
+}
+
+const PRODUCT_ROUTES = ['/products', '/add-product', '/edit-product', '/categories'];
 
 export default function AdminLayout() {
+  const location = useLocation();
+  const isOnProductSection = PRODUCT_ROUTES.some(r => location.pathname.startsWith(r));
+  const [productMenuOpen, setProductMenuOpen] = useState(isOnProductSection);
+  const [toasts, setToasts] = useState<ToastItem[]>([]);
+
+  useEffect(() => {
+    return subscribeToast(({ text, type }) => {
+      const id = Date.now();
+      setToasts(prev => [...prev, { id, text, type }]);
+      setTimeout(() => setToasts(prev => prev.filter(t => t.id !== id)), 4500);
+    });
+  }, []);
+
+  const subNavLinkClass = ({ isActive }: { isActive: boolean }) =>
+    `flex items-center gap-3 pl-11 pr-4 py-2.5 transition-colors text-xs uppercase tracking-widest font-bold ${
+      isActive ? 'bg-black text-white' : 'text-gray-500 hover:bg-gray-100 hover:text-black'
+    }`;
+
+  const topNavLinkClass = ({ isActive }: { isActive: boolean }) =>
+    `flex items-center gap-3 px-4 py-3 transition-colors text-xs uppercase tracking-widest font-bold ${
+      isActive ? 'bg-black text-white' : 'text-gray-500 hover:bg-gray-100 hover:text-black'
+    }`;
+
   return (
     <div className="flex h-screen bg-gray-50 font-sans">
       {/* Sidebar */}
       <aside className="w-64 bg-white border-r border-gray-200 flex flex-col">
+        {/* Logo */}
         <div className="p-6 flex items-center gap-3 border-b border-gray-200">
           <div className="w-8 h-8 bg-black flex items-center justify-center text-white font-bold uppercase tracking-widest">
             G
@@ -23,23 +60,66 @@ export default function AdminLayout() {
         </div>
 
         <nav className="flex-1 p-4 space-y-1 overflow-y-auto">
-          {navItems.map((item) => (
-            <NavLink
-              key={item.to}
-              to={item.to}
-              end={item.end}
-              className={({ isActive }) =>
-                `flex items-center gap-3 px-4 py-3 transition-colors text-xs uppercase tracking-widest font-bold ${
-                  isActive
-                    ? 'bg-black text-white'
-                    : 'text-gray-500 hover:bg-gray-100 hover:text-black'
-                }`
-              }
+          {/* 仪表盘 */}
+          <NavLink to="/" end className={topNavLinkClass}>
+            <LayoutDashboard size={18} strokeWidth={1.5} />
+            仪表盘
+          </NavLink>
+
+          {/* 商品管理 — 折叠父项 */}
+          <div>
+            <button
+              onClick={() => setProductMenuOpen(prev => !prev)}
+              className={`w-full flex items-center gap-3 px-4 py-3 transition-colors text-xs uppercase tracking-widest font-bold ${
+                isOnProductSection && !productMenuOpen
+                  ? 'bg-black text-white'
+                  : 'text-gray-500 hover:bg-gray-100 hover:text-black'
+              }`}
             >
-              {item.icon}
-              {item.label}
-            </NavLink>
-          ))}
+              <Package size={18} strokeWidth={1.5} />
+              <span className="flex-1 text-left">商品管理</span>
+              <ChevronDown
+                size={14}
+                strokeWidth={2}
+                className={`transition-transform duration-200 ${productMenuOpen ? 'rotate-180' : ''}`}
+              />
+            </button>
+
+            {productMenuOpen && (
+              <div className="mt-1 space-y-0.5">
+                <NavLink to="/products" end className={subNavLinkClass}>
+                  <List size={15} strokeWidth={1.5} />
+                  商品列表
+                </NavLink>
+                <NavLink to="/add-product" className={subNavLinkClass}>
+                  <PlusSquare size={15} strokeWidth={1.5} />
+                  上架商品
+                </NavLink>
+                <NavLink to="/categories" className={subNavLinkClass}>
+                  <Tag size={15} strokeWidth={1.5} />
+                  分类管理
+                </NavLink>
+              </div>
+            )}
+          </div>
+
+          {/* 订单管理 */}
+          <NavLink to="/orders" className={topNavLinkClass}>
+            <ShoppingCart size={18} strokeWidth={1.5} />
+            订单管理
+          </NavLink>
+
+          {/* 客户管理 */}
+          <NavLink to="/users" className={topNavLinkClass}>
+            <Users size={18} strokeWidth={1.5} />
+            客户管理
+          </NavLink>
+
+          {/* 设置 */}
+          <NavLink to="/settings" className={topNavLinkClass}>
+            <Settings size={18} strokeWidth={1.5} />
+            设置
+          </NavLink>
         </nav>
 
         <div className="p-4 border-t border-gray-200">
@@ -64,6 +144,27 @@ export default function AdminLayout() {
           <Outlet />
         </div>
       </main>
+
+      {/* Toast notifications — fixed bottom-right */}
+      <div className="fixed bottom-6 right-6 flex flex-col gap-3 z-50 pointer-events-none">
+        {toasts.map(t => (
+          <div
+            key={t.id}
+            className={`flex items-center gap-3 px-5 py-3.5 border text-xs font-bold uppercase tracking-widest shadow-lg pointer-events-auto
+              animate-[slideIn_0.25s_ease-out]
+              ${t.type === 'success'
+                ? 'bg-white border-black text-black'
+                : 'bg-black border-black text-white'
+              }`}
+          >
+            {t.type === 'success'
+              ? <CheckCircle size={16} strokeWidth={2} className="shrink-0" />
+              : <XCircle size={16} strokeWidth={2} className="shrink-0" />
+            }
+            <span>{t.text}</span>
+          </div>
+        ))}
+      </div>
     </div>
   );
 }

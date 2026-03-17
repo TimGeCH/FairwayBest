@@ -3,6 +3,7 @@ import AdminLayout from './pages/AdminLayout';
 import Dashboard from './pages/Dashboard';
 import Products from './pages/Products';
 import ProductForm from './pages/ProductForm';
+import Categories from './pages/Categories';
 import Orders from './pages/Orders';
 import Users from './pages/Users';
 import Settings from './pages/Settings';
@@ -16,6 +17,7 @@ export default function App() {
           <Route path="products" element={<Products />} />
           <Route path="add-product" element={<ProductForm />} />
           <Route path="edit-product/:id" element={<ProductForm />} />
+          <Route path="categories" element={<Categories />} />
           <Route path="orders" element={<Orders />} />
           <Route path="users" element={<Users />} />
           <Route path="settings" element={<Settings />} />

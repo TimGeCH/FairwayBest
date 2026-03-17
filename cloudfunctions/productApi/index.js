@@ -22,6 +22,12 @@ exports.main = async (event, context) => {
         return await deleteProduct(data);
       case 'getCategories':
         return await getCategories();
+      case 'createCategory':
+        return await createCategory(data);
+      case 'updateCategory':
+        return await updateCategory(data);
+      case 'deleteCategory':
+        return await deleteCategory(data);
       case 'getStats':
         return await getStats();
       case 'deleteFiles':
@@ -197,6 +203,70 @@ async function getCategories() {
     return { id: index + 1, name: name };
   });
   return ok(categories);
+}
+
+// ── Create Category ─────────────────────────────────────────────
+
+async function createCategory(data) {
+  if (!data || !String(data.name || '').trim()) return fail('name is required');
+
+  const name = String(data.name).trim();
+
+  const existing = await db.collection('categories').where({ name: name }).get();
+  if (existing.data.length > 0) return fail('Category "' + name + '" already exists');
+
+  const countRes = await db.collection('categories').count();
+  const nextId = countRes.total + 1;
+  const now = db.serverDate();
+
+  const res = await db.collection('categories').add({
+    data: {
+      id: nextId,
+      name: name,
+      createdAt: now,
+      updatedAt: now,
+    },
+  });
+  return ok({ _id: res._id, id: nextId, name: name });
+}
+
+// ── Update Category ─────────────────────────────────────────────
+
+async function updateCategory(data) {
+  if (!data || !data._id) return fail('Missing _id');
+  if (!String(data.name || '').trim()) return fail('name is required');
+
+  const name = String(data.name).trim();
+
+  const existing = await db.collection('categories').where({ name: name }).get();
+  if (existing.data.length > 0 && existing.data[0]._id !== data._id) {
+    return fail('Category "' + name + '" already exists');
+  }
+
+  const res = await db.collection('categories').doc(data._id).update({
+    data: { name: name, updatedAt: db.serverDate() },
+  });
+  return ok({ updated: res.stats.updated });
+}
+
+// ── Delete Category ─────────────────────────────────────────────
+
+async function deleteCategory(data) {
+  if (!data || !data._id) return fail('Missing _id');
+
+  const doc = await db.collection('categories').doc(data._id).get();
+  const catName = doc.data && doc.data.name;
+
+  const productsUsing = catName
+    ? await db.collection('products').where({ category: catName }).count()
+    : { total: 0 };
+
+  if (productsUsing.total > 0) {
+    return fail('Cannot delete: ' + productsUsing.total + ' products use this category');
+  }
+
+  const res = await db.collection('categories').doc(data._id).remove();
+  return ok({ removed: res.stats.removed });
 }
 
 // ── Get Stats ───────────────────────────────────────────────────

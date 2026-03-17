@@ -15,6 +15,7 @@ import {
   type Variant,
   type Product,
 } from '../api';
+import { showToast } from '../utils/toast';
 
 interface ImageItem {
   file?: File;
@@ -172,38 +173,66 @@ export default function ProductForm() {
         variants,
       };
 
-      let productId: number;
-      let docId: string;
+      const hasNewImages =
+        (mainImage && !mainImage.isExisting && mainImage.file) ||
+        detailImages.some(d => !d.isExisting && d.file);
 
       if (isEditing && editId && originalProduct) {
-        docId = editId;
-        productId = originalProduct.id;
-        // Upload new images first, then update
-        const imageUpdates = await handleImageUploads(productId);
-        await updateProduct(docId, { ...productData, ...imageUpdates });
+        const docId = editId;
+        const productId = originalProduct.id;
+        const savedName = name;
+
+        if (hasNewImages) {
+          // Navigate immediately, upload in background
+          navigate('/products');
+          setSaving(false);
+          handleImageUploads(productId)
+            .then(async imageUpdates => {
+              await updateProduct(docId, { ...productData, ...imageUpdates });
+              showToast(`"${savedName}" 已更新`);
+            })
+            .catch(err => {
+              console.error('[ProductForm] background upload failed:', err);
+              showToast(`图片上传失败: ${err.message}`, 'error');
+            });
+        } else {
+          await updateProduct(docId, productData);
+          navigate('/products');
+          setSaving(false);
+          showToast(`"${savedName}" 已更新`);
+        }
       } else {
-        // Create product first to get the ID
-        setUploadProgress('创建商品...');
+        // Create product doc first (fast)
         const createRes = await createProduct(productData);
         if (!createRes.success) throw new Error(createRes.errMsg || 'Failed to create');
-        docId = createRes.data._id;
-        productId = createRes.data.id;
+        const docId = createRes.data._id;
+        const productId = createRes.data.id;
+        const savedName = name;
 
-        // Upload images with the product ID
-        const imageUpdates = await handleImageUploads(productId);
-        if (imageUpdates.image || (imageUpdates.detailImages && imageUpdates.detailImages.length > 0)) {
-          await updateProduct(docId, imageUpdates);
+        // Navigate immediately — user sees the list right away
+        navigate('/products');
+        setSaving(false);
+
+        if (hasNewImages) {
+          handleImageUploads(productId)
+            .then(async imageUpdates => {
+              if (imageUpdates.image || (imageUpdates.detailImages && imageUpdates.detailImages.length > 0)) {
+                await updateProduct(docId, imageUpdates);
+              }
+              showToast(`"${savedName}" 上架成功`);
+            })
+            .catch(err => {
+              console.error('[ProductForm] background upload failed:', err);
+              showToast(`图片上传失败: ${err.message}`, 'error');
+            });
+        } else {
+          showToast(`"${savedName}" 上架成功`);
         }
       }
-
-      setUploadProgress('');
-      navigate('/products');
     } catch (err) {
-      console.error('Save failed:', err);
-      alert('保存失败: ' + (err instanceof Error ? err.message : String(err)));
-    } finally {
+      console.error('[ProductForm] Save failed:', err);
       setSaving(false);
-      setUploadProgress('');
+      alert('保存失败: ' + (err instanceof Error ? err.message : String(err)));
     }
   }
 
@@ -211,11 +240,17 @@ export default function ProductForm() {
     const result: Partial<Product> = {};
     const filesToDelete: string[] = [];
 
+    console.log('[handleImageUploads] START — productId:', productId);
+    console.log('[handleImageUploads] mainImage:', mainImage ? { isExisting: mainImage.isExisting, hasFile: !!mainImage.file, name: mainImage.file?.name } : null);
+    console.log('[handleImageUploads] detailImages count:', detailImages.length);
+
     // Handle main image
     if (mainImage && !mainImage.isExisting && mainImage.file) {
       setUploadProgress('上传主图...');
       const cloudPath = generateCloudPath(productId, 'main', mainImage.file.name);
+      console.log('[handleImageUploads] uploading main image to:', cloudPath);
       const res = await uploadFile(mainImage.file, cloudPath);
+      console.log('[handleImageUploads] main image upload result:', res);
       if (res.success) {
         result.image = res.data.fileID;
         if (isEditing && originalProduct?.image) {
@@ -240,7 +275,9 @@ export default function ProductForm() {
         detailIndex++;
         setUploadProgress(`上传详情图 ${detailIndex}...`);
         const cloudPath = generateCloudPath(productId, 'detail', item.file.name);
+        console.log('[handleImageUploads] uploading detail image', detailIndex, 'to:', cloudPath);
         const res = await uploadFile(item.file, cloudPath);
+        console.log('[handleImageUploads] detail image', detailIndex, 'result:', res);
         if (res.success) newDetailFileIDs.push(res.data.fileID);
       }
     }

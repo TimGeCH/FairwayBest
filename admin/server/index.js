@@ -2,8 +2,7 @@ import 'dotenv/config';
 import express from 'express';
 import cors from 'cors';
 import multer from 'multer';
-import FormData from 'form-data';
-import { readFileSync } from 'fs';
+import FormDataNode from 'form-data';
 
 const app = express();
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024 } });
@@ -215,12 +214,49 @@ app.delete('/api/products/:id', async (req, res) => {
 
 app.get('/api/categories', async (req, res) => {
   try {
-    const result = await callCloudFunction('productApi', {
-      action: 'getCategories',
-    });
+    const result = await callCloudFunction('productApi', { action: 'getCategories' });
     res.json(result);
   } catch (err) {
     console.error('[GET /api/categories]', err.message);
+    res.status(500).json({ success: false, errMsg: err.message });
+  }
+});
+
+app.post('/api/categories', async (req, res) => {
+  try {
+    const result = await callCloudFunction('productApi', {
+      action: 'createCategory',
+      data: req.body,
+    });
+    res.json(result);
+  } catch (err) {
+    console.error('[POST /api/categories]', err.message);
+    res.status(500).json({ success: false, errMsg: err.message });
+  }
+});
+
+app.put('/api/categories/:id', async (req, res) => {
+  try {
+    const result = await callCloudFunction('productApi', {
+      action: 'updateCategory',
+      data: { _id: req.params.id, ...req.body },
+    });
+    res.json(result);
+  } catch (err) {
+    console.error('[PUT /api/categories/:id]', err.message);
+    res.status(500).json({ success: false, errMsg: err.message });
+  }
+});
+
+app.delete('/api/categories/:id', async (req, res) => {
+  try {
+    const result = await callCloudFunction('productApi', {
+      action: 'deleteCategory',
+      data: { _id: req.params.id },
+    });
+    res.json(result);
+  } catch (err) {
+    console.error('[DELETE /api/categories/:id]', err.message);
     res.status(500).json({ success: false, errMsg: err.message });
   }
 });
@@ -263,28 +299,45 @@ app.post('/api/upload', upload.single('file'), async (req, res) => {
       throw new Error(`Upload credential error: ${cred.errcode} ${cred.errmsg}`);
     }
 
+    console.log('[Upload] Step 1 OK — got credentials, file_id:', cred.file_id);
+    console.log('[Upload] File:', req.file.originalname, req.file.mimetype, req.file.buffer.length, 'bytes');
+
     // Step 2: Upload file to COS
-    const form = new FormData();
-    form.append('key', cloudPath);
-    form.append('Signature', cred.authorization);
-    form.append('x-cos-security-token', cred.token);
-    form.append('x-cos-meta-fileid', cred.cos_file_id);
-    form.append('file', req.file.buffer, {
+    // getBuffer() is synchronous and works when all appended values are Buffers/strings.
+    // It avoids any stream-pumping issues that cause the upload to hang indefinitely.
+    const cosForm = new FormDataNode();
+    cosForm.append('key', cloudPath);
+    cosForm.append('Signature', cred.authorization);
+    cosForm.append('x-cos-security-token', cred.token);
+    cosForm.append('x-cos-meta-fileid', cred.cos_file_id);
+    cosForm.append('file', req.file.buffer, {
       filename: req.file.originalname,
       contentType: req.file.mimetype,
+      knownLength: req.file.buffer.length,
     });
+
+    const cosBody = cosForm.getBuffer();       // synchronous — no hanging
+    const cosHeaders = cosForm.getHeaders();   // content-type with correct boundary
+
+    console.log('[Upload] Step 2 — cosBody size:', cosBody.length, 'bytes');
+    console.log('[Upload] Step 2 — Content-Type:', cosHeaders['content-type']);
+    console.log('[Upload] Step 2 — POST to COS:', cred.url.slice(0, 80));
 
     const uploadRes = await fetch(cred.url, {
       method: 'POST',
-      body: form,
-      headers: form.getHeaders(),
+      body: cosBody,
+      headers: cosHeaders,
     });
+
+    console.log('[Upload] Step 2 — COS response status:', uploadRes.status);
 
     if (!uploadRes.ok) {
       const errText = await uploadRes.text();
-      throw new Error(`COS upload failed: ${uploadRes.status} ${errText}`);
+      console.error('[Upload] COS rejected:', uploadRes.status, errText.slice(0, 500));
+      throw new Error(`COS upload failed: ${uploadRes.status}`);
     }
 
+    console.log('[Upload] COS upload succeeded, fileID:', cred.file_id);
     res.json({
       success: true,
       data: {
@@ -293,7 +346,7 @@ app.post('/api/upload', upload.single('file'), async (req, res) => {
       },
     });
   } catch (err) {
-    console.error('[POST /api/upload]', err.message);
+    console.error('[POST /api/upload] Error:', err.message);
     res.status(500).json({ success: false, errMsg: err.message });
   }
 });

@@ -39,6 +39,50 @@ function _invalidateCache() {
   try { wx.removeStorageSync(PRODUCTS_CACHE_KEY); } catch (e) {}
 }
 
+// ── Image URL resolution: cloud:// fileID → temp HTTPS URL ──────
+
+function _resolveProductImages(products) {
+  var fileIDs = [];
+  products.forEach(function (p) {
+    if (p.image && p.image.indexOf('cloud://') === 0) fileIDs.push(p.image);
+    if (Array.isArray(p.detailImages)) {
+      p.detailImages.forEach(function (fid) {
+        if (fid && fid.indexOf('cloud://') === 0) fileIDs.push(fid);
+      });
+    }
+  });
+
+  if (fileIDs.length === 0) return Promise.resolve(products);
+
+  return new Promise(function (resolve) {
+    wx.cloud.getTempFileURL({
+      fileList: fileIDs,
+      success: function (res) {
+        var urlMap = {};
+        (res.fileList || []).forEach(function (item) {
+          if (item.tempFileURL) urlMap[item.fileID] = item.tempFileURL;
+        });
+        var resolved = products.map(function (p) {
+          var np = Object.assign({}, p);
+          if (np.image && urlMap[np.image]) np.image = urlMap[np.image];
+          if (Array.isArray(np.detailImages)) {
+            np.detailImages = np.detailImages.map(function (fid) {
+              return urlMap[fid] || fid;
+            });
+          }
+          return np;
+        });
+        console.log('[cloud-data] resolved ' + fileIDs.length + ' image URL(s)');
+        resolve(resolved);
+      },
+      fail: function (err) {
+        console.warn('[cloud-data] getTempFileURL failed, using raw fileIDs:', err);
+        resolve(products);
+      },
+    });
+  });
+}
+
 // ── READ (direct database, 1 read per cache miss) ───────────────
 
 function getAllProducts(forceRefresh) {
@@ -66,7 +110,10 @@ function getAllProducts(forceRefresh) {
     .limit(100)
     .get()
     .then(function (res) {
-      _productCache = res.data;
+      return _resolveProductImages(res.data);
+    })
+    .then(function (products) {
+      _productCache = products;
       try {
         wx.setStorageSync(PRODUCTS_CACHE_KEY, { data: _productCache, ts: Date.now() });
       } catch (e) {}
@@ -147,13 +194,37 @@ var specialCategories = [
   { id: 'featured', name: '精选商品', filterKey: 'isFeatured' },
 ];
 
-var categories = [
+// Fallback if cloud call fails
+var _defaultCategories = [
   { id: 'clubs', name: '球杆', value: '球杆' },
   { id: 'apparel', name: '服饰', value: '服饰' },
   { id: 'accessories', name: '配件', value: '配件' },
   { id: 'custom', name: '定制', value: '定制' },
   { id: 'services', name: '服务', value: '服务' },
 ];
+
+// Keep a reference for legacy code that reads cloudData.categories synchronously
+var categories = _defaultCategories;
+
+function getCategories() {
+  return _callProductApi('getCategories', {})
+    .then(function (data) {
+      var list = Array.isArray(data) ? data : (data.list || []);
+      var result = list.map(function (c) {
+        return {
+          id: String(c._id || c.id),
+          name: c.name,
+          value: c.name, // product.category stores the name string
+        };
+      });
+      if (result.length > 0) categories = result;
+      return result.length > 0 ? result : _defaultCategories;
+    })
+    .catch(function (err) {
+      console.warn('[cloud-data] getCategories failed:', err);
+      return _defaultCategories;
+    });
+}
 
 var userOrders = [];
 
@@ -193,6 +264,7 @@ module.exports = {
   getProductsByFilter: getProductsByFilter,
   getProductsByCategory: getProductsByCategory,
   getProductById: getProductById,
+  getCategories: getCategories,
 
   // Write (via cloud function)
   createProduct: createProduct,

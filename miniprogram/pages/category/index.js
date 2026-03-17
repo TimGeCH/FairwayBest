@@ -6,31 +6,42 @@ Page({
     allCategories: [],
     activeCategory: '',
     activeCategoryName: '',
-    filteredProducts: []
+    filteredProducts: [],
+    loadingCategories: true,
   },
 
   onLoad: function (options) {
+    this._pendingCategory = (options && options.category) || null;
+    this._loadCategories();
+  },
+
+  _loadCategories: function () {
+    var that = this;
     var special = cloudData.specialCategories.map(function (c) {
       return { id: c.id, name: c.name, filterKey: c.filterKey, isSpecial: true };
     });
-    var normal = cloudData.categories.map(function (c) {
-      return { id: c.id, name: c.name, value: c.value, isSpecial: false };
+
+    cloudData.getCategories().then(function (normalRaw) {
+      var normal = normalRaw.map(function (c) {
+        return { id: c.id, name: c.name, value: c.value, isSpecial: false };
+      });
+      var allCategories = special.concat(normal);
+
+      var initialCategory = allCategories[0];
+      if (that._pendingCategory) {
+        var found = allCategories.find(function (c) { return c.id === that._pendingCategory; });
+        if (found) initialCategory = found;
+      }
+
+      that.setData({
+        allCategories: allCategories,
+        activeCategory: initialCategory.id,
+        activeCategoryName: initialCategory.name,
+        loadingCategories: false,
+      });
+
+      that._filterProducts(initialCategory);
     });
-    var allCategories = special.concat(normal);
-
-    var initialCategory = allCategories[0];
-    if (options && options.category) {
-      var found = allCategories.find(function (c) { return c.id === options.category; });
-      if (found) initialCategory = found;
-    }
-
-    this.setData({
-      allCategories: allCategories,
-      activeCategory: initialCategory.id,
-      activeCategoryName: initialCategory.name
-    });
-
-    this._filterProducts(initialCategory);
   },
 
   onShow: function () {
