@@ -11,7 +11,11 @@ Page({
 
   onLoad: function () {
     var that = this;
-    that.setData({ announcements: cloudData.announcements });
+
+    // Load announcements from DB (replaces hardcoded data)
+    cloudData.getAnnouncements().then(function (texts) {
+      that.setData({ announcements: texts });
+    });
 
     cloudData.getCarouselProducts().then(function (carouselProducts) {
       that.setData({ carouselProducts: carouselProducts });

@@ -31,6 +31,13 @@ export interface Category {
   name: string;
 }
 
+export interface Announcement {
+  _id?: string;
+  text: string;
+  active: boolean;
+  order: number;
+}
+
 export interface ApiResponse<T> {
   success: boolean;
   data: T;
@@ -124,6 +131,32 @@ export async function updateCategory(id: string, name: string): Promise<ApiRespo
 
 export async function deleteCategory(id: string): Promise<ApiResponse<{ removed: number }>> {
   return request(`/api/categories/${id}`, { method: 'DELETE' });
+}
+
+// ── Announcements ────────────────────────────────────────────────
+
+export async function fetchAnnouncements(): Promise<ApiResponse<Announcement[]>> {
+  return request('/api/announcements');
+}
+
+export async function createAnnouncement(data: Omit<Announcement, '_id'>): Promise<ApiResponse<{ _id: string }>> {
+  return request('/api/announcements', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(data),
+  });
+}
+
+export async function updateAnnouncement(id: string, data: Partial<Omit<Announcement, '_id'>>): Promise<ApiResponse<{ updated: number }>> {
+  return request(`/api/announcements/${id}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(data),
+  });
+}
+
+export async function deleteAnnouncement(id: string): Promise<ApiResponse<{ removed: number }>> {
+  return request(`/api/announcements/${id}`, { method: 'DELETE' });
 }
 
 // ── Stats ───────────────────────────────────────────────────────

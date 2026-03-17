@@ -46,9 +46,6 @@
   <view class="product-detail__info">
     <view class="product-detail__info-top">
       <text class="product-detail__category">{{product.category}}</text>
-      <view class="product-detail__favorite" bindtap="onToggleFavorite">
-        <text class="product-detail__favorite-icon">{{isFavorited ? '♥' : '♡'}}</text>
-      </view>
     </view>
     <text class="product-detail__name">{{product.name}}</text>
     <text class="product-detail__price">¥{{displayPrice}}</text>
@@ -92,12 +89,19 @@
   <view class="product-detail__spacer"></view>
 
   <view class="product-detail__action-bar">
-    <view class="product-detail__action-cart" bindtap="onGoToCart">
-      <image class="product-detail__action-cart-icon" src="/assets/icons/shopping-cart-detail.svg" />
-      <view wx:if="{{cartCount > 0}}" class="product-detail__action-badge">
-        <text class="product-detail__action-badge-text">{{cartCount > 99 ? '99+' : cartCount}}</text>
-      </view>
+    <!-- 收藏 icon button -->
+    <view class="product-detail__action-fav" bindtap="onToggleFavorite">
+      <image
+        class="product-detail__action-fav-icon"
+        src="{{isFavorited ? '/assets/icons/heart-filled.svg' : '/assets/icons/heart.svg'}}"
+        mode="aspectFit"
+      />
     </view>
+
+    <!-- 加入购物车 text button -->
+    <button class="product-detail__btn product-detail__btn--cart" bindtap="onAddToCart">加入购物车</button>
+
+    <!-- 立即购买 solid button -->
     <button class="product-detail__btn product-detail__btn--primary" bindtap="onBuyNow">立即购买</button>
   </view>
 

@@ -10,6 +10,7 @@ import {
   List,
   PlusSquare,
   Tag,
+  Megaphone,
   CheckCircle,
   XCircle,
 } from 'lucide-react';
@@ -102,6 +103,12 @@ export default function AdminLayout() {
               </div>
             )}
           </div>
+
+          {/* 公告管理 */}
+          <NavLink to="/announcements" className={topNavLinkClass}>
+            <Megaphone size={18} strokeWidth={1.5} />
+            公告管理
+          </NavLink>
 
           {/* 订单管理 */}
           <NavLink to="/orders" className={topNavLinkClass}>

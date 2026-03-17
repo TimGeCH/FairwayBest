@@ -342,6 +342,60 @@ app.delete('/api/categories/:id', async (req, res) => {
   }
 });
 
+// ── Announcements API ───────────────────────────────────────────
+
+app.get('/api/announcements', async (req, res) => {
+  try {
+    const cached = cacheGet('announcements:all');
+    if (cached) return res.json(cached);
+    const result = await callCloudFunction('productApi', { action: 'getAnnouncements' });
+    if (result.success) cacheSet('announcements:all', result, 5 * 60 * 1000);
+    res.json(result);
+  } catch (err) {
+    console.error('[GET /api/announcements]', err.message);
+    res.status(500).json({ success: false, errMsg: err.message });
+  }
+});
+
+app.post('/api/announcements', async (req, res) => {
+  try {
+    const result = await callCloudFunction('productApi', { action: 'createAnnouncement', data: req.body });
+    if (result.success) cacheInvalidate('announcements:');
+    res.json(result);
+  } catch (err) {
+    console.error('[POST /api/announcements]', err.message);
+    res.status(500).json({ success: false, errMsg: err.message });
+  }
+});
+
+app.put('/api/announcements/:id', async (req, res) => {
+  try {
+    const result = await callCloudFunction('productApi', {
+      action: 'updateAnnouncement',
+      data: { _id: req.params.id, ...req.body },
+    });
+    if (result.success) cacheInvalidate('announcements:');
+    res.json(result);
+  } catch (err) {
+    console.error('[PUT /api/announcements/:id]', err.message);
+    res.status(500).json({ success: false, errMsg: err.message });
+  }
+});
+
+app.delete('/api/announcements/:id', async (req, res) => {
+  try {
+    const result = await callCloudFunction('productApi', {
+      action: 'deleteAnnouncement',
+      data: { _id: req.params.id },
+    });
+    if (result.success) cacheInvalidate('announcements:');
+    res.json(result);
+  } catch (err) {
+    console.error('[DELETE /api/announcements/:id]', err.message);
+    res.status(500).json({ success: false, errMsg: err.message });
+  }
+});
+
 // ── Stats API ───────────────────────────────────────────────────
 
 app.get('/api/stats', async (req, res) => {

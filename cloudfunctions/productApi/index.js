@@ -32,6 +32,14 @@ exports.main = async (event, context) => {
         return await getStats();
       case 'deleteFiles':
         return await deleteFiles(data);
+      case 'getAnnouncements':
+        return await getAnnouncements();
+      case 'createAnnouncement':
+        return await createAnnouncement(data);
+      case 'updateAnnouncement':
+        return await updateAnnouncement(data);
+      case 'deleteAnnouncement':
+        return await deleteAnnouncement(data);
       default:
         return fail('Unknown action: ' + action);
     }
@@ -361,6 +369,57 @@ function validateProduct(data) {
   if (!data.category || !String(data.category).trim()) errors.push('category is required');
   return errors;
 }
+
+// ── Announcements ────────────────────────────────────────────────
+
+async function getAnnouncements() {
+  const res = await db.collection('announcements')
+    .orderBy('order', 'asc')
+    .orderBy('createdAt', 'asc')
+    .limit(50)
+    .get();
+  return ok(res.data);
+}
+
+async function createAnnouncement(data) {
+  if (!data || !String(data.text || '').trim()) return fail('text is required');
+
+  const countRes = await db.collection('announcements').count();
+  const now = db.serverDate();
+
+  const res = await db.collection('announcements').add({
+    data: {
+      text: String(data.text).trim(),
+      active: data.active !== false,
+      order: typeof data.order === 'number' ? data.order : countRes.total + 1,
+      createdAt: now,
+      updatedAt: now,
+    },
+  });
+  return ok({ _id: res._id });
+}
+
+async function updateAnnouncement(data) {
+  if (!data || !data._id) return fail('Missing _id');
+
+  const fields = {};
+  if (data.text !== undefined) fields.text = String(data.text).trim();
+  if (data.active !== undefined) fields.active = Boolean(data.active);
+  if (data.order !== undefined) fields.order = Number(data.order);
+  if (Object.keys(fields).length === 0) return fail('No fields to update');
+  fields.updatedAt = db.serverDate();
+
+  const res = await db.collection('announcements').doc(data._id).update({ data: fields });
+  return ok({ updated: res.stats.updated });
+}
+
+async function deleteAnnouncement(data) {
+  if (!data || !data._id) return fail('Missing _id');
+  const res = await db.collection('announcements').doc(data._id).remove();
+  return ok({ removed: res.stats.removed });
+}
+
+// ── Helpers ─────────────────────────────────────────────────────
 
 function ok(data) {
   return { success: true, data: data };

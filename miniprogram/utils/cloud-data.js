@@ -268,11 +268,8 @@ function listProducts(params) {
 
 // Static fallback data for collections not yet in the database
 
-var announcements = [
-  '满1000元免运费',
-  '新品上市：探索最新装备',
-  '加入会员享受专属福利',
-];
+// Removed hardcoded announcements — now fetched from DB via getAnnouncements()
+var announcements = [];
 
 var specialCategories = [
   { id: 'new', name: '新品上市', filterKey: 'isNew' },
@@ -291,6 +288,22 @@ var _defaultCategories = [
 
 // Keep a reference for legacy code that reads cloudData.categories synchronously
 var categories = _defaultCategories;
+
+// Fetch active announcements from DB, returns array of text strings for the banner
+function getAnnouncements() {
+  return _callProductApi('getAnnouncements', {})
+    .then(function (data) {
+      var list = Array.isArray(data) ? data : [];
+      return list
+        .filter(function (a) { return a.active !== false; })
+        .map(function (a) { return a.text || ''; })
+        .filter(Boolean);
+    })
+    .catch(function (err) {
+      console.warn('[cloud-data] getAnnouncements failed:', err);
+      return [];
+    });
+}
 
 function getCategories() {
   return _callProductApi('getCategories', {})
@@ -352,6 +365,7 @@ module.exports = {
   getProductById: getProductById,
   getProductByIdFresh: getProductByIdFresh,
   resolveHtmlImages: resolveHtmlImages,
+  getAnnouncements: getAnnouncements,
   getCategories: getCategories,
 
   // Write (via cloud function)

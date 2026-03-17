@@ -238,58 +238,57 @@
   display: flex;
   flex-direction: row;
   align-items: center;
-  gap: var(--spacing-8);
-  padding: var(--spacing-8) var(--spacing-10);
-  padding-bottom: calc(var(--spacing-8) + env(safe-area-inset-bottom));
+  gap: var(--spacing-4);
+  padding: var(--spacing-6) var(--spacing-8);
+  padding-bottom: calc(var(--spacing-6) + env(safe-area-inset-bottom));
   background-color: var(--color-bg);
   border-top: 2rpx solid var(--color-border);
   z-index: var(--z-sticky);
 }
 
-.product-detail__action-cart {
-  position: relative;
+/* Favorites icon — fixed square */
+.product-detail__action-fav {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 96rpx;
+  width: 88rpx;
   height: 88rpx;
   flex-shrink: 0;
+  border: 2rpx solid var(--color-border);
+  background-color: var(--color-bg);
 }
 
-.product-detail__action-cart-icon {
-  width: 48rpx;
-  height: 48rpx;
+.product-detail__action-fav-icon {
+  width: 44rpx;
+  height: 44rpx;
 }
 
-.product-detail__action-badge {
-  position: absolute;
-  top: 4rpx;
-  right: 4rpx;
-  min-width: 28rpx;
-  height: 28rpx;
-  padding: 0 6rpx;
-  background-color: var(--color-black);
-  border-radius: 50%;
+/* Shared button base */
+.product-detail__btn {
+  flex: 1;
+  height: 88rpx;
   display: flex;
   align-items: center;
   justify-content: center;
-}
-
-.product-detail__action-badge-text {
-  font-size: var(--font-size-2xs);
-  color: var(--color-text-inverse);
-  font-weight: var(--font-weight-bold);
-  line-height: 1;
-}
-
-.product-detail__btn--primary {
-  width: 70%;
-  padding: 28rpx 0;
-  text-align: center;
   font-size: var(--font-size-xs);
   font-weight: var(--font-weight-bold);
   letter-spacing: var(--letter-spacing-widest);
   line-height: 1;
+  text-align: center;
+  padding: 0;
+  border-radius: 0;
+}
+
+/* 加入购物车 — outlined */
+.product-detail__btn--cart {
+  background-color: var(--color-bg);
+  border: 2rpx solid var(--color-black);
+  color: var(--color-text);
+}
+
+/* 立即购买 — solid, wider */
+.product-detail__btn--primary {
+  flex: 1.6;
   background-color: var(--color-black);
   border: 2rpx solid var(--color-black);
   color: var(--color-text-inverse);
