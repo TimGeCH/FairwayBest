@@ -1,4 +1,4 @@
-var mockData = require('../../utils/mock-data');
+var cloudData = require('../../utils/cloud-data');
 
 Page({
   data: {
@@ -6,6 +6,7 @@ Page({
   },
 
   onLoad: function () {
-    this.setData({ timeline: mockData.logisticsTimeline });
+    // TODO: fetch real logistics data from cloud when logistics system is ready
+    this.setData({ timeline: cloudData.logisticsTimeline });
   },
 });

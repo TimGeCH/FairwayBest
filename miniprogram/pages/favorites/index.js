@@ -1,4 +1,4 @@
-var mockData = require('../../utils/mock-data');
+var cloudData = require('../../utils/cloud-data');
 var cartUtil = require('../../utils/cart');
 
 Page({
@@ -7,13 +7,14 @@ Page({
   },
 
   onLoad: function () {
-    var favIds = [1, 4, 6];
-    var list = mockData.products
-      .filter(function (p) { return favIds.indexOf(p.id) !== -1; })
-      .map(function (p) {
+    // TODO: fetch user's actual favorites from cloud when user system is ready
+    var that = this;
+    cloudData.getAllProducts().then(function (products) {
+      var list = products.slice(0, 3).map(function (p) {
         return Object.assign({}, p, { priceDisplay: p.price.toFixed(2) });
       });
-    this.setData({ favorites: list });
+      that.setData({ favorites: list });
+    });
   },
 
   onGoDetail: function (e) {

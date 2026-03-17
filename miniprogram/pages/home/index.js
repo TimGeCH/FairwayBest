@@ -1,4 +1,4 @@
-var mockData = require('../../utils/mock-data.js');
+var cloudData = require('../../utils/cloud-data.js');
 var cart = require('../../utils/cart.js');
 
 Page({
@@ -10,19 +10,27 @@ Page({
   },
 
   onLoad: function () {
-    var carouselProducts = mockData.getCarouselProducts();
-    var announcements = mockData.announcements;
+    var that = this;
+    that.setData({ announcements: cloudData.announcements });
 
-    var sections = [
-      { title: '新品上市', filterKey: 'isNew', products: mockData.getProductsByFilter('isNew') },
-      { title: '热门推荐', filterKey: 'isHot', products: mockData.getProductsByFilter('isHot') },
-      { title: '精选商品', filterKey: 'isFeatured', products: mockData.getProductsByFilter('isFeatured') }
-    ];
+    cloudData.getCarouselProducts().then(function (carouselProducts) {
+      that.setData({ carouselProducts: carouselProducts });
+    });
 
-    this.setData({
-      carouselProducts: carouselProducts,
-      announcements: announcements,
-      sections: sections
+    var filterKeys = ['isNew', 'isHot', 'isFeatured'];
+    var titles = ['新品上市', '热门推荐', '精选商品'];
+
+    Promise.all([
+      cloudData.getProductsByFilter('isNew'),
+      cloudData.getProductsByFilter('isHot'),
+      cloudData.getProductsByFilter('isFeatured')
+    ]).then(function (results) {
+      var sections = results.map(function (products, i) {
+        return { title: titles[i], filterKey: filterKeys[i], products: products };
+      });
+      that.setData({ sections: sections });
+    }).catch(function (err) {
+      console.error('[home] Failed to load data:', err);
     });
   },
 

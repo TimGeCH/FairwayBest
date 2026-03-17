@@ -1,4 +1,4 @@
-var mockData = require('../../utils/mock-data.js');
+var cloudData = require('../../utils/cloud-data.js');
 var cart = require('../../utils/cart.js');
 
 Page({
@@ -10,10 +10,10 @@ Page({
   },
 
   onLoad: function (options) {
-    var special = mockData.specialCategories.map(function (c) {
+    var special = cloudData.specialCategories.map(function (c) {
       return { id: c.id, name: c.name, filterKey: c.filterKey, isSpecial: true };
     });
-    var normal = mockData.categories.map(function (c) {
+    var normal = cloudData.categories.map(function (c) {
       return { id: c.id, name: c.name, value: c.value, isSpecial: false };
     });
     var allCategories = special.concat(normal);
@@ -41,13 +41,18 @@ Page({
   },
 
   _filterProducts: function (category) {
-    var products = [];
+    var that = this;
+    var promise;
     if (category.isSpecial) {
-      products = mockData.getProductsByFilter(category.filterKey);
+      promise = cloudData.getProductsByFilter(category.filterKey);
     } else {
-      products = mockData.getProductsByCategory(category.value);
+      promise = cloudData.getProductsByCategory(category.value);
     }
-    this.setData({ filteredProducts: products });
+    promise.then(function (products) {
+      that.setData({ filteredProducts: products });
+    }).catch(function (err) {
+      console.error('[category] Failed to filter products:', err);
+    });
   },
 
   onCategoryTap: function (e) {

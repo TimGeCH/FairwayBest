@@ -1,4 +1,4 @@
-var mockData = require('../../utils/mock-data');
+var cloudData = require('../../utils/cloud-data');
 
 Page({
   data: {
@@ -6,11 +6,12 @@ Page({
   },
 
   onLoad: function () {
-    this.setData({ addresses: mockData.mockAddresses.slice() });
+    // TODO: fetch user addresses from cloud when address system is ready
+    this.setData({ addresses: cloudData.mockAddresses.slice() });
   },
 
   onShow: function () {
-    this.setData({ addresses: mockData.mockAddresses.slice() });
+    this.setData({ addresses: cloudData.mockAddresses.slice() });
   },
 
   onSetDefault: function (e) {

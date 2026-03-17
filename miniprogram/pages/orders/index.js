@@ -1,4 +1,4 @@
-var mockData = require('../../utils/mock-data');
+var cloudData = require('../../utils/cloud-data');
 
 Page({
   data: {
@@ -16,7 +16,8 @@ Page({
 
   onLoad: function (options) {
     var tab = (options && options.tab) || 'all';
-    var formatted = mockData.userOrders.map(function (order) {
+    // TODO: fetch user orders from cloud when order system is ready
+    var formatted = cloudData.userOrders.map(function (order) {
       var totalCount = order.items.reduce(function (acc, cur) { return acc + cur.quantity; }, 0);
       var items = order.items.map(function (item) {
         return Object.assign({}, item, { priceDisplay: item.price.toFixed(2) });

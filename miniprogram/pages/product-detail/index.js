@@ -1,4 +1,4 @@
-var mockData = require('../../utils/mock-data.js');
+var cloudData = require('../../utils/cloud-data.js');
 var cart = require('../../utils/cart.js');
 
 Page({
@@ -13,13 +13,16 @@ Page({
 
   onLoad: function (options) {
     if (!options || !options.id) return;
+    var that = this;
 
-    var product = mockData.getProductById(options.id);
-    if (!product) return;
-
-    this.setData({
-      product: product,
-      displayPrice: product.price.toFixed(2)
+    cloudData.getProductById(options.id).then(function (product) {
+      if (!product) return;
+      that.setData({
+        product: product,
+        displayPrice: product.price.toFixed(2)
+      });
+    }).catch(function (err) {
+      console.error('[product-detail] Failed to load product:', err);
     });
   },
 

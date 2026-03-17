@@ -1,5 +1,5 @@
 var cart = require('../../utils/cart');
-var mockData = require('../../utils/mock-data');
+var cloudData = require('../../utils/cloud-data');
 
 Page({
   data: {
@@ -33,7 +33,7 @@ Page({
       shippingFeeDisplay: this.data.shippingFee.toFixed(2),
       grandTotal: grandTotal,
       grandTotalDisplay: grandTotal.toFixed(2),
-      address: mockData.mockAddress,
+      address: cloudData.mockAddress,
     });
   },
 

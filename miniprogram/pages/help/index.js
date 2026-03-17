@@ -1,4 +1,4 @@
-var mockData = require('../../utils/mock-data');
+var cloudData = require('../../utils/cloud-data');
 
 Page({
   data: {
@@ -7,7 +7,7 @@ Page({
   },
 
   onLoad: function () {
-    this.setData({ faqs: mockData.faqs });
+    this.setData({ faqs: cloudData.faqs });
   },
 
   onToggleFaq: function (e) {

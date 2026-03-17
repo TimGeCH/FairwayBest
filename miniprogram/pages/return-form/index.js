@@ -1,11 +1,11 @@
-var mockData = require('../../utils/mock-data');
+var cloudData = require('../../utils/cloud-data');
 
 Page({
   data: {
     returnType: 'refund',
     reason: '',
     description: '',
-    reasons: mockData.returnReasons,
+    reasons: cloudData.returnReasons,
   },
 
   onTypeSelect: function (e) {
