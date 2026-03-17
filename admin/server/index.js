@@ -1,0 +1,335 @@
+import 'dotenv/config';
+import express from 'express';
+import cors from 'cors';
+import multer from 'multer';
+import FormData from 'form-data';
+import { readFileSync } from 'fs';
+
+const app = express();
+const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024 } });
+
+const {
+  WX_APPID,
+  WX_SECRET,
+  CLOUD_ENV,
+  API_PORT = '3001',
+} = process.env;
+
+app.use(cors());
+app.use(express.json({ limit: '10mb' }));
+
+// ── Access Token Management ─────────────────────────────────────
+
+let tokenCache = { token: '', expiresAt: 0 };
+
+async function getAccessToken() {
+  if (tokenCache.token && Date.now() < tokenCache.expiresAt) {
+    return tokenCache.token;
+  }
+
+  const url = `https://api.weixin.qq.com/cgi-bin/token?grant_type=client_credential&appid=${WX_APPID}&secret=${WX_SECRET}`;
+  const res = await fetch(url);
+  const data = await res.json();
+
+  if (data.errcode) {
+    throw new Error(`Failed to get access_token: ${data.errcode} ${data.errmsg}`);
+  }
+
+  tokenCache = {
+    token: data.access_token,
+    expiresAt: Date.now() + (data.expires_in - 300) * 1000,
+  };
+
+  console.log('[Token] Refreshed access_token, expires in', data.expires_in, 'seconds');
+  return tokenCache.token;
+}
+
+// ── Cloud Function Proxy ────────────────────────────────────────
+
+async function callCloudFunction(fnName, body) {
+  const token = await getAccessToken();
+  const url = `https://api.weixin.qq.com/tcb/invokecloudfunction?access_token=${token}&env=${CLOUD_ENV}&name=${fnName}`;
+
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+
+  const raw = await res.json();
+
+  if (raw.errcode && raw.errcode !== 0) {
+    throw new Error(`Cloud function error: ${raw.errcode} ${raw.errmsg}`);
+  }
+
+  const result = JSON.parse(raw.resp_data);
+  return result;
+}
+
+// ── Batch Convert cloud:// to HTTPS ─────────────────────────────
+
+async function getTempFileURLs(fileIdList) {
+  if (!fileIdList || fileIdList.length === 0) return {};
+
+  const token = await getAccessToken();
+  const url = `https://api.weixin.qq.com/tcb/batchdownloadfile?access_token=${token}`;
+
+  const fileList = fileIdList.map(fid => ({ fileid: fid, max_age: 7200 }));
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ env: CLOUD_ENV, file_list: fileList }),
+  });
+
+  const data = await res.json();
+  if (data.errcode && data.errcode !== 0) {
+    console.error('[TempURL] Error:', data.errcode, data.errmsg);
+    return {};
+  }
+
+  const urlMap = {};
+  (data.file_list || []).forEach(item => {
+    if (item.status === 0) {
+      urlMap[item.fileid] = item.download_url;
+    }
+  });
+  return urlMap;
+}
+
+function collectCloudFileIds(products) {
+  const ids = [];
+  const items = Array.isArray(products) ? products : [products];
+  items.forEach(p => {
+    if (p.image && p.image.startsWith('cloud://')) ids.push(p.image);
+    if (Array.isArray(p.detailImages)) {
+      p.detailImages.forEach(fid => {
+        if (fid && fid.startsWith('cloud://')) ids.push(fid);
+      });
+    }
+  });
+  return [...new Set(ids)];
+}
+
+function applyTempURLs(products, urlMap) {
+  const items = Array.isArray(products) ? products : [products];
+  items.forEach(p => {
+    if (p.image && urlMap[p.image]) p.imageUrl = urlMap[p.image];
+    if (Array.isArray(p.detailImages)) {
+      p.detailImageUrls = p.detailImages.map(fid => urlMap[fid] || fid);
+    }
+  });
+}
+
+// ── Products API ────────────────────────────────────────────────
+
+app.get('/api/products', async (req, res) => {
+  try {
+    const { page, pageSize, keyword, category } = req.query;
+    const result = await callCloudFunction('productApi', {
+      action: 'list',
+      data: {
+        page: page ? Number(page) : 1,
+        pageSize: pageSize ? Number(pageSize) : 50,
+        keyword: keyword || '',
+        category: category || '',
+      },
+    });
+
+    if (result.success && result.data && result.data.list) {
+      const fileIds = collectCloudFileIds(result.data.list);
+      if (fileIds.length > 0) {
+        const urlMap = await getTempFileURLs(fileIds);
+        applyTempURLs(result.data.list, urlMap);
+      }
+    }
+
+    res.json(result);
+  } catch (err) {
+    console.error('[GET /api/products]', err.message);
+    res.status(500).json({ success: false, errMsg: err.message });
+  }
+});
+
+app.get('/api/products/:id', async (req, res) => {
+  try {
+    const result = await callCloudFunction('productApi', {
+      action: 'get',
+      data: { _id: req.params.id },
+    });
+
+    if (result.success && result.data) {
+      const fileIds = collectCloudFileIds(result.data);
+      if (fileIds.length > 0) {
+        const urlMap = await getTempFileURLs(fileIds);
+        applyTempURLs(result.data, urlMap);
+      }
+    }
+
+    res.json(result);
+  } catch (err) {
+    console.error('[GET /api/products/:id]', err.message);
+    res.status(500).json({ success: false, errMsg: err.message });
+  }
+});
+
+app.post('/api/products', async (req, res) => {
+  try {
+    const result = await callCloudFunction('productApi', {
+      action: 'create',
+      data: req.body,
+    });
+    res.json(result);
+  } catch (err) {
+    console.error('[POST /api/products]', err.message);
+    res.status(500).json({ success: false, errMsg: err.message });
+  }
+});
+
+app.put('/api/products/:id', async (req, res) => {
+  try {
+    const result = await callCloudFunction('productApi', {
+      action: 'update',
+      data: { _id: req.params.id, ...req.body },
+    });
+    res.json(result);
+  } catch (err) {
+    console.error('[PUT /api/products/:id]', err.message);
+    res.status(500).json({ success: false, errMsg: err.message });
+  }
+});
+
+app.delete('/api/products/:id', async (req, res) => {
+  try {
+    const result = await callCloudFunction('productApi', {
+      action: 'delete',
+      data: { _id: req.params.id },
+    });
+    res.json(result);
+  } catch (err) {
+    console.error('[DELETE /api/products/:id]', err.message);
+    res.status(500).json({ success: false, errMsg: err.message });
+  }
+});
+
+// ── Categories API ──────────────────────────────────────────────
+
+app.get('/api/categories', async (req, res) => {
+  try {
+    const result = await callCloudFunction('productApi', {
+      action: 'getCategories',
+    });
+    res.json(result);
+  } catch (err) {
+    console.error('[GET /api/categories]', err.message);
+    res.status(500).json({ success: false, errMsg: err.message });
+  }
+});
+
+// ── Stats API ───────────────────────────────────────────────────
+
+app.get('/api/stats', async (req, res) => {
+  try {
+    const result = await callCloudFunction('productApi', {
+      action: 'getStats',
+    });
+    res.json(result);
+  } catch (err) {
+    console.error('[GET /api/stats]', err.message);
+    res.status(500).json({ success: false, errMsg: err.message });
+  }
+});
+
+// ── File Upload to Cloud Storage ────────────────────────────────
+
+app.post('/api/upload', upload.single('file'), async (req, res) => {
+  try {
+    if (!req.file) return res.status(400).json({ success: false, errMsg: 'No file uploaded' });
+
+    const cloudPath = req.body.cloudPath;
+    if (!cloudPath) return res.status(400).json({ success: false, errMsg: 'Missing cloudPath' });
+
+    const token = await getAccessToken();
+
+    // Step 1: Get upload credentials
+    const credUrl = `https://api.weixin.qq.com/tcb/uploadfile?access_token=${token}`;
+    const credRes = await fetch(credUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ env: CLOUD_ENV, path: cloudPath }),
+    });
+    const cred = await credRes.json();
+
+    if (cred.errcode && cred.errcode !== 0) {
+      throw new Error(`Upload credential error: ${cred.errcode} ${cred.errmsg}`);
+    }
+
+    // Step 2: Upload file to COS
+    const form = new FormData();
+    form.append('key', cloudPath);
+    form.append('Signature', cred.authorization);
+    form.append('x-cos-security-token', cred.token);
+    form.append('x-cos-meta-fileid', cred.cos_file_id);
+    form.append('file', req.file.buffer, {
+      filename: req.file.originalname,
+      contentType: req.file.mimetype,
+    });
+
+    const uploadRes = await fetch(cred.url, {
+      method: 'POST',
+      body: form,
+      headers: form.getHeaders(),
+    });
+
+    if (!uploadRes.ok) {
+      const errText = await uploadRes.text();
+      throw new Error(`COS upload failed: ${uploadRes.status} ${errText}`);
+    }
+
+    res.json({
+      success: true,
+      data: {
+        fileID: cred.file_id,
+        cloudPath: cloudPath,
+      },
+    });
+  } catch (err) {
+    console.error('[POST /api/upload]', err.message);
+    res.status(500).json({ success: false, errMsg: err.message });
+  }
+});
+
+// ── Delete Cloud Files ──────────────────────────────────────────
+
+app.post('/api/delete-files', async (req, res) => {
+  try {
+    const { fileIds } = req.body;
+    const result = await callCloudFunction('productApi', {
+      action: 'deleteFiles',
+      data: { fileIds },
+    });
+    res.json(result);
+  } catch (err) {
+    console.error('[POST /api/delete-files]', err.message);
+    res.status(500).json({ success: false, errMsg: err.message });
+  }
+});
+
+// ── Temp URLs ───────────────────────────────────────────────────
+
+app.post('/api/temp-urls', async (req, res) => {
+  try {
+    const { fileIds } = req.body;
+    const urlMap = await getTempFileURLs(fileIds || []);
+    res.json({ success: true, data: urlMap });
+  } catch (err) {
+    console.error('[POST /api/temp-urls]', err.message);
+    res.status(500).json({ success: false, errMsg: err.message });
+  }
+});
+
+// ── Start ───────────────────────────────────────────────────────
+
+app.listen(Number(API_PORT), () => {
+  console.log(`[Server] Express API running on http://localhost:${API_PORT}`);
+  console.log(`[Server] Cloud env: ${CLOUD_ENV}`);
+});

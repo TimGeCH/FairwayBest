@@ -46,7 +46,7 @@
   </view>
 
   <view class="profile__actions">
-    <button class="profile__btn profile__btn--primary" bindtap="onViewAllOrders">管理后台</button>
+    <button class="profile__btn profile__btn--primary" bindtap="onOpenAdmin">管理后台</button>
     <button class="profile__btn profile__btn--outline" bindtap="onLogout">退出登录</button>
   </view>
 </view>

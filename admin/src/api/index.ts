@@ -1,0 +1,139 @@
+export interface Product {
+  _id: string;
+  id: number;
+  name: string;
+  price: number;
+  category: string;
+  image: string;
+  imageUrl?: string;
+  detailImages: string[];
+  detailImageUrls?: string[];
+  description: string;
+  inCarousel: boolean;
+  isNew: boolean;
+  isHot: boolean;
+  isFeatured: boolean;
+  variants: Variant[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface Variant {
+  name: string;
+  price: number;
+}
+
+export interface Category {
+  id: number | string;
+  name: string;
+}
+
+export interface ApiResponse<T> {
+  success: boolean;
+  data: T;
+  errMsg?: string;
+}
+
+export interface ProductListData {
+  list: Product[];
+  total: number;
+  page: number;
+  pageSize: number;
+}
+
+export interface StatsData {
+  productCount: number;
+  orderCount: number;
+  totalRevenue: number;
+}
+
+async function request<T>(url: string, options?: RequestInit): Promise<ApiResponse<T>> {
+  const res = await fetch(url, options);
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({ errMsg: res.statusText }));
+    throw new Error(err.errMsg || `HTTP ${res.status}`);
+  }
+  return res.json();
+}
+
+// ── Products ────────────────────────────────────────────────────
+
+export async function fetchProducts(params?: {
+  page?: number;
+  pageSize?: number;
+  keyword?: string;
+  category?: string;
+}): Promise<ApiResponse<ProductListData>> {
+  const query = new URLSearchParams();
+  if (params?.page) query.set('page', String(params.page));
+  if (params?.pageSize) query.set('pageSize', String(params.pageSize));
+  if (params?.keyword) query.set('keyword', params.keyword);
+  if (params?.category) query.set('category', params.category);
+  const qs = query.toString();
+  return request(`/api/products${qs ? '?' + qs : ''}`);
+}
+
+export async function fetchProduct(id: string): Promise<ApiResponse<Product>> {
+  return request(`/api/products/${id}`);
+}
+
+export async function createProduct(data: Partial<Product>): Promise<ApiResponse<{ _id: string; id: number }>> {
+  return request('/api/products', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(data),
+  });
+}
+
+export async function updateProduct(id: string, data: Partial<Product>): Promise<ApiResponse<{ updated: number }>> {
+  return request(`/api/products/${id}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(data),
+  });
+}
+
+export async function deleteProduct(id: string): Promise<ApiResponse<{ removed: number }>> {
+  return request(`/api/products/${id}`, { method: 'DELETE' });
+}
+
+// ── Categories ──────────────────────────────────────────────────
+
+export async function fetchCategories(): Promise<ApiResponse<Category[]>> {
+  return request('/api/categories');
+}
+
+// ── Stats ───────────────────────────────────────────────────────
+
+export async function fetchStats(): Promise<ApiResponse<StatsData>> {
+  return request('/api/stats');
+}
+
+// ── File Upload ─────────────────────────────────────────────────
+
+export async function uploadFile(
+  file: File,
+  cloudPath: string,
+): Promise<ApiResponse<{ fileID: string; cloudPath: string }>> {
+  const form = new FormData();
+  form.append('file', file);
+  form.append('cloudPath', cloudPath);
+  return request('/api/upload', { method: 'POST', body: form });
+}
+
+export async function deleteFiles(fileIds: string[]): Promise<ApiResponse<{ deleted: number }>> {
+  return request('/api/delete-files', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ fileIds }),
+  });
+}
+
+// ── Helpers ─────────────────────────────────────────────────────
+
+export function generateCloudPath(productId: number, type: 'main' | 'detail', filename: string): string {
+  const ext = filename.split('.').pop() || 'jpg';
+  const rand = Math.random().toString(36).slice(2, 8);
+  const ts = Date.now();
+  return `product_images/${productId}/${type}/${ts}_${rand}.${ext}`;
+}

@@ -5,8 +5,6 @@ const db = cloud.database();
 const _ = db.command;
 const COLLECTION = 'products';
 
-// ── Action router ──────────────────────────────────────────────
-
 exports.main = async (event, context) => {
   const { action, data } = event;
 
@@ -22,6 +20,12 @@ exports.main = async (event, context) => {
         return await updateProduct(data);
       case 'delete':
         return await deleteProduct(data);
+      case 'getCategories':
+        return await getCategories();
+      case 'getStats':
+        return await getStats();
+      case 'deleteFiles':
+        return await deleteFiles(data);
       default:
         return fail('Unknown action: ' + action);
     }
@@ -41,13 +45,16 @@ async function listProducts(params) {
 
   let query = db.collection(COLLECTION);
 
+  const conditions = {};
   if (params.category) {
-    query = query.where({ category: params.category });
+    conditions.category = params.category;
   }
   if (params.keyword) {
-    query = query.where({
-      name: db.RegExp({ regexp: params.keyword, options: 'i' }),
-    });
+    conditions.name = db.RegExp({ regexp: params.keyword, options: 'i' });
+  }
+
+  if (Object.keys(conditions).length > 0) {
+    query = query.where(conditions);
   }
 
   const countRes = await query.count();
@@ -94,6 +101,7 @@ async function createProduct(data) {
     price: Number(data.price),
     category: String(data.category).trim(),
     image: data.image || '',
+    detailImages: Array.isArray(data.detailImages) ? data.detailImages : [],
     description: data.description || '',
     inCarousel: Boolean(data.inCarousel),
     isNew: Boolean(data.isNew),
@@ -120,6 +128,7 @@ async function updateProduct(data) {
   if (fields.price !== undefined) updateFields.price = Number(fields.price);
   if (fields.category !== undefined) updateFields.category = String(fields.category).trim();
   if (fields.image !== undefined) updateFields.image = fields.image;
+  if (fields.detailImages !== undefined) updateFields.detailImages = Array.isArray(fields.detailImages) ? fields.detailImages : [];
   if (fields.description !== undefined) updateFields.description = fields.description;
   if (fields.inCarousel !== undefined) updateFields.inCarousel = Boolean(fields.inCarousel);
   if (fields.isNew !== undefined) updateFields.isNew = Boolean(fields.isNew);
@@ -145,19 +154,104 @@ async function deleteProduct(data) {
 
   const res = await db.collection(COLLECTION).doc(data._id).remove();
 
-  // Best-effort: clean up associated cloud storage image
-  if (product && product.image && product.image.startsWith('cloud://')) {
-    try {
-      await cloud.deleteFile({ fileList: [product.image] });
-    } catch (e) {
-      console.warn('[productApi] Failed to delete image:', e.message);
+  if (product) {
+    const fileList = [];
+    if (product.image && product.image.startsWith('cloud://')) {
+      fileList.push(product.image);
+    }
+    if (Array.isArray(product.detailImages)) {
+      product.detailImages.forEach(function (fid) {
+        if (fid && fid.startsWith('cloud://')) fileList.push(fid);
+      });
+    }
+    if (fileList.length > 0) {
+      try {
+        await cloud.deleteFile({ fileList: fileList });
+      } catch (e) {
+        console.warn('[productApi] Failed to delete images:', e.message);
+      }
     }
   }
 
   return ok({ removed: res.stats.removed });
 }
 
+// ── Get Categories ──────────────────────────────────────────────
+
+async function getCategories() {
+  try {
+    const res = await db.collection('categories').limit(100).get();
+    if (res.data && res.data.length > 0) {
+      return ok(res.data);
+    }
+  } catch (e) {
+    console.warn('[productApi] categories collection not found, deriving from products');
+  }
+
+  const allProducts = await fetchAllDocs(COLLECTION, { field: { category: true } });
+  const categorySet = {};
+  allProducts.forEach(function (p) {
+    if (p.category) categorySet[p.category] = true;
+  });
+  const categories = Object.keys(categorySet).map(function (name, index) {
+    return { id: index + 1, name: name };
+  });
+  return ok(categories);
+}
+
+// ── Get Stats ───────────────────────────────────────────────────
+
+async function getStats() {
+  const productCount = await db.collection(COLLECTION).count();
+
+  let orderCount = 0;
+  let totalRevenue = 0;
+  try {
+    const oc = await db.collection('orders').count();
+    orderCount = oc.total;
+  } catch (e) {
+    // orders collection may not exist yet
+  }
+
+  return ok({
+    productCount: productCount.total,
+    orderCount: orderCount,
+    totalRevenue: totalRevenue,
+  });
+}
+
+// ── Delete Files ────────────────────────────────────────────────
+
+async function deleteFiles(data) {
+  if (!data || !Array.isArray(data.fileIds) || data.fileIds.length === 0) {
+    return fail('Missing fileIds array');
+  }
+
+  const validIds = data.fileIds.filter(function (fid) {
+    return fid && fid.startsWith('cloud://');
+  });
+
+  if (validIds.length === 0) return ok({ deleted: 0 });
+
+  const res = await cloud.deleteFile({ fileList: validIds });
+  return ok({ deleted: validIds.length, fileList: res.fileList });
+}
+
 // ── Helpers ─────────────────────────────────────────────────────
+
+async function fetchAllDocs(collectionName, options) {
+  const countRes = await db.collection(collectionName).count();
+  const total = countRes.total;
+  const batchSize = 100;
+  const tasks = [];
+  for (var i = 0; i < total; i += batchSize) {
+    var q = db.collection(collectionName).skip(i).limit(batchSize);
+    if (options && options.field) q = q.field(options.field);
+    tasks.push(q.get());
+  }
+  const results = await Promise.all(tasks);
+  return results.reduce(function (acc, r) { return acc.concat(r.data); }, []);
+}
 
 async function getNextId() {
   const res = await db

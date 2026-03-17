@@ -33,6 +33,15 @@ Page({
     }
   },
 
+  onOpenAdmin: function () {
+    wx.showModal({
+      title: '管理后台',
+      content: '请在浏览器中打开 http://localhost:5173 访问 Web 管理后台',
+      showCancel: false,
+      confirmText: '知道了',
+    });
+  },
+
   onLogout: function () {
     wx.showModal({
       title: '提示',
