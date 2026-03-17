@@ -48,6 +48,8 @@ async function listProducts(params) {
   const page = params.page || 1;
   const pageSize = params.pageSize || 20;
   const skip = (page - 1) * pageSize;
+  // Only run count() when caller explicitly needs it (extra read)
+  const withCount = Boolean(params.withCount);
 
   let query = db.collection(COLLECTION);
 
@@ -63,14 +65,17 @@ async function listProducts(params) {
     query = query.where(conditions);
   }
 
-  const countRes = await query.count();
-  const total = countRes.total;
-
   const listRes = await query
     .orderBy('createdAt', 'desc')
     .skip(skip)
     .limit(pageSize)
     .get();
+
+  let total = listRes.data.length;
+  if (withCount) {
+    const countRes = await query.count();
+    total = countRes.total;
+  }
 
   return ok({
     list: listRes.data,

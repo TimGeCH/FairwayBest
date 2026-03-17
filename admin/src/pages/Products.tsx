@@ -19,13 +19,20 @@ export default function Products() {
   const [loading, setLoading] = useState(true);
   const [deleting, setDeleting] = useState<string | null>(null);
 
+  // Debounce search so typing doesn't fire an API call on every keystroke
+  const [debouncedSearch, setDebouncedSearch] = useState('');
+  useEffect(() => {
+    const t = setTimeout(() => setDebouncedSearch(searchTerm), 500);
+    return () => clearTimeout(t);
+  }, [searchTerm]);
+
   const loadProducts = useCallback(async () => {
     setLoading(true);
     try {
       const res = await fetchProducts({
         page: 1,
         pageSize: 100,
-        keyword: searchTerm,
+        keyword: debouncedSearch,
         category: filterCategory,
       });
       if (res.success) setProducts(res.data.list);
@@ -34,7 +41,7 @@ export default function Products() {
     } finally {
       setLoading(false);
     }
-  }, [searchTerm, filterCategory]);
+  }, [debouncedSearch, filterCategory]);
 
   useEffect(() => {
     loadProducts();

@@ -119,11 +119,51 @@ function applyTempURLs(products, urlMap) {
   });
 }
 
+// ── Server-side Response Cache ──────────────────────────────────
+// Avoids hitting the cloud DB on every page navigation or Vite HMR reload.
+// Write operations (POST/PUT/DELETE) invalidate affected cache keys.
+
+const _cache = new Map();
+
+function cacheGet(key) {
+  const entry = _cache.get(key);
+  if (entry && Date.now() < entry.expiresAt) {
+    console.log('[Cache] HIT:', key);
+    return entry.data;
+  }
+  return null;
+}
+
+function cacheSet(key, data, ttlMs) {
+  _cache.set(key, { data, expiresAt: Date.now() + ttlMs });
+  console.log('[Cache] SET:', key, `(TTL ${ttlMs / 1000}s)`);
+}
+
+function cacheInvalidate(...prefixes) {
+  for (const key of _cache.keys()) {
+    if (prefixes.some(p => key.startsWith(p))) {
+      _cache.delete(key);
+      console.log('[Cache] INVALIDATED:', key);
+    }
+  }
+}
+
+const CACHE_TTL = {
+  products: 30 * 1000,       // 30 seconds
+  categories: 5 * 60 * 1000, // 5 minutes
+  stats: 60 * 1000,          // 60 seconds
+};
+
 // ── Products API ────────────────────────────────────────────────
 
 app.get('/api/products', async (req, res) => {
   try {
     const { page, pageSize, keyword, category } = req.query;
+    const cacheKey = `products:${page||1}:${pageSize||50}:${keyword||''}:${category||''}`;
+
+    const cached = cacheGet(cacheKey);
+    if (cached) return res.json(cached);
+
     const result = await callCloudFunction('productApi', {
       action: 'list',
       data: {
@@ -142,6 +182,7 @@ app.get('/api/products', async (req, res) => {
       }
     }
 
+    if (result.success) cacheSet(cacheKey, result, CACHE_TTL.products);
     res.json(result);
   } catch (err) {
     console.error('[GET /api/products]', err.message);
@@ -177,6 +218,7 @@ app.post('/api/products', async (req, res) => {
       action: 'create',
       data: req.body,
     });
+    if (result.success) cacheInvalidate('products:', 'stats:');
     res.json(result);
   } catch (err) {
     console.error('[POST /api/products]', err.message);
@@ -190,6 +232,7 @@ app.put('/api/products/:id', async (req, res) => {
       action: 'update',
       data: { _id: req.params.id, ...req.body },
     });
+    if (result.success) cacheInvalidate('products:');
     res.json(result);
   } catch (err) {
     console.error('[PUT /api/products/:id]', err.message);
@@ -203,6 +246,7 @@ app.delete('/api/products/:id', async (req, res) => {
       action: 'delete',
       data: { _id: req.params.id },
     });
+    if (result.success) cacheInvalidate('products:', 'stats:');
     res.json(result);
   } catch (err) {
     console.error('[DELETE /api/products/:id]', err.message);
@@ -214,7 +258,11 @@ app.delete('/api/products/:id', async (req, res) => {
 
 app.get('/api/categories', async (req, res) => {
   try {
+    const cached = cacheGet('categories:all');
+    if (cached) return res.json(cached);
+
     const result = await callCloudFunction('productApi', { action: 'getCategories' });
+    if (result.success) cacheSet('categories:all', result, CACHE_TTL.categories);
     res.json(result);
   } catch (err) {
     console.error('[GET /api/categories]', err.message);
@@ -228,6 +276,7 @@ app.post('/api/categories', async (req, res) => {
       action: 'createCategory',
       data: req.body,
     });
+    if (result.success) cacheInvalidate('categories:');
     res.json(result);
   } catch (err) {
     console.error('[POST /api/categories]', err.message);
@@ -241,6 +290,7 @@ app.put('/api/categories/:id', async (req, res) => {
       action: 'updateCategory',
       data: { _id: req.params.id, ...req.body },
     });
+    if (result.success) cacheInvalidate('categories:');
     res.json(result);
   } catch (err) {
     console.error('[PUT /api/categories/:id]', err.message);
@@ -254,6 +304,7 @@ app.delete('/api/categories/:id', async (req, res) => {
       action: 'deleteCategory',
       data: { _id: req.params.id },
     });
+    if (result.success) cacheInvalidate('categories:');
     res.json(result);
   } catch (err) {
     console.error('[DELETE /api/categories/:id]', err.message);
@@ -265,9 +316,11 @@ app.delete('/api/categories/:id', async (req, res) => {
 
 app.get('/api/stats', async (req, res) => {
   try {
-    const result = await callCloudFunction('productApi', {
-      action: 'getStats',
-    });
+    const cached = cacheGet('stats:overview');
+    if (cached) return res.json(cached);
+
+    const result = await callCloudFunction('productApi', { action: 'getStats' });
+    if (result.success) cacheSet('stats:overview', result, CACHE_TTL.stats);
     res.json(result);
   } catch (err) {
     console.error('[GET /api/stats]', err.message);
