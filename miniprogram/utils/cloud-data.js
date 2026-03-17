@@ -1,9 +1,15 @@
 /**
  * Cloud database access layer - replaces mock-data.js
  *
- * READ operations: direct database queries (fast, no cloud function overhead)
+ * READ operations: direct database queries with local storage cache
+ *   - In-memory cache: survives page navigations within a session
+ *   - wx.storage cache: survives app cold starts (TTL: 5 minutes)
+ *   - Single get() instead of count()+loop: 1 read per cache miss
  * WRITE operations: via productApi cloud function (admin privileges, validation)
  */
+
+var PRODUCTS_CACHE_KEY = 'fw_products_cache';
+var PRODUCTS_CACHE_TTL = 5 * 60 * 1000; // 5 minutes
 
 var _db = null;
 var _productCache = null;
@@ -30,41 +36,47 @@ function _callProductApi(action, data) {
 
 function _invalidateCache() {
   _productCache = null;
+  try { wx.removeStorageSync(PRODUCTS_CACHE_KEY); } catch (e) {}
 }
 
-function _fetchAll(collectionName) {
-  var db = _getDb();
-  return db.collection(collectionName).count().then(function (res) {
-    var total = res.total;
-    if (total === 0) return [];
-    var batchSize = 20;
-    var tasks = [];
-    for (var i = 0; i < total; i += batchSize) {
-      tasks.push(db.collection(collectionName).skip(i).limit(batchSize).get());
-    }
-    return Promise.all(tasks).then(function (results) {
-      var all = [];
-      for (var j = 0; j < results.length; j++) {
-        all = all.concat(results[j].data);
-      }
-      return all;
-    });
-  }).catch(function (err) {
-    console.warn('[cloud-data] Collection "' + collectionName + '" not available:', err.errCode || err.message);
-    return [];
-  });
-}
-
-// ── READ (direct database) ──────────────────────────────────────
+// ── READ (direct database, 1 read per cache miss) ───────────────
 
 function getAllProducts(forceRefresh) {
+  // 1. In-memory cache hit (fastest, same session)
   if (_productCache && !forceRefresh) {
     return Promise.resolve(_productCache);
   }
-  return _fetchAll('products').then(function (list) {
-    _productCache = list;
-    return list;
-  });
+
+  // 2. wx.storage cache hit (survives cold start, within TTL)
+  if (!forceRefresh) {
+    try {
+      var stored = wx.getStorageSync(PRODUCTS_CACHE_KEY);
+      if (stored && stored.ts && (Date.now() - stored.ts) < PRODUCTS_CACHE_TTL) {
+        _productCache = stored.data;
+        console.log('[cloud-data] products from storage cache (' + stored.data.length + ' items)');
+        return Promise.resolve(_productCache);
+      }
+    } catch (e) {}
+  }
+
+  // 3. Fetch from database — single get(), 1 read (supports up to 100 products)
+  return _getDb()
+    .collection('products')
+    .orderBy('id', 'asc')
+    .limit(100)
+    .get()
+    .then(function (res) {
+      _productCache = res.data;
+      try {
+        wx.setStorageSync(PRODUCTS_CACHE_KEY, { data: _productCache, ts: Date.now() });
+      } catch (e) {}
+      console.log('[cloud-data] products fetched from DB (' + _productCache.length + ' items, 1 read)');
+      return _productCache;
+    })
+    .catch(function (err) {
+      console.warn('[cloud-data] products fetch failed:', err.errCode || err.message);
+      return _productCache || [];
+    });
 }
 
 function getCarouselProducts() {
