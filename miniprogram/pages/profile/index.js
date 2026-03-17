@@ -1,5 +1,13 @@
+var cloudData = require('../../utils/cloud-data');
+
 Page({
   data: {
+    nickname: '',
+    avatarUrl: '',
+    avatarInitial: 'U',
+    editNickname: '',
+    saving: false,
+    loginReady: false,
     menuItems: [
       { id: 'favorites', label: '我的收藏', iconPath: '/assets/icons/heart.svg', url: '/pages/favorites/index' },
       { id: 'address', label: '收货地址', iconPath: '/assets/icons/map-pin.svg', url: '/pages/addresses/index' },
@@ -9,19 +17,100 @@ Page({
     ],
   },
 
+  onLoad: function () {
+    var that = this;
+    var app = getApp();
+    app.onLoginReady(function (profile) {
+      that._applyProfile(profile);
+    });
+    if (app.globalData.userProfile) {
+      this._applyProfile(app.globalData.userProfile);
+    }
+  },
+
   onShow: function () {
     if (typeof this.getTabBar === 'function' && this.getTabBar()) {
       this.getTabBar().setData({ selected: 3 });
     }
+    cloudData.getUserProfile().then(function (profile) {
+      if (profile) this._applyProfile(profile);
+    }.bind(this));
   },
 
+  _applyProfile: function (profile) {
+    if (!profile) return;
+    var nickname = profile.nickname || '';
+    var initial = nickname ? nickname.charAt(0).toUpperCase() : 'U';
+    this.setData({
+      nickname: nickname,
+      avatarUrl: profile.avatarUrl || '',
+      editNickname: nickname,
+      avatarInitial: initial,
+      loginReady: true,
+    });
+  },
+
+  // ── Avatar: tap to pick WeChat avatar ───────────────────────
+  onChooseAvatar: function (e) {
+    var tempFilePath = e.detail.avatarUrl;
+    if (!tempFilePath) return;
+
+    var that = this;
+    var app = getApp();
+    var openid = app.globalData.openid || 'unknown';
+    var cloudPath = 'avatars/' + openid + '_' + Date.now() + '.jpg';
+
+    that.setData({ avatarUrl: tempFilePath, saving: true });
+
+    wx.cloud.uploadFile({
+      cloudPath: cloudPath,
+      filePath: tempFilePath,
+      success: function (uploadRes) {
+        cloudData.updateUserProfile({ avatarUrl: uploadRes.fileID }).then(function () {
+          that.setData({ avatarUrl: uploadRes.fileID, saving: false });
+          wx.showToast({ title: '头像已更新', icon: 'success' });
+        });
+      },
+      fail: function () {
+        that.setData({ saving: false });
+        wx.showToast({ title: '头像上传失败', icon: 'none' });
+      },
+    });
+  },
+
+  // ── Nickname: type="nickname" surfaces WeChat real name on tap ──
+  onNicknameChange: function (e) {
+    this.setData({ editNickname: e.detail.value });
+  },
+
+  // Auto-save when user leaves the field
+  onNicknameBlur: function (e) {
+    var name = (e.detail.value || this.data.editNickname || '').trim();
+    if (!name || name === this.data.nickname) return;
+    if (this.data.saving) return;
+
+    var that = this;
+    that.setData({ saving: true });
+    cloudData.updateUserProfile({ nickname: name }).then(function () {
+      that.setData({
+        nickname: name,
+        avatarInitial: name.charAt(0).toUpperCase(),
+        saving: false,
+      });
+      wx.showToast({ title: '昵称已保存', icon: 'success', duration: 1200 });
+    }).catch(function () {
+      that.setData({ saving: false });
+      wx.showToast({ title: '保存失败', icon: 'none' });
+    });
+  },
+
+  // ── Navigation ───────────────────────────────────────────────
   onViewAllOrders: function () {
     wx.navigateTo({ url: '/pages/orders/index?tab=all' });
   },
 
   onOrderTab: function (e) {
-    var tab = e.currentTarget.dataset.tab;
-    wx.navigateTo({ url: '/pages/orders/index?tab=' + tab });
+    wx.navigateTo({ url: '/pages/orders/index?tab=' + e.currentTarget.dataset.tab });
   },
 
   onMenuItemTap: function (e) {

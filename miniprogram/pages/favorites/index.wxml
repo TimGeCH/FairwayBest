@@ -1,19 +1,18 @@
 <view class="favorites">
   <page-header title="我的收藏" />
 
-  <view class="favorites__list" wx:if="{{favorites.length > 0}}">
-    <view wx:for="{{favorites}}" wx:key="id" class="favorites__card">
-      <view class="favorites__card-image" bindtap="onGoDetail" data-id="{{item.id}}">
+  <view class="favorites__list" wx:if="{{favorites.length > 0 && !loading}}">
+    <view wx:for="{{favorites}}" wx:key="_id" class="favorites__card">
+      <view class="favorites__card-image" bindtap="onGoDetail" data-id="{{item.productNumId}}">
         <image class="favorites__card-img" src="{{item.image}}" mode="aspectFill" />
       </view>
       <view class="favorites__card-info">
         <view class="favorites__card-top">
-          <text class="favorites__card-name" bindtap="onGoDetail" data-id="{{item.id}}">{{item.name}}</text>
-          <view class="favorites__card-remove" bindtap="onRemove" data-id="{{item.id}}">
+          <text class="favorites__card-name" bindtap="onGoDetail" data-id="{{item.productNumId}}">{{item.name}}</text>
+          <view class="favorites__card-remove" bindtap="onRemove" data-favorite-id="{{item._id}}">
             <image class="favorites__card-remove-icon" src="/assets/icons/heart-filled.svg" />
           </view>
         </view>
-        <text class="favorites__card-category">{{item.category}}</text>
         <view class="favorites__card-bottom">
           <text class="favorites__card-price">¥{{item.priceDisplay}}</text>
           <view class="favorites__card-cart" bindtap="onAddCart" data-index="{{index}}">
@@ -24,7 +23,11 @@
     </view>
   </view>
 
-  <view wx:else class="favorites__empty">
+  <view wx:if="{{loading}}" class="favorites__empty">
+    <text class="favorites__empty-text">加载中...</text>
+  </view>
+
+  <view wx:elif="{{!loading}}" class="favorites__empty">
     <image class="favorites__empty-icon" src="/assets/icons/heart.svg" />
     <text class="favorites__empty-text">暂无收藏商品</text>
     <view class="favorites__empty-btn" bindtap="onGoShopping">去逛逛</view>

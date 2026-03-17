@@ -17,35 +17,101 @@
   gap: var(--spacing-4);
 }
 
-.profile__avatar {
+/* ---- Avatar ---- */
+
+/*
+  The wrapper clips everything (button default bg, overlay) into a perfect circle.
+  overflow:hidden here is the KEY fix — no more stray white rectangle or floating circle.
+*/
+.profile__avatar-wrap {
+  width: 160rpx;
+  height: 160rpx;
+  border-radius: 50%;
+  overflow: hidden;
+  margin-bottom: var(--spacing-6);
+  flex-shrink: 0;
+}
+
+/* Button fills the wrapper; reset ALL WeChat default button decoration */
+.profile__avatar-btn {
+  position: relative;
+  width: 160rpx;
+  height: 160rpx;
+  padding: 0;
+  margin: 0;
+  background: #e0e0e0;  /* fallback while avatar loads */
+  border: none;
+  border-radius: 0;     /* parent clips to circle */
+  line-height: 0;
+  font-size: 0;
+  display: block;
+}
+
+.profile__avatar-btn::after {
+  display: none;
+}
+
+.profile__avatar-img {
+  width: 160rpx;
+  height: 160rpx;
+  display: block;
+}
+
+.profile__avatar-initials {
   width: 160rpx;
   height: 160rpx;
   background-color: var(--color-white);
-  border-radius: 50%;
   display: flex;
   align-items: center;
   justify-content: center;
-  margin-bottom: var(--spacing-4);
 }
 
-.profile__avatar-text {
+.profile__avatar-initial-text {
   font-size: var(--font-size-3xl);
   font-weight: var(--font-weight-bold);
   color: var(--color-text);
   letter-spacing: var(--letter-spacing-widest);
 }
 
-.profile__name {
+/* Semi-transparent strip at bottom of avatar indicating it's editable */
+.profile__avatar-overlay {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: 44rpx;
+  background: rgba(0, 0, 0, 0.48);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.profile__avatar-edit-icon {
+  width: 26rpx;
+  height: 26rpx;
+  opacity: 0.9;
+  filter: invert(1);
+}
+
+/* ---- Nickname input ---- */
+
+.profile__name-input {
   font-size: var(--font-size-xl);
   font-weight: var(--font-weight-bold);
   color: var(--color-text-inverse);
   letter-spacing: var(--letter-spacing-widest);
+  text-align: center;
+  padding: 8rpx 40rpx;
+  min-width: 260rpx;
+  max-width: 480rpx;
+  border: none;
+  background: transparent;
 }
 
-.profile__phone {
-  font-size: var(--font-size-sm);
-  color: var(--color-text-tertiary);
-  letter-spacing: var(--letter-spacing-widest);
+.profile__name-placeholder {
+  color: rgba(255, 255, 255, 0.38);
+  font-weight: var(--font-weight-normal);
+  font-size: var(--font-size-base);
 }
 
 /* ---- Orders ---- */

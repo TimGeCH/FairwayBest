@@ -1,12 +1,44 @@
 <view class="profile">
+
+  <!-- ── Header ── -->
   <view class="profile__header">
-    <view class="profile__avatar">
-      <text class="profile__avatar-text">ZS</text>
+
+    <!-- Avatar: tap to pick WeChat avatar -->
+    <view class="profile__avatar-wrap">
+      <button
+        class="profile__avatar-btn"
+        open-type="chooseAvatar"
+        bindchooseavatar="onChooseAvatar"
+      >
+        <image
+          wx:if="{{avatarUrl}}"
+          class="profile__avatar-img"
+          src="{{avatarUrl}}"
+          mode="aspectFill"
+        />
+        <view wx:else class="profile__avatar-initials">
+          <text class="profile__avatar-initial-text">{{avatarInitial}}</text>
+        </view>
+        <view class="profile__avatar-overlay">
+          <image class="profile__avatar-edit-icon" src="/assets/icons/edit.svg" />
+        </view>
+      </button>
     </view>
-    <text class="profile__name">张三</text>
-    <text class="profile__phone">138****8000</text>
+
+    <!-- Nickname: looks like a label, tap to edit (WeChat suggests real name) -->
+    <input
+      class="profile__name-input"
+      type="nickname"
+      value="{{editNickname}}"
+      placeholder="{{loginReady ? '点击设置昵称' : '登录中...'}}"
+      placeholder-class="profile__name-placeholder"
+      bindinput="onNicknameChange"
+      bindblur="onNicknameBlur"
+    />
+
   </view>
 
+  <!-- ── Orders ── -->
   <view class="profile__orders">
     <view class="profile__orders-top">
       <text class="profile__orders-title">我的订单</text>
@@ -18,10 +50,7 @@
         <text class="profile__orders-label">待付款</text>
       </view>
       <view class="profile__orders-item" bindtap="onOrderTab" data-tab="pending_receipt">
-        <view class="profile__orders-icon-wrap">
-          <image class="profile__orders-icon" src="/assets/icons/truck.svg" />
-          <view class="profile__orders-badge"><text class="profile__orders-badge-text">1</text></view>
-        </view>
+        <image class="profile__orders-icon" src="/assets/icons/truck.svg" />
         <text class="profile__orders-label">待收货</text>
       </view>
       <view class="profile__orders-item" bindtap="onOrderTab" data-tab="pending_review">
@@ -35,8 +64,15 @@
     </view>
   </view>
 
+  <!-- ── Menu ── -->
   <view class="profile__menu">
-    <view wx:for="{{menuItems}}" wx:key="id" class="profile__menu-item" bindtap="onMenuItemTap" data-url="{{item.url}}">
+    <view
+      wx:for="{{menuItems}}"
+      wx:key="id"
+      class="profile__menu-item"
+      bindtap="onMenuItemTap"
+      data-url="{{item.url}}"
+    >
       <view class="profile__menu-item-left">
         <image class="profile__menu-item-icon" src="{{item.iconPath}}" />
         <text class="profile__menu-item-name">{{item.label}}</text>
@@ -45,8 +81,10 @@
     </view>
   </view>
 
+  <!-- ── Actions ── -->
   <view class="profile__actions">
     <button class="profile__btn profile__btn--primary" bindtap="onOpenAdmin">管理后台</button>
     <button class="profile__btn profile__btn--outline" bindtap="onLogout">退出登录</button>
   </view>
+
 </view>

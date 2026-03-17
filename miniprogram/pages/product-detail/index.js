@@ -9,6 +9,7 @@ Page({
     selectedVariant: null,
     quantity: 1,
     isFavorited: false,
+    _favoriteId: null,
     cartCount: 0,
     displayPrice: '0.00',
     currentImageIndex: 0,
@@ -27,7 +28,7 @@ Page({
       if (Array.isArray(product.imageUrls) && product.imageUrls.length > 0) {
         mainImages = product.imageUrls;
       } else if (Array.isArray(product.images) && product.images.length > 0) {
-        mainImages = product.images; // will be cloud:// if not resolved yet
+        mainImages = product.images;
       } else if (product.image) {
         mainImages = [product.image];
       }
@@ -36,6 +37,11 @@ Page({
         product: product,
         mainImages: mainImages,
         displayPrice: product.price.toFixed(2),
+      });
+
+      // Check if this product is already favorited
+      cloudData.checkFavorite(product.id).then(function (favId) {
+        that.setData({ isFavorited: !!favId, _favoriteId: favId });
       });
 
       // Resolve description HTML (cloud:// img srcs → temp URLs)
@@ -75,11 +81,27 @@ Page({
   },
 
   onToggleFavorite: function () {
-    this.setData({ isFavorited: !this.data.isFavorited });
-    wx.showToast({
-      title: this.data.isFavorited ? '已收藏' : '已取消收藏',
-      icon: 'none',
-    });
+    var that = this;
+    var product = this.data.product;
+    if (!product) return;
+
+    if (this.data.isFavorited && this.data._favoriteId) {
+      // Remove from favorites
+      cloudData.removeFavorite(this.data._favoriteId).then(function () {
+        that.setData({ isFavorited: false, _favoriteId: null });
+        wx.showToast({ title: '已取消收藏', icon: 'none' });
+      }).catch(function () {
+        wx.showToast({ title: '操作失败', icon: 'none' });
+      });
+    } else {
+      // Add to favorites
+      cloudData.addFavorite(product).then(function (res) {
+        that.setData({ isFavorited: true, _favoriteId: res && res._id });
+        wx.showToast({ title: '已收藏', icon: 'none' });
+      }).catch(function () {
+        wx.showToast({ title: '操作失败', icon: 'none' });
+      });
+    }
   },
 
   onAddToCart: function () {

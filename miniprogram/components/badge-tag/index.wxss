@@ -1,4 +1,3 @@
-@import '../../styles/theme.wxss';
 
 .badge-tag {
   display: inline-block;

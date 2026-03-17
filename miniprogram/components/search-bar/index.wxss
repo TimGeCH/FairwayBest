@@ -1,4 +1,3 @@
-@import '../../styles/theme.wxss';
 
 .search-bar {
   width: 100%;

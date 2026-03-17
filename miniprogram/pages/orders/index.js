@@ -12,24 +12,41 @@ Page({
     ],
     allOrders: [],
     filteredOrders: [],
+    loading: true,
   },
 
   onLoad: function (options) {
     var tab = (options && options.tab) || 'all';
-    // TODO: fetch user orders from cloud when order system is ready
-    var formatted = cloudData.userOrders.map(function (order) {
-      var totalCount = order.items.reduce(function (acc, cur) { return acc + cur.quantity; }, 0);
-      var items = order.items.map(function (item) {
-        return Object.assign({}, item, { priceDisplay: item.price.toFixed(2) });
+    this.setData({ activeTab: tab });
+    this._loadOrders(tab);
+  },
+
+  onShow: function () {
+    this._loadOrders(this.data.activeTab);
+  },
+
+  _loadOrders: function (tab) {
+    var that = this;
+    that.setData({ loading: true });
+    cloudData.getOrders().then(function (list) {
+      var formatted = list.map(function (order) {
+        var items = Array.isArray(order.items) ? order.items : [];
+        var totalCount = items.reduce(function (acc, cur) { return acc + (cur.quantity || 1); }, 0);
+        var total = order.total || 0;
+        var formattedItems = items.map(function (item) {
+          return Object.assign({}, item, { priceDisplay: (item.price || 0).toFixed(2) });
+        });
+        return Object.assign({}, order, {
+          items: formattedItems,
+          totalDisplay: total.toFixed(2),
+          totalCount: totalCount,
+        });
       });
-      return Object.assign({}, order, {
-        items: items,
-        totalDisplay: order.total.toFixed(2),
-        totalCount: totalCount,
-      });
+      that.setData({ allOrders: formatted, loading: false });
+      that.filterOrders(tab || that.data.activeTab);
+    }).catch(function () {
+      that.setData({ loading: false });
     });
-    this.setData({ allOrders: formatted, activeTab: tab });
-    this.filterOrders(tab);
   },
 
   onTabTap: function (e) {

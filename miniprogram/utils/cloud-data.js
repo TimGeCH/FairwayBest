@@ -239,6 +239,180 @@ function resolveHtmlImages(html) {
   });
 }
 
+// ── USER LOGIN / UPSERT ─────────────────────────────────────────
+// Note: initial user creation is now handled by the login cloud function
+// (which has admin privileges and can create the collection).
+// loginUser() here is kept for any future client-side re-sync needs.
+function loginUser() {
+  var db = _getDb();
+  return db.collection('users').limit(1).get()
+    .then(function (res) {
+      if (res.data && res.data.length > 0) {
+        var existing = res.data[0];
+        return db.collection('users').doc(existing._id).update({
+          data: { lastLoginAt: db.serverDate() },
+        }).then(function () {
+          console.log('[cloud-data] returning user, lastLoginAt updated');
+          return existing;
+        });
+      }
+      return db.collection('users').add({
+        data: {
+          nickname: '',
+          avatarUrl: '',
+          points: 0,
+          balance: 0,
+          createdAt: db.serverDate(),
+          lastLoginAt: db.serverDate(),
+        },
+      }).then(function (addRes) {
+        console.log('[cloud-data] new user created, _id:', addRes._id);
+        return { _id: addRes._id, nickname: '', avatarUrl: '', points: 0, balance: 0 };
+      });
+    })
+    .catch(function (err) {
+      console.warn('[cloud-data] loginUser failed:', err.errMsg || err.message || err);
+      return null;
+    });
+}
+
+// ── USER PROFILE ─────────────────────────────────────────────────
+// Reads the current user's record from the users collection.
+// _openid filtering is automatic on the miniprogram client side.
+
+function getUserProfile() {
+  return _getDb().collection('users').limit(1).get()
+    .then(function (res) {
+      return (res.data && res.data[0]) || null;
+    })
+    .catch(function (err) {
+      console.warn('[cloud-data] getUserProfile failed:', err);
+      return null;
+    });
+}
+
+function updateUserProfile(data) {
+  return _getDb().collection('users').limit(1).get()
+    .then(function (res) {
+      if (!res.data || res.data.length === 0) return;
+      return _getDb().collection('users').doc(res.data[0]._id).update({ data: data });
+    })
+    .catch(function (err) {
+      console.warn('[cloud-data] updateUserProfile failed:', err);
+    });
+}
+
+// ── ADDRESSES ────────────────────────────────────────────────────
+
+function getAddresses() {
+  return _getDb().collection('addresses').orderBy('createdAt', 'asc').get()
+    .then(function (res) { return res.data || []; })
+    .catch(function (err) {
+      console.warn('[cloud-data] getAddresses failed:', err);
+      return [];
+    });
+}
+
+function getDefaultAddress() {
+  return getAddresses().then(function (list) {
+    if (list.length === 0) return null;
+    return list.find(function (a) { return a.isDefault; }) || list[0];
+  });
+}
+
+function addAddress(data) {
+  var db = _getDb();
+  return db.collection('addresses').add({
+    data: Object.assign({}, data, { createdAt: db.serverDate() }),
+  });
+}
+
+function updateAddress(id, data) {
+  return _getDb().collection('addresses').doc(id).update({ data: data });
+}
+
+function deleteAddress(id) {
+  return _getDb().collection('addresses').doc(id).remove();
+}
+
+// Sets one address as default; clears isDefault on all others.
+function setDefaultAddress(targetId) {
+  return _getDb().collection('addresses').get()
+    .then(function (res) {
+      var tasks = (res.data || []).map(function (addr) {
+        return _getDb().collection('addresses').doc(addr._id).update({
+          data: { isDefault: addr._id === targetId },
+        });
+      });
+      return Promise.all(tasks);
+    });
+}
+
+// ── FAVORITES ────────────────────────────────────────────────────
+
+function getFavorites() {
+  return _getDb().collection('favorites').orderBy('createdAt', 'desc').get()
+    .then(function (res) {
+      var list = res.data || [];
+      if (list.length === 0) return list;
+      // Resolve cloud:// image URLs using the shared URL cache
+      var placeholders = list.map(function (f) {
+        return { image: f.image, images: [], detailImages: [] };
+      });
+      return _resolveProductImages(placeholders).then(function (resolved) {
+        return list.map(function (f, i) {
+          return Object.assign({}, f, { image: resolved[i].image });
+        });
+      });
+    })
+    .catch(function (err) {
+      console.warn('[cloud-data] getFavorites failed:', err);
+      return [];
+    });
+}
+
+// Checks if a product (by numeric id) is in favorites.
+// Returns the favorite doc _id if found, null otherwise.
+function checkFavorite(productNumId) {
+  return _getDb().collection('favorites')
+    .where({ productNumId: Number(productNumId) })
+    .limit(1).get()
+    .then(function (res) {
+      return (res.data && res.data[0] && res.data[0]._id) || null;
+    })
+    .catch(function () { return null; });
+}
+
+// Saves a product snapshot to favorites; stores productNumId for navigation.
+function addFavorite(product) {
+  var db = _getDb();
+  return db.collection('favorites').add({
+    data: {
+      productId: product._id,
+      productNumId: product.id,
+      name: product.name,
+      price: product.price,
+      image: product.image || (Array.isArray(product.images) && product.images[0]) || '',
+      createdAt: db.serverDate(),
+    },
+  });
+}
+
+function removeFavorite(favoriteId) {
+  return _getDb().collection('favorites').doc(favoriteId).remove();
+}
+
+// ── ORDERS ───────────────────────────────────────────────────────
+
+function getOrders() {
+  return _getDb().collection('orders').orderBy('createdAt', 'desc').get()
+    .then(function (res) { return res.data || []; })
+    .catch(function (err) {
+      console.warn('[cloud-data] getOrders failed:', err);
+      return [];
+    });
+}
+
 // ── WRITE (via cloud function) ──────────────────────────────────
 
 function createProduct(data) {
@@ -357,6 +531,28 @@ var mockAddress = {
 };
 
 module.exports = {
+  // Auth / user
+  loginUser: loginUser,
+  getUserProfile: getUserProfile,
+  updateUserProfile: updateUserProfile,
+
+  // Addresses
+  getAddresses: getAddresses,
+  getDefaultAddress: getDefaultAddress,
+  addAddress: addAddress,
+  updateAddress: updateAddress,
+  deleteAddress: deleteAddress,
+  setDefaultAddress: setDefaultAddress,
+
+  // Favorites
+  getFavorites: getFavorites,
+  checkFavorite: checkFavorite,
+  addFavorite: addFavorite,
+  removeFavorite: removeFavorite,
+
+  // Orders
+  getOrders: getOrders,
+
   // Read (direct database)
   getAllProducts: getAllProducts,
   getCarouselProducts: getCarouselProducts,

@@ -1,4 +1,3 @@
-@import '../styles/theme.wxss';
 
 .custom-tab-bar {
   display: flex;

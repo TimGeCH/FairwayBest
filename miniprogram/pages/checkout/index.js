@@ -33,16 +33,17 @@ Page({
       shippingFeeDisplay: this.data.shippingFee.toFixed(2),
       grandTotal: grandTotal,
       grandTotalDisplay: grandTotal.toFixed(2),
-      address: cloudData.mockAddress,
     });
+
+    // Load default address from cloud
+    var that = this;
+    cloudData.getDefaultAddress().then(function (addr) {
+      that.setData({ address: addr || null });
+    }).catch(function () {});
   },
 
   onEditAddress: function () {
-    wx.showToast({
-      title: '地址编辑功能开发中',
-      icon: 'none',
-      duration: 1500,
-    });
+    wx.navigateTo({ url: '/pages/addresses/index' });
   },
 
   onSelectPayment: function (e) {

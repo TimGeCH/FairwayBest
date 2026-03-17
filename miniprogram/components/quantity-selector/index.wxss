@@ -1,4 +1,3 @@
-@import '../../styles/theme.wxss';
 
 .quantity-selector {
   display: flex;
