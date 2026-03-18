@@ -413,6 +413,49 @@ function getOrders() {
     });
 }
 
+// ── COMPATIBLE COMPONENTS (for product-detail page) ─────────────
+
+function getCompatibleComponents(productId) {
+  return _callProductApi('getCompatibleComponents', { productId: productId })
+    .then(function (data) {
+      // data = { head: [...], grip: [...], adapter: [...] }
+      // Resolve images for each slot's products
+      var slotKeys = Object.keys(data);
+      var allProducts = [];
+      slotKeys.forEach(function (sk) {
+        allProducts = allProducts.concat(data[sk] || []);
+      });
+      if (allProducts.length === 0) return data;
+      return _resolveProductImages(allProducts).then(function (resolved) {
+        var idx = 0;
+        var result = {};
+        slotKeys.forEach(function (sk) {
+          var count = (data[sk] || []).length;
+          result[sk] = resolved.slice(idx, idx + count);
+          idx += count;
+        });
+        return result;
+      });
+    })
+    .catch(function (err) {
+      console.warn('[cloud-data] getCompatibleComponents failed:', err);
+      return {};
+    });
+}
+
+function searchComponentProducts(params) {
+  return _callProductApi('searchComponentProducts', params)
+    .then(function (data) {
+      var list = data.list || [];
+      if (list.length === 0) return list;
+      return _resolveProductImages(list);
+    })
+    .catch(function (err) {
+      console.warn('[cloud-data] searchComponentProducts failed:', err);
+      return [];
+    });
+}
+
 // ── WRITE (via cloud function) ──────────────────────────────────
 
 function createProduct(data) {
@@ -563,6 +606,10 @@ module.exports = {
   resolveHtmlImages: resolveHtmlImages,
   getAnnouncements: getAnnouncements,
   getCategories: getCategories,
+
+  // Component compatibility
+  getCompatibleComponents: getCompatibleComponents,
+  searchComponentProducts: searchComponentProducts,
 
   // Write (via cloud function)
   createProduct: createProduct,

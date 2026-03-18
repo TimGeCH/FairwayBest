@@ -188,8 +188,8 @@ const CACHE_TTL = {
 
 app.get('/api/products', async (req, res) => {
   try {
-    const { page, pageSize, keyword, category } = req.query;
-    const cacheKey = `products:${page||1}:${pageSize||50}:${keyword||''}:${category||''}`;
+    const { page, pageSize, keyword, category, productType, clubType } = req.query;
+    const cacheKey = `products:${page||1}:${pageSize||50}:${keyword||''}:${category||''}:${productType||''}:${clubType||''}`;
 
     const cached = cacheGet(cacheKey);
     if (cached) return res.json(cached);
@@ -201,6 +201,8 @@ app.get('/api/products', async (req, res) => {
         pageSize: pageSize ? Number(pageSize) : 50,
         keyword: keyword || '',
         category: category || '',
+        productType: productType || '',
+        clubType: clubType || '',
       },
     });
 
@@ -324,6 +326,66 @@ app.put('/api/categories/:id', async (req, res) => {
     res.json(result);
   } catch (err) {
     console.error('[PUT /api/categories/:id]', err.message);
+    res.status(500).json({ success: false, errMsg: err.message });
+  }
+});
+
+// ── Product Relations API ────────────────────────────────────────
+
+app.get('/api/product-relations', async (req, res) => {
+  try {
+    const { productId } = req.query;
+    if (!productId) return res.status(400).json({ success: false, errMsg: 'Missing productId' });
+    const result = await callCloudFunction('productApi', {
+      action: 'getProductRelations',
+      data: { productId },
+    });
+    res.json(result);
+  } catch (err) {
+    console.error('[GET /api/product-relations]', err.message);
+    res.status(500).json({ success: false, errMsg: err.message });
+  }
+});
+
+app.post('/api/product-relations', async (req, res) => {
+  try {
+    const result = await callCloudFunction('productApi', {
+      action: 'createProductRelation',
+      data: req.body,
+    });
+    if (result.success) cacheInvalidate('products:');
+    res.json(result);
+  } catch (err) {
+    console.error('[POST /api/product-relations]', err.message);
+    res.status(500).json({ success: false, errMsg: err.message });
+  }
+});
+
+app.delete('/api/product-relations/:id', async (req, res) => {
+  try {
+    const result = await callCloudFunction('productApi', {
+      action: 'deleteProductRelation',
+      data: { _id: req.params.id },
+    });
+    if (result.success) cacheInvalidate('products:');
+    res.json(result);
+  } catch (err) {
+    console.error('[DELETE /api/product-relations/:id]', err.message);
+    res.status(500).json({ success: false, errMsg: err.message });
+  }
+});
+
+// ── Compatible Components API (for mini-program) ─────────────────
+
+app.get('/api/products/:id/compatible-components', async (req, res) => {
+  try {
+    const result = await callCloudFunction('productApi', {
+      action: 'getCompatibleComponents',
+      data: { productId: req.params.id },
+    });
+    res.json(result);
+  } catch (err) {
+    console.error('[GET /api/products/:id/compatible-components]', err.message);
     res.status(500).json({ success: false, errMsg: err.message });
   }
 });

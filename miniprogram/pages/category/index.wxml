@@ -1,7 +1,7 @@
 <view class="category">
   <scroll-view class="category__sidebar" scroll-y enhanced show-scrollbar="{{false}}">
     <view
-      wx:for="{{allCategories}}"
+      wx:for="{{topCategories}}"
       wx:key="id"
       class="category__sidebar-item {{activeCategory === item.id ? 'category__sidebar-item--active' : ''}}"
       data-id="{{item.id}}"
@@ -16,6 +16,27 @@
 
   <scroll-view class="category__content" scroll-y enhanced show-scrollbar="{{false}}">
     <text class="category__title">{{activeCategoryName}}</text>
+
+    <!-- Sub-categories bar -->
+    <view wx:if="{{subCategories.length > 0}}" class="category__sub-bar">
+      <view
+        class="category__sub-item {{!activeSubCategory ? 'category__sub-item--active' : ''}}"
+        data-id=""
+        bindtap="onSubCategoryTap"
+      >
+        <text class="category__sub-text">全部</text>
+      </view>
+      <view
+        wx:for="{{subCategories}}"
+        wx:key="id"
+        class="category__sub-item {{activeSubCategory === item.id ? 'category__sub-item--active' : ''}}"
+        data-id="{{item.id}}"
+        bindtap="onSubCategoryTap"
+      >
+        <text class="category__sub-text">{{item.name}}</text>
+      </view>
+    </view>
+
     <view class="category__grid">
       <view
         wx:for="{{filteredProducts}}"

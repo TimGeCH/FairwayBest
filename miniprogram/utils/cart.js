@@ -1,6 +1,6 @@
 /**
  * Cart management utility
- * Centralized cart operations using app.globalData as store
+ * Supports main products + component accessories + assembly fees
  */
 
 function _getApp() {
@@ -15,16 +15,65 @@ function _setCart(cart) {
   _getApp().globalData.cart = cart;
 }
 
-function _generateCartItemId(product) {
-  if (product.selectedVariant) {
-    return product.id + '-' + product.selectedVariant.name;
+function _generateCartItemId(product, components) {
+  var variantKey = product.selectedVariant
+    ? product.selectedVariant.variantId || product.selectedVariant.name
+    : 'no-variant';
+
+  var componentKey = '';
+  if (components && components.length > 0) {
+    componentKey = components
+      .map(function (c) {
+        var asmKey = c.assemblySelected ? 'asm' : 'no-asm';
+        var cVariant = c.variant ? (c.variant.variantId || c.variant.name) : 'nv';
+        return c.slotKey + ':' + c.productId + ':' + cVariant + ':' + asmKey;
+      })
+      .sort()
+      .join('|');
   }
-  return String(product.id);
+
+  return product.id + '_' + variantKey + (componentKey ? '_' + componentKey : '');
 }
 
-function addToCart(product) {
+function _calcLineTotal(item) {
+  var mainPrice = item.variant ? item.variant.price : item.price;
+  var total = mainPrice * item.quantity;
+
+  if (item.components && item.components.length > 0) {
+    item.components.forEach(function (comp) {
+      var compPrice = comp.variant ? comp.variant.price : comp.price;
+      total += compPrice * (comp.quantity || 1);
+      if (comp.assemblySelected && comp.assemblyFee) {
+        total += comp.assemblyFee;
+      }
+    });
+  }
+
+  return total;
+}
+
+function addToCart(product, components) {
   var cart = _getCart();
-  var cartItemId = _generateCartItemId(product);
+  var cartComponents = (components || []).map(function (c) {
+    return {
+      slotKey: c.slotKey || '',
+      slotLabel: c.slotLabel || '',
+      productId: c._id || c.productId,
+      productNumId: c.id || c.productNumId,
+      name: c.name,
+      brand: c.brand || '',
+      productType: c.productType || '',
+      image: c.image || '',
+      price: c.price || 0,
+      quantity: c.quantity || 1,
+      variant: c.selectedVariant || c.variant || null,
+      assemblySelected: Boolean(c.assemblySelected),
+      assemblyFee: c.assemblyFee || 0,
+      assemblyLabel: c.assemblyLabel || '',
+    };
+  });
+
+  var cartItemId = _generateCartItemId(product, cartComponents);
   var existingIndex = -1;
 
   for (var i = 0; i < cart.length; i++) {
@@ -40,17 +89,25 @@ function addToCart(product) {
 
   if (existingIndex >= 0) {
     cart[existingIndex].quantity += 1;
+    cart[existingIndex].lineTotal = _calcLineTotal(cart[existingIndex]);
   } else {
-    cart.push({
-      id: product.id,
-      name: product.name,
-      price: priceToUse,
-      category: product.category,
-      image: product.image,
-      variant: product.selectedVariant || null,
+    var newItem = {
       cartItemId: cartItemId,
+      productId: product._id || '',
+      productNumId: product.id,
+      name: product.name,
+      brand: product.brand || '',
+      productType: product.productType || '',
+      price: priceToUse,
+      category: product.category || '',
+      image: product.image || '',
+      variant: product.selectedVariant || null,
       quantity: 1,
-    });
+      components: cartComponents,
+      lineTotal: 0,
+    };
+    newItem.lineTotal = _calcLineTotal(newItem);
+    cart.push(newItem);
   }
 
   _setCart(cart);
@@ -58,7 +115,7 @@ function addToCart(product) {
 }
 
 function removeFromCart(cartItemId) {
-  var cart = _getCart().filter(function(item) {
+  var cart = _getCart().filter(function (item) {
     return item.cartItemId !== cartItemId;
   });
   _setCart(cart);
@@ -70,9 +127,11 @@ function updateQuantity(cartItemId, quantity) {
     return removeFromCart(cartItemId);
   }
 
-  var cart = _getCart().map(function(item) {
+  var cart = _getCart().map(function (item) {
     if (item.cartItemId === cartItemId) {
-      return Object.assign({}, item, { quantity: quantity });
+      var updated = Object.assign({}, item, { quantity: quantity });
+      updated.lineTotal = _calcLineTotal(updated);
+      return updated;
     }
     return item;
   });
@@ -91,14 +150,14 @@ function getCart() {
 }
 
 function getTotalItems() {
-  return _getCart().reduce(function(sum, item) {
+  return _getCart().reduce(function (sum, item) {
     return sum + item.quantity;
   }, 0);
 }
 
 function getTotalPrice() {
-  return _getCart().reduce(function(sum, item) {
-    return sum + item.price * item.quantity;
+  return _getCart().reduce(function (sum, item) {
+    return sum + (item.lineTotal || item.price * item.quantity);
   }, 0);
 }
 

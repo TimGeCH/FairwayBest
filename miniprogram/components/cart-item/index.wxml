@@ -21,8 +21,20 @@
       class="cart-item__variant"
     >规格: {{item.variant.name}}</text>
 
+    <!-- Components (accessories) -->
+    <view wx:if="{{item.components && item.components.length > 0}}" class="cart-item__components">
+      <view wx:for="{{item.components}}" wx:key="slotKey" class="cart-item__component">
+        <text class="cart-item__component-slot">{{item.slotLabel || item.slotKey}}</text>
+        <text class="cart-item__component-name">{{item.name}}</text>
+        <text class="cart-item__component-price">${{item.price}}</text>
+        <view wx:if="{{item.assemblySelected}}" class="cart-item__component-assembly">
+          <text class="cart-item__component-assembly-text">🔧 +${{item.assemblyFee}}</text>
+        </view>
+      </view>
+    </view>
+
     <view class="cart-item__footer">
-      <text class="cart-item__price">¥{{item.price}}</text>
+      <text class="cart-item__price">${{item.lineTotal || item.price}}</text>
       <quantity-selector
         quantity="{{item.quantity}}"
         bind:change="onQuantityChange"

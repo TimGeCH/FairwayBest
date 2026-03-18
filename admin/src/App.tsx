@@ -4,6 +4,7 @@ import Dashboard from './pages/Dashboard';
 import Products from './pages/Products';
 import ProductForm from './pages/ProductForm';
 import Categories from './pages/Categories';
+import ProductRelations from './pages/ProductRelations';
 import Announcements from './pages/Announcements';
 import Orders from './pages/Orders';
 import Users from './pages/Users';
@@ -19,6 +20,7 @@ export default function App() {
           <Route path="add-product" element={<ProductForm />} />
           <Route path="edit-product/:id" element={<ProductForm />} />
           <Route path="categories" element={<Categories />} />
+          <Route path="product-relations" element={<ProductRelations />} />
           <Route path="announcements" element={<Announcements />} />
           <Route path="orders" element={<Orders />} />
           <Route path="users" element={<Users />} />

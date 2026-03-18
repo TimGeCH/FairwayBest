@@ -22,7 +22,7 @@ interface ToastItem {
   type: 'success' | 'error';
 }
 
-const PRODUCT_ROUTES = ['/products', '/add-product', '/edit-product', '/categories'];
+const PRODUCT_ROUTES = ['/products', '/add-product', '/edit-product', '/categories', '/product-relations'];
 
 export default function AdminLayout() {
   const location = useLocation();
@@ -99,6 +99,10 @@ export default function AdminLayout() {
                 <NavLink to="/categories" className={subNavLinkClass}>
                   <Tag size={15} strokeWidth={1.5} />
                   分类管理
+                </NavLink>
+                <NavLink to="/product-relations" className={subNavLinkClass}>
+                  <List size={15} strokeWidth={1.5} />
+                  配件关联
                 </NavLink>
               </div>
             )}

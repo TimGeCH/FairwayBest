@@ -131,9 +131,10 @@ export default function Products() {
                 <tr className="bg-gray-50 text-gray-500 text-[10px] uppercase tracking-widest border-b border-gray-200">
                   <th className="p-4 font-bold w-20">图片</th>
                   <th className="p-4 font-bold">名称</th>
+                  <th className="p-4 font-bold">类型</th>
                   <th className="p-4 font-bold">分类</th>
                   <th className="p-4 font-bold">价格</th>
-                  <th className="p-4 font-bold">首页轮播</th>
+                  <th className="p-4 font-bold">状态</th>
                   <th className="p-4 font-bold text-right">操作</th>
                 </tr>
               </thead>
@@ -149,24 +150,26 @@ export default function Products() {
                         )}
                       </div>
                     </td>
-                    <td className="p-4 font-bold text-black uppercase tracking-widest">{product.name}</td>
-                    <td className="p-4 text-gray-500">
-                      <span className="border border-gray-300 px-2 py-1 text-[9px] uppercase tracking-widest">{product.category}</span>
-                    </td>
-                    <td className="p-4 font-bold text-black">¥{product.price.toFixed(2)}</td>
                     <td className="p-4">
-                      <button
-                        onClick={() => handleToggleCarousel(product)}
-                        className={`relative inline-flex h-5 w-9 items-center transition-colors border ${
-                          product.inCarousel ? 'bg-black border-black' : 'bg-white border-gray-300'
-                        }`}
-                      >
-                        <span
-                          className={`inline-block h-3 w-3 transform bg-white border transition-transform ${
-                            product.inCarousel ? 'translate-x-5 border-black' : 'translate-x-1 border-gray-300'
-                          }`}
-                        />
-                      </button>
+                      <div className="font-bold text-black uppercase tracking-widest">{product.name}</div>
+                      {product.brand && <div className="text-[10px] text-gray-400 mt-0.5">{product.brand}</div>}
+                    </td>
+                    <td className="p-4 text-gray-500">
+                      <span className="border border-gray-300 px-2 py-1 text-[9px] uppercase tracking-widest">{product.productType || '-'}</span>
+                      {product.clubType && product.clubType !== 'universal' && (
+                        <span className="ml-1 border border-blue-200 px-2 py-1 text-[9px] uppercase tracking-widest text-blue-600">{product.clubType}</span>
+                      )}
+                    </td>
+                    <td className="p-4 text-gray-500">
+                      <span className="text-[9px] uppercase tracking-widest">{product.category}</span>
+                    </td>
+                    <td className="p-4 font-bold text-black">${product.price.toFixed(2)}</td>
+                    <td className="p-4">
+                      <span className={`px-2 py-0.5 text-[9px] font-bold uppercase ${
+                        product.isActive !== false ? 'bg-green-100 text-green-800' : 'bg-gray-100 text-gray-500'
+                      }`}>
+                        {product.isActive !== false ? '上架' : '下架'}
+                      </span>
                     </td>
                     <td className="p-4 text-right">
                       <div className="flex justify-end gap-4">
