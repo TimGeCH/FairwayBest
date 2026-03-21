@@ -1,7 +1,22 @@
 import { useState, useEffect, useCallback } from 'react';
-import { Search, ChevronDown, Truck, CheckCircle } from 'lucide-react';
+import {
+  Search,
+  Truck,
+  CheckCircle,
+  X,
+  Printer,
+  Eye,
+  ChevronLeft,
+  ChevronRight,
+  Phone,
+  MapPin,
+  Package,
+  FileText,
+  User,
+} from 'lucide-react';
 import {
   fetchOrders,
+  fetchOrder,
   updateOrderStatus,
   type Order,
 } from '../api';
@@ -29,6 +44,20 @@ function getStatusStyle(status: string): string {
   }
 }
 
+function formatDateTime(dateStr: string) {
+  if (!dateStr) return '—';
+  const d = new Date(dateStr);
+  if (isNaN(d.getTime())) return dateStr;
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+}
+
+function formatDate(dateStr: string) {
+  if (!dateStr) return '—';
+  const d = new Date(dateStr);
+  if (isNaN(d.getTime())) return dateStr;
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
 export default function Orders() {
   const [orders, setOrders] = useState<Order[]>([]);
   const [total, setTotal] = useState(0);
@@ -38,10 +67,12 @@ export default function Orders() {
   const [keyword, setKeyword] = useState('');
   const [searchTerm, setSearchTerm] = useState('');
 
-  // Shipping modal state
   const [shippingOrderId, setShippingOrderId] = useState<string | null>(null);
   const [trackingCompany, setTrackingCompany] = useState('');
   const [trackingNumber, setTrackingNumber] = useState('');
+
+  const [detailOrder, setDetailOrder] = useState<Order | null>(null);
+  const [detailLoading, setDetailLoading] = useState(false);
 
   const loadOrders = useCallback(async () => {
     setLoading(true);
@@ -65,6 +96,19 @@ export default function Orders() {
 
   useEffect(() => { loadOrders(); }, [loadOrders]);
 
+  async function openDetail(orderId: string) {
+    setDetailLoading(true);
+    setDetailOrder(null);
+    try {
+      const res = await fetchOrder(orderId);
+      if (res.success) setDetailOrder(res.data);
+    } catch (err) {
+      showToast('加载订单详情失败', 'error');
+    } finally {
+      setDetailLoading(false);
+    }
+  }
+
   async function handleStatusChange(orderId: string, newStatus: string) {
     if (newStatus === 'shipped') {
       setShippingOrderId(orderId);
@@ -75,6 +119,7 @@ export default function Orders() {
       if (!res.success) throw new Error(res.errMsg);
       showToast('状态已更新');
       loadOrders();
+      if (detailOrder && detailOrder._id === orderId) openDetail(orderId);
     } catch (err) {
       showToast(err instanceof Error ? err.message : '更新失败', 'error');
     }
@@ -90,10 +135,12 @@ export default function Orders() {
       });
       if (!res.success) throw new Error(res.errMsg);
       showToast('已发货');
+      const refreshId = shippingOrderId;
       setShippingOrderId(null);
       setTrackingCompany('');
       setTrackingNumber('');
       loadOrders();
+      if (detailOrder && detailOrder._id === refreshId) openDetail(refreshId);
     } catch (err) {
       showToast(err instanceof Error ? err.message : '操作失败', 'error');
     }
@@ -104,12 +151,7 @@ export default function Orders() {
     setSearchTerm(keyword);
   }
 
-  function formatDate(dateStr: string) {
-    if (!dateStr) return '—';
-    const d = new Date(dateStr);
-    if (isNaN(d.getTime())) return dateStr;
-    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-  }
+  const totalPages = Math.ceil(total / 20);
 
   return (
     <div className="space-y-8 font-sans">
@@ -140,7 +182,6 @@ export default function Orders() {
           </select>
         </div>
 
-        {/* Table */}
         {loading ? (
           <div className="p-8 text-center text-gray-500 text-xs uppercase tracking-widest">加载中...</div>
         ) : (
@@ -159,7 +200,11 @@ export default function Orders() {
                 </thead>
                 <tbody className="text-xs divide-y divide-gray-200">
                   {orders.map(order => (
-                    <tr key={order._id} className="hover:bg-gray-50 transition-colors">
+                    <tr
+                      key={order._id}
+                      className="hover:bg-gray-50 transition-colors cursor-pointer"
+                      onClick={() => openDetail(order._id)}
+                    >
                       <td className="p-4">
                         <div className="font-bold text-black">{order.orderNo}</div>
                         <div className="text-[10px] text-gray-400 mt-1">
@@ -184,12 +229,19 @@ export default function Orders() {
                       </td>
                       <td className="p-4 text-gray-500">{formatDate(order.createdAt)}</td>
                       <td className="p-4 text-right">
-                        <div className="flex justify-end gap-2">
+                        <div className="flex justify-end gap-2" onClick={e => e.stopPropagation()}>
+                          <button
+                            onClick={() => openDetail(order._id)}
+                            className="flex items-center gap-1 px-3 py-1.5 border border-gray-200 text-[10px] font-bold uppercase tracking-widest hover:border-black transition-colors"
+                            title="查看详情"
+                          >
+                            <Eye size={12} />
+                            详情
+                          </button>
                           {order.status === 'paid' && (
                             <button
                               onClick={() => handleStatusChange(order._id, 'shipped')}
                               className="flex items-center gap-1 px-3 py-1.5 bg-black text-white text-[10px] font-bold uppercase tracking-widest hover:bg-gray-800 transition-colors"
-                              title="发货"
                             >
                               <Truck size={12} />
                               发货
@@ -199,7 +251,6 @@ export default function Orders() {
                             <button
                               onClick={() => handleStatusChange(order._id, 'paid')}
                               className="flex items-center gap-1 px-3 py-1.5 border border-gray-300 text-[10px] font-bold uppercase tracking-widest hover:border-black transition-colors"
-                              title="标记已付款"
                             >
                               <CheckCircle size={12} />
                               确认付款
@@ -212,28 +263,25 @@ export default function Orders() {
                 </tbody>
               </table>
               {orders.length === 0 && (
-                <div className="p-8 text-center text-gray-500 text-xs uppercase tracking-widest">
-                  暂无订单
-                </div>
+                <div className="p-8 text-center text-gray-500 text-xs uppercase tracking-widest">暂无订单</div>
               )}
             </div>
 
-            {/* Pagination */}
-            {total > 20 && (
+            {totalPages > 1 && (
               <div className="p-4 border-t border-gray-200 flex items-center justify-between">
-                <span className="text-[10px] text-gray-400 uppercase tracking-widest">共 {total} 条</span>
-                <div className="flex gap-2">
+                <span className="text-[10px] text-gray-400 uppercase tracking-widest font-bold">共 {total} 条</span>
+                <div className="flex items-center gap-2">
                   <button
                     disabled={page <= 1}
                     onClick={() => setPage(p => p - 1)}
-                    className="px-3 py-1 border border-gray-200 text-[10px] font-bold disabled:opacity-30"
-                  >上一页</button>
-                  <span className="px-3 py-1 text-[10px] font-bold">{page}</span>
+                    className="p-2 border border-gray-200 disabled:opacity-30 hover:border-black transition-colors"
+                  ><ChevronLeft size={14} /></button>
+                  <span className="text-xs font-bold">{page} / {totalPages}</span>
                   <button
-                    disabled={page * 20 >= total}
+                    disabled={page >= totalPages}
                     onClick={() => setPage(p => p + 1)}
-                    className="px-3 py-1 border border-gray-200 text-[10px] font-bold disabled:opacity-30"
-                  >下一页</button>
+                    className="p-2 border border-gray-200 disabled:opacity-30 hover:border-black transition-colors"
+                  ><ChevronRight size={14} /></button>
                 </div>
               </div>
             )}
@@ -279,6 +327,423 @@ export default function Orders() {
           </div>
         </div>
       )}
+
+      {/* Order detail modal */}
+      {(detailOrder || detailLoading) && (
+        <OrderDetailModal
+          order={detailOrder}
+          loading={detailLoading}
+          onClose={() => { setDetailOrder(null); setDetailLoading(false); }}
+          onStatusChange={handleStatusChange}
+          onShip={(id) => { setShippingOrderId(id); }}
+        />
+      )}
+    </div>
+  );
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// Order Detail Modal
+// ═══════════════════════════════════════════════════════════════════
+
+function OrderDetailModal({
+  order,
+  loading,
+  onClose,
+  onStatusChange,
+  onShip,
+}: {
+  order: Order | null;
+  loading: boolean;
+  onClose: () => void;
+  onStatusChange: (id: string, status: string) => void;
+  onShip: (id: string) => void;
+}) {
+  function handlePrint() {
+    if (!order) return;
+    const addr = order.address || { name: '', phone: '', province: '', city: '', district: '', detail: '' };
+    const fullAddress = `${addr.province} ${addr.city} ${addr.district} ${addr.detail}`.trim();
+    const isAdmin = order.createdBy === 'admin';
+    const now = new Date();
+    const printTime = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+
+    const itemRows = order.items.map((item, i) => `
+      <tr>
+        <td style="padding:6px 8px;border:1px solid #ddd;text-align:center;">${i + 1}</td>
+        <td style="padding:6px 8px;border:1px solid #ddd;">
+          ${item.name}${item.variant ? `<br/><span style="color:#888;font-size:11px;">规格: ${item.variant}</span>` : ''}
+        </td>
+        <td style="padding:6px 8px;border:1px solid #ddd;text-align:center;">${item.quantity}</td>
+        <td style="padding:6px 8px;border:1px solid #ddd;text-align:right;">¥${item.price.toFixed(2)}</td>
+        <td style="padding:6px 8px;border:1px solid #ddd;text-align:right;">¥${(item.price * item.quantity).toFixed(2)}</td>
+        <td style="padding:6px 8px;border:1px solid #ddd;text-align:center;">
+          <span style="display:inline-block;width:18px;height:18px;border:1.5px solid #333;"></span>
+        </td>
+      </tr>
+    `).join('');
+
+    const html = `<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8"/>
+  <title>配货单 - ${order.orderNo}</title>
+  <style>
+    @page { size: A4; margin: 12mm 15mm; }
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { font-family: "Microsoft YaHei", "PingFang SC", "Helvetica Neue", Arial, sans-serif; font-size: 13px; color: #111; line-height: 1.5; }
+    .page { max-width: 750px; margin: 0 auto; }
+    .header { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 3px solid #000; padding-bottom: 10px; margin-bottom: 16px; }
+    .header-left h1 { font-size: 22px; font-weight: 800; letter-spacing: 4px; }
+    .header-left .subtitle { font-size: 13px; color: #555; margin-top: 2px; letter-spacing: 2px; }
+    .header-right { text-align: right; font-size: 12px; color: #555; }
+    .header-right .order-no { font-size: 16px; font-weight: 700; color: #000; letter-spacing: 1px; }
+    .section { margin-bottom: 14px; }
+    .section-title { font-size: 13px; font-weight: 700; letter-spacing: 2px; border-bottom: 1.5px solid #ccc; padding-bottom: 4px; margin-bottom: 8px; color: #333; }
+    .info-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 24px; font-size: 13px; }
+    .info-grid .label { color: #666; min-width: 70px; display: inline-block; }
+    .info-grid .value { font-weight: 600; }
+    .address-block { font-size: 14px; }
+    .address-block .name-phone { font-size: 16px; font-weight: 700; margin-bottom: 4px; }
+    table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    th { padding: 7px 8px; border: 1px solid #333; background: #f5f5f5; font-weight: 700; text-align: center; font-size: 12px; letter-spacing: 1px; }
+    .total-section { text-align: right; margin-top: 10px; font-size: 13px; }
+    .total-section .grand-total { font-size: 18px; font-weight: 800; }
+    .note-box { border: 1.5px dashed #999; padding: 10px 12px; font-size: 12px; margin-top: 6px; min-height: 40px; }
+    .footer { margin-top: 20px; padding-top: 10px; border-top: 1.5px solid #ccc; display: flex; justify-content: space-between; font-size: 11px; color: #888; }
+    .sign-area { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 20px; margin-top: 20px; border-top: 1px solid #ddd; padding-top: 14px; }
+    .sign-box { text-align: center; }
+    .sign-box .sign-label { font-size: 12px; color: #666; letter-spacing: 1px; }
+    .sign-box .sign-line { border-bottom: 1px solid #333; height: 32px; margin-top: 6px; }
+    .badge { display: inline-block; padding: 2px 8px; font-size: 11px; font-weight: 700; border: 1px solid #333; letter-spacing: 1px; }
+    .cut-line { border-top: 1px dashed #999; margin: 20px 0 16px; position: relative; }
+    .cut-line::before { content: "✂ 裁切线"; position: absolute; top: -8px; left: 50%; transform: translateX(-50%); background: #fff; padding: 0 10px; font-size: 10px; color: #999; }
+  </style>
+</head>
+<body>
+<div class="page">
+  <!-- ═══ WAREHOUSE PICKING SLIP ═══ -->
+  <div class="header">
+    <div class="header-left">
+      <h1>FAIRWAYBEST</h1>
+      <div class="subtitle">配货单 / PACKING SLIP</div>
+    </div>
+    <div class="header-right">
+      <div class="order-no">${order.orderNo}</div>
+      <div>下单时间: ${formatDateTime(order.createdAt)}</div>
+      <div>打印时间: ${printTime}</div>
+      <div style="margin-top:4px;">
+        <span class="badge">${order.statusLabel}</span>
+        <span class="badge" style="margin-left:4px;">${isAdmin ? '代客下单' : '客户自助'}</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Customer / Shipping info -->
+  <div class="section">
+    <div class="section-title">收货人信息 / SHIPPING TO</div>
+    <div class="address-block">
+      <div class="name-phone">${addr.name || '—'}　　${addr.phone || '—'}</div>
+      <div>${fullAddress || '未提供地址'}</div>
+    </div>
+  </div>
+
+  <!-- Items -->
+  <div class="section">
+    <div class="section-title">商品明细 / ITEMS</div>
+    <table>
+      <thead>
+        <tr>
+          <th style="width:36px;">#</th>
+          <th style="text-align:left;">商品名称 / 规格</th>
+          <th style="width:54px;">数量</th>
+          <th style="width:80px;">单价</th>
+          <th style="width:80px;">小计</th>
+          <th style="width:50px;">拣货 ✓</th>
+        </tr>
+      </thead>
+      <tbody>${itemRows}</tbody>
+    </table>
+    <div class="total-section">
+      <div>小计: ¥${order.subtotal.toFixed(2)}　　运费: ¥${order.shippingFee.toFixed(2)}</div>
+      <div class="grand-total">应收合计: ¥${order.totalAmount.toFixed(2)}</div>
+    </div>
+  </div>
+
+  <!-- Remark -->
+  <div class="section">
+    <div class="section-title">备注 / NOTES</div>
+    <div class="note-box">
+      ${order.remark ? `<strong>客户备注:</strong> ${order.remark}` : '<span style="color:#aaa;">客户无备注</span>'}
+      ${order.adminNote ? `<br/><strong>管理员备注:</strong> ${order.adminNote}` : ''}
+    </div>
+  </div>
+
+  ${order.trackingNumber ? `
+  <div class="section">
+    <div class="section-title">物流信息 / TRACKING</div>
+    <div style="font-size:13px;">${order.trackingCompany || ''} ${order.trackingNumber}</div>
+  </div>` : ''}
+
+  <!-- Sign area -->
+  <div class="sign-area">
+    <div class="sign-box">
+      <div class="sign-label">拣货员</div>
+      <div class="sign-line"></div>
+    </div>
+    <div class="sign-box">
+      <div class="sign-label">核验员</div>
+      <div class="sign-line"></div>
+    </div>
+    <div class="sign-box">
+      <div class="sign-label">打包员</div>
+      <div class="sign-line"></div>
+    </div>
+  </div>
+
+  <div class="footer">
+    <div>FairwayBest 仓库配货单 — 仅供内部使用</div>
+    <div>有问题联系买家: ${addr.phone || '—'}</div>
+  </div>
+
+  <!-- ═══ CUT LINE — buyer copy below ═══ -->
+  <div class="cut-line"></div>
+
+  <!-- BUYER COPY (short) -->
+  <div class="header" style="border-bottom-width:2px; padding-bottom:8px; margin-bottom:12px;">
+    <div class="header-left">
+      <h1 style="font-size:18px;">FAIRWAYBEST</h1>
+      <div class="subtitle" style="font-size:11px;">客户留存联</div>
+    </div>
+    <div class="header-right">
+      <div class="order-no" style="font-size:14px;">${order.orderNo}</div>
+      <div>${formatDateTime(order.createdAt)}</div>
+    </div>
+  </div>
+  <table style="font-size:11px;">
+    <thead>
+      <tr>
+        <th style="text-align:left;padding:4px 6px;border:1px solid #ccc;font-size:11px;">商品</th>
+        <th style="width:40px;padding:4px 6px;border:1px solid #ccc;font-size:11px;">数量</th>
+        <th style="width:70px;padding:4px 6px;border:1px solid #ccc;font-size:11px;">小计</th>
+      </tr>
+    </thead>
+    <tbody>
+      ${order.items.map(item => `
+        <tr>
+          <td style="padding:4px 6px;border:1px solid #ddd;">${item.name}${item.variant ? ` (${item.variant})` : ''}</td>
+          <td style="padding:4px 6px;border:1px solid #ddd;text-align:center;">${item.quantity}</td>
+          <td style="padding:4px 6px;border:1px solid #ddd;text-align:right;">¥${(item.price * item.quantity).toFixed(2)}</td>
+        </tr>
+      `).join('')}
+    </tbody>
+  </table>
+  <div style="text-align:right;margin-top:6px;font-size:13px;font-weight:700;">合计: ¥${order.totalAmount.toFixed(2)}</div>
+  <div style="margin-top:8px;font-size:11px;color:#888;">如有问题请联系客服 — FairwayBest</div>
+</div>
+</body>
+</html>`;
+
+    const printWin = window.open('', '_blank', 'width=800,height=900');
+    if (!printWin) {
+      showToast('请允许弹出窗口以打印', 'error');
+      return;
+    }
+    printWin.document.write(html);
+    printWin.document.close();
+    printWin.focus();
+    setTimeout(() => { printWin.print(); }, 400);
+  }
+
+  if (loading) {
+    return (
+      <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50">
+        <div className="bg-white p-12">
+          <span className="text-xs uppercase tracking-widest text-gray-500 font-bold">加载订单详情...</span>
+        </div>
+      </div>
+    );
+  }
+
+  if (!order) return null;
+
+  const addr = order.address || { name: '', phone: '', province: '', city: '', district: '', detail: '' };
+  const fullAddress = `${addr.province} ${addr.city} ${addr.district} ${addr.detail}`.trim();
+
+  return (
+    <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50">
+      <div className="bg-white border border-gray-200 w-full max-w-3xl mx-4 max-h-[90vh] flex flex-col shadow-2xl">
+        {/* Header */}
+        <div className="flex items-center justify-between px-6 py-4 border-b border-gray-200 flex-shrink-0">
+          <div className="flex items-center gap-4">
+            <h2 className="text-sm font-bold uppercase tracking-widest text-black">订单详情</h2>
+            <span className={`inline-block px-2 py-1 text-[9px] font-bold uppercase tracking-widest border ${getStatusStyle(order.status)}`}>
+              {order.statusLabel}
+            </span>
+            <span className={`inline-block px-2 py-1 text-[9px] font-bold uppercase tracking-widest border ${
+              order.createdBy === 'admin' ? 'text-purple-600 bg-purple-50 border-purple-200' : 'text-gray-500 bg-gray-50 border-gray-200'
+            }`}>
+              {order.createdBy === 'admin' ? '代客下单' : '客户自助'}
+            </span>
+          </div>
+          <div className="flex items-center gap-2">
+            <button
+              onClick={handlePrint}
+              className="flex items-center gap-2 px-4 py-2 bg-black text-white text-[10px] font-bold uppercase tracking-widest hover:bg-gray-800 transition-colors"
+            >
+              <Printer size={13} strokeWidth={2} />
+              打印配货单
+            </button>
+            <button onClick={onClose} className="text-gray-400 hover:text-black transition-colors ml-2">
+              <X size={18} strokeWidth={2} />
+            </button>
+          </div>
+        </div>
+
+        {/* Content */}
+        <div className="flex-1 overflow-y-auto">
+          <div className="p-6 space-y-6">
+            {/* Order info */}
+            <div className="grid grid-cols-2 gap-4 text-xs">
+              <div>
+                <span className="text-[10px] text-gray-400 uppercase tracking-widest font-bold">订单号</span>
+                <div className="font-bold text-black mt-1 font-mono tracking-wider">{order.orderNo}</div>
+              </div>
+              <div>
+                <span className="text-[10px] text-gray-400 uppercase tracking-widest font-bold">下单时间</span>
+                <div className="font-bold text-black mt-1">{formatDateTime(order.createdAt)}</div>
+              </div>
+            </div>
+
+            {/* Customer & Address */}
+            <div className="border border-gray-200 p-5 space-y-3">
+              <div className="flex items-center gap-2 text-[10px] text-gray-500 uppercase tracking-widest font-bold">
+                <User size={13} strokeWidth={2} />
+                收货人信息
+              </div>
+              <div className="flex items-start gap-6">
+                <div className="flex items-center gap-2">
+                  <span className="text-sm font-bold text-black">{addr.name || '—'}</span>
+                </div>
+                <div className="flex items-center gap-2 text-sm text-gray-600">
+                  <Phone size={13} strokeWidth={1.5} />
+                  {addr.phone || '—'}
+                </div>
+              </div>
+              <div className="flex items-start gap-2 text-xs text-gray-600">
+                <MapPin size={14} strokeWidth={1.5} className="flex-shrink-0 mt-0.5" />
+                <span>{fullAddress || '未提供地址'}</span>
+              </div>
+            </div>
+
+            {/* Items */}
+            <div className="border border-gray-200">
+              <div className="px-5 py-3 border-b border-gray-100 flex items-center gap-2 text-[10px] text-gray-500 uppercase tracking-widest font-bold">
+                <Package size={13} strokeWidth={2} />
+                商品明细 ({order.items.length} 件)
+              </div>
+              <table className="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr className="bg-gray-50 text-[10px] text-gray-500 uppercase tracking-widest">
+                    <th className="p-3 font-bold">#</th>
+                    <th className="p-3 font-bold">商品名称</th>
+                    <th className="p-3 font-bold text-center">数量</th>
+                    <th className="p-3 font-bold text-right">单价</th>
+                    <th className="p-3 font-bold text-right">小计</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-gray-100">
+                  {order.items.map((item, i) => (
+                    <tr key={i}>
+                      <td className="p-3 text-gray-400">{i + 1}</td>
+                      <td className="p-3">
+                        <div className="font-bold text-black">{item.name}</div>
+                        {item.variant && <div className="text-[10px] text-gray-400 mt-0.5">规格: {item.variant}</div>}
+                      </td>
+                      <td className="p-3 text-center font-bold">{item.quantity}</td>
+                      <td className="p-3 text-right">¥{item.price.toFixed(2)}</td>
+                      <td className="p-3 text-right font-bold">¥{(item.price * item.quantity).toFixed(2)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              <div className="px-5 py-3 border-t border-gray-200 bg-gray-50 text-xs">
+                <div className="flex justify-end gap-8">
+                  <span className="text-gray-500">小计: <span className="text-black font-bold">¥{order.subtotal.toFixed(2)}</span></span>
+                  <span className="text-gray-500">运费: <span className="text-black font-bold">¥{order.shippingFee.toFixed(2)}</span></span>
+                  <span className="text-black font-bold text-sm">合计: ¥{order.totalAmount.toFixed(2)}</span>
+                </div>
+              </div>
+            </div>
+
+            {/* Tracking */}
+            {order.trackingNumber && (
+              <div className="border border-gray-200 p-5 space-y-2">
+                <div className="flex items-center gap-2 text-[10px] text-gray-500 uppercase tracking-widest font-bold">
+                  <Truck size={13} strokeWidth={2} />
+                  物流信息
+                </div>
+                <div className="text-xs">
+                  <span className="text-gray-500">快递公司: </span>
+                  <span className="font-bold text-black">{order.trackingCompany || '—'}</span>
+                  <span className="text-gray-300 mx-2">|</span>
+                  <span className="text-gray-500">快递单号: </span>
+                  <span className="font-bold text-black font-mono tracking-wider">{order.trackingNumber}</span>
+                </div>
+              </div>
+            )}
+
+            {/* Remark & Admin Note */}
+            {(order.remark || order.adminNote) && (
+              <div className="border border-gray-200 p-5 space-y-2">
+                <div className="flex items-center gap-2 text-[10px] text-gray-500 uppercase tracking-widest font-bold">
+                  <FileText size={13} strokeWidth={2} />
+                  备注信息
+                </div>
+                {order.remark && (
+                  <div className="text-xs">
+                    <span className="text-gray-500">客户备注: </span>
+                    <span className="text-black">{order.remark}</span>
+                  </div>
+                )}
+                {order.adminNote && (
+                  <div className="text-xs">
+                    <span className="text-gray-500">管理员备注: </span>
+                    <span className="text-black">{order.adminNote}</span>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Footer actions */}
+        <div className="px-6 py-4 border-t border-gray-200 flex justify-end gap-3 flex-shrink-0 bg-gray-50">
+          {order.status === 'pending_payment' && (
+            <button
+              onClick={() => onStatusChange(order._id, 'paid')}
+              className="flex items-center gap-2 px-5 py-2.5 border border-gray-300 text-xs font-bold uppercase tracking-widest hover:border-black transition-colors"
+            >
+              <CheckCircle size={13} />
+              确认付款
+            </button>
+          )}
+          {order.status === 'paid' && (
+            <button
+              onClick={() => onShip(order._id)}
+              className="flex items-center gap-2 px-5 py-2.5 bg-black text-white text-xs font-bold uppercase tracking-widest hover:bg-gray-800 transition-colors"
+            >
+              <Truck size={13} />
+              标记发货
+            </button>
+          )}
+          <button
+            onClick={onClose}
+            className="px-5 py-2.5 border border-gray-300 text-xs font-bold uppercase tracking-widest hover:border-black transition-colors text-gray-500"
+          >
+            关闭
+          </button>
+        </div>
+      </div>
     </div>
   );
 }
