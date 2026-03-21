@@ -2,10 +2,58 @@
 
 .category {
   display: flex;
-  flex-direction: row;
+  flex-direction: column;
   height: 100vh;
   background-color: var(--color-bg);
 }
+
+/* ── Top horizontal nav (品类) ──────────────────────────────── */
+
+.category__top-nav {
+  width: 100%;
+  white-space: nowrap;
+  background-color: var(--color-white);
+  border-bottom: 2rpx solid var(--color-border);
+  flex-shrink: 0;
+}
+
+.category__top-nav-inner {
+  display: inline-flex;
+  align-items: center;
+  padding: 16rpx var(--spacing-6);
+  gap: var(--spacing-3);
+}
+
+.category__top-nav-item {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 14rpx 32rpx;
+  font-size: var(--font-size-sm);
+  letter-spacing: var(--letter-spacing-widest);
+  color: var(--color-text-secondary);
+  border-radius: 40rpx;
+  background-color: transparent;
+  flex-shrink: 0;
+  transition: background-color 0.2s, color 0.2s;
+}
+
+.category__top-nav-item--active {
+  color: var(--color-accent-text);
+  font-weight: var(--font-weight-bold);
+  background-color: var(--color-accent);
+}
+
+/* ── Body: sidebar + content ────────────────────────────────── */
+
+.category__body {
+  display: flex;
+  flex-direction: row;
+  flex: 1;
+  overflow: hidden;
+}
+
+/* ── Sidebar (special filters + brands) ─────────────────────── */
 
 .category__sidebar {
   width: 176rpx;
@@ -50,20 +98,19 @@
   font-weight: var(--font-weight-bold);
 }
 
+.category__sidebar-divider {
+  height: 2rpx;
+  margin: 12rpx 20rpx;
+  background-color: var(--color-border);
+}
+
+/* ── Content area ───────────────────────────────────────────── */
+
 .category__content {
   flex: 1;
   height: 100%;
   padding: var(--spacing-10);
   overflow-y: auto;
-}
-
-.category__title {
-  display: block;
-  font-size: var(--font-size-xl);
-  font-weight: var(--font-weight-bold);
-  letter-spacing: var(--letter-spacing-widest);
-  color: var(--color-text);
-  margin-bottom: var(--spacing-12);
 }
 
 .category__grid {

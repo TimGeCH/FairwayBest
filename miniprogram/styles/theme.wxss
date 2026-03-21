@@ -10,6 +10,9 @@ page {
   --color-white: #ffffff;
   --color-black: #000000;
 
+  --color-accent: #f3f4f6;
+  --color-accent-text: #111827;
+
   --color-bg: #ffffff;
   --color-bg-secondary: #f9fafb;
   --color-bg-gray: #f3f4f6;

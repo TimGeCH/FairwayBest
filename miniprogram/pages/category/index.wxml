@@ -1,40 +1,64 @@
 <view class="category">
-  <scroll-view class="category__sidebar" scroll-y enhanced show-scrollbar="{{false}}">
-    <view
-      wx:for="{{allCategories}}"
-      wx:key="id"
-      class="category__sidebar-item {{activeCategory === item.id ? 'category__sidebar-item--active' : ''}}"
-      data-id="{{item.id}}"
-      bindtap="onCategoryTap"
-    >
-      <view wx:if="{{activeCategory === item.id}}" class="category__sidebar-bar"></view>
-      <text class="category__sidebar-text {{activeCategory === item.id ? 'category__sidebar-text--active' : ''}}">
-        {{item.name}}
-      </text>
-    </view>
-  </scroll-view>
-
-  <scroll-view class="category__content" scroll-y enhanced show-scrollbar="{{false}}">
-    <text class="category__title">{{activeCategoryName}}</text>
-    <view class="category__grid">
+  <!-- Top nav bar — product types (品类) -->
+  <scroll-view class="category__top-nav" scroll-x enhanced show-scrollbar="{{false}}">
+    <view class="category__top-nav-inner">
       <view
-        wx:for="{{filteredProducts}}"
+        wx:for="{{topCategories}}"
         wx:key="id"
-        class="category__grid-item"
+        class="category__top-nav-item {{activeTopId === item.id ? 'category__top-nav-item--active' : ''}}"
+        data-id="{{item.id}}"
+        bindtap="onTopCategoryTap"
       >
-        <product-card
-          product="{{item}}"
-          cardStyle="vertical"
-          bind:tap="onProductTap"
-          bind:addcart="onAddCart"
-        />
+        <text>{{item.name}}</text>
       </view>
     </view>
-
-    <view wx:if="{{filteredProducts.length === 0}}" class="category__empty">
-      <text class="category__empty-text">未找到商品</text>
-    </view>
-
-    <view class="category__bottom-spacer"></view>
   </scroll-view>
+
+  <view class="category__body">
+    <!-- Sidebar — special filters + brands -->
+    <scroll-view class="category__sidebar" scroll-y enhanced show-scrollbar="{{false}}">
+      <block wx:for="{{sidebarItems}}" wx:key="id">
+        <view wx:if="{{item.type === 'divider'}}" class="category__sidebar-divider"></view>
+        <view
+          wx:else
+          class="category__sidebar-item {{activeSideId === item.id ? 'category__sidebar-item--active' : ''}}"
+          data-id="{{item.id}}"
+          bindtap="onSidebarTap"
+        >
+          <view wx:if="{{activeSideId === item.id}}" class="category__sidebar-bar"></view>
+          <text class="category__sidebar-text {{activeSideId === item.id ? 'category__sidebar-text--active' : ''}}">
+            {{item.name}}
+          </text>
+        </view>
+      </block>
+    </scroll-view>
+
+    <!-- Product grid -->
+    <scroll-view class="category__content" scroll-y enhanced show-scrollbar="{{false}}">
+      <view class="category__grid">
+        <view
+          wx:for="{{filteredProducts}}"
+          wx:key="id"
+          class="category__grid-item"
+        >
+          <product-card
+            product="{{item}}"
+            cardStyle="vertical"
+            bind:tap="onProductTap"
+            bind:addcart="onAddCart"
+          />
+        </view>
+      </view>
+
+      <view wx:if="{{filteredProducts.length === 0 && !loadingData}}" class="category__empty">
+        <text class="category__empty-text">未找到商品</text>
+      </view>
+
+      <view wx:if="{{loadingData}}" class="category__empty">
+        <text class="category__empty-text">加载中...</text>
+      </view>
+
+      <view class="category__bottom-spacer"></view>
+    </scroll-view>
+  </view>
 </view>

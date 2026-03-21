@@ -10,6 +10,7 @@ import {
   List,
   PlusSquare,
   Tag,
+  Award,
   Megaphone,
   CheckCircle,
   XCircle,
@@ -22,7 +23,7 @@ interface ToastItem {
   type: 'success' | 'error';
 }
 
-const PRODUCT_ROUTES = ['/products', '/add-product', '/edit-product', '/categories'];
+const PRODUCT_ROUTES = ['/products', '/add-product', '/edit-product', '/categories', '/brands'];
 
 export default function AdminLayout() {
   const location = useLocation();
@@ -98,7 +99,11 @@ export default function AdminLayout() {
                 </NavLink>
                 <NavLink to="/categories" className={subNavLinkClass}>
                   <Tag size={15} strokeWidth={1.5} />
-                  分类管理
+                  品类管理
+                </NavLink>
+                <NavLink to="/brands" className={subNavLinkClass}>
+                  <Award size={15} strokeWidth={1.5} />
+                  品牌管理
                 </NavLink>
               </div>
             )}

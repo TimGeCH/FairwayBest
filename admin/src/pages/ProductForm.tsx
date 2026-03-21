@@ -6,6 +6,7 @@ import 'react-quill-new/dist/quill.snow.css';
 import {
   fetchProduct,
   fetchCategories,
+  fetchBrands,
   createProduct,
   updateProduct,
   uploadFile,
@@ -13,6 +14,7 @@ import {
   resolveFileUrls,
   generateCloudPath,
   type Category,
+  type Brand,
   type Variant,
   type Product,
 } from '../api';
@@ -58,6 +60,7 @@ export default function ProductForm() {
   const urlToFileId = useRef<Map<string, string>>(new Map());
 
   const [categories, setCategories] = useState<Category[]>([]);
+  const [brands, setBrands] = useState<Brand[]>([]);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [uploadProgress, setUploadProgress] = useState('');
@@ -66,6 +69,7 @@ export default function ProductForm() {
   const [name, setName] = useState('');
   const [price, setPrice] = useState('');
   const [category, setCategory] = useState('');
+  const [brand, setBrand] = useState('');
   const [description, setDescription] = useState('');
   const [isNew, setIsNew] = useState(false);
   const [isHot, setIsHot] = useState(false);
@@ -78,13 +82,16 @@ export default function ProductForm() {
 
   const [originalProduct, setOriginalProduct] = useState<Product | null>(null);
 
-  // ── Load categories ──────────────────────────────────────────────
+  // ── Load categories & brands ────────────────────────────────────
   useEffect(() => {
     fetchCategories().then(res => {
       if (res.success && res.data.length > 0) {
         setCategories(res.data);
         if (!isEditing && !category) setCategory(res.data[0].name);
       }
+    });
+    fetchBrands().then(res => {
+      if (res.success) setBrands(res.data);
     });
   }, []);
 
@@ -99,6 +106,7 @@ export default function ProductForm() {
       setName(p.name);
       setPrice(String(p.price));
       setCategory(p.category);
+      setBrand(p.brand || '');
       setIsNew(p.isNew);
       setIsHot(p.isHot);
       setIsFeatured(p.isFeatured);
@@ -252,6 +260,7 @@ export default function ProductForm() {
         name,
         price: Number(price),
         category,
+        brand,
         description: savedDescription,
         isNew,
         isHot,
@@ -444,10 +453,10 @@ export default function ProductForm() {
             </div>
           </div>
 
-          {/* ── 分类 ── */}
+          {/* ── 品类 & 品牌 ── */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
             <div className="space-y-2">
-              <label className="text-xs font-bold uppercase tracking-widest text-black">主分类</label>
+              <label className="text-xs font-bold uppercase tracking-widest text-black">品类</label>
               <select
                 value={category}
                 onChange={e => setCategory(e.target.value)}
@@ -455,6 +464,19 @@ export default function ProductForm() {
               >
                 {categories.map(c => (
                   <option key={c.id} value={c.name}>{c.name}</option>
+                ))}
+              </select>
+            </div>
+            <div className="space-y-2">
+              <label className="text-xs font-bold uppercase tracking-widest text-black">品牌</label>
+              <select
+                value={brand}
+                onChange={e => setBrand(e.target.value)}
+                className="w-full p-3 border border-gray-200 text-sm focus:outline-none focus:border-black transition-colors"
+              >
+                <option value="">— 无品牌 —</option>
+                {brands.map(b => (
+                  <option key={b.id} value={b.name}>{b.name}</option>
                 ))}
               </select>
             </div>

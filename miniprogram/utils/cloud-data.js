@@ -460,6 +460,8 @@ var _defaultCategories = [
   { id: 'services', name: '服务', value: '服务' },
 ];
 
+var _defaultBrands = [];
+
 // Keep a reference for legacy code that reads cloudData.categories synchronously
 var categories = _defaultCategories;
 
@@ -487,7 +489,7 @@ function getCategories() {
         return {
           id: String(c._id || c.id),
           name: c.name,
-          value: c.name, // product.category stores the name string
+          value: c.name,
         };
       });
       if (result.length > 0) categories = result;
@@ -497,6 +499,45 @@ function getCategories() {
       console.warn('[cloud-data] getCategories failed:', err);
       return _defaultCategories;
     });
+}
+
+function getBrands() {
+  return _callProductApi('getBrands', {})
+    .then(function (data) {
+      var list = Array.isArray(data) ? data : [];
+      return list.map(function (b) {
+        return {
+          id: String(b._id || b.id),
+          name: b.name,
+          value: b.name,
+        };
+      });
+    })
+    .catch(function (err) {
+      console.warn('[cloud-data] getBrands failed:', err);
+      return _defaultBrands;
+    });
+}
+
+// Combined filter: category (品类) + brand or special flag
+function getProductsFiltered(options) {
+  return getAllProducts().then(function (products) {
+    var result = products;
+
+    if (options.category) {
+      result = result.filter(function (p) { return p.category === options.category; });
+    }
+
+    if (options.filterKey) {
+      result = result.filter(function (p) { return p[options.filterKey]; });
+    }
+
+    if (options.brand) {
+      result = result.filter(function (p) { return p.brand === options.brand; });
+    }
+
+    return result;
+  });
 }
 
 var userOrders = [];
@@ -563,6 +604,8 @@ module.exports = {
   resolveHtmlImages: resolveHtmlImages,
   getAnnouncements: getAnnouncements,
   getCategories: getCategories,
+  getBrands: getBrands,
+  getProductsFiltered: getProductsFiltered,
 
   // Write (via cloud function)
   createProduct: createProduct,

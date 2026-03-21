@@ -28,6 +28,14 @@ exports.main = async (event, context) => {
         return await updateCategory(data);
       case 'deleteCategory':
         return await deleteCategory(data);
+      case 'getBrands':
+        return await getBrands();
+      case 'createBrand':
+        return await createBrand(data);
+      case 'updateBrand':
+        return await updateBrand(data);
+      case 'deleteBrand':
+        return await deleteBrand(data);
       case 'getStats':
         return await getStats();
       case 'deleteFiles':
@@ -64,6 +72,9 @@ async function listProducts(params) {
   const conditions = {};
   if (params.category) {
     conditions.category = params.category;
+  }
+  if (params.brand) {
+    conditions.brand = params.brand;
   }
   if (params.keyword) {
     conditions.name = db.RegExp({ regexp: params.keyword, options: 'i' });
@@ -120,6 +131,7 @@ async function createProduct(data) {
     name: String(data.name).trim(),
     price: Number(data.price),
     category: String(data.category).trim(),
+    brand: data.brand ? String(data.brand).trim() : '',
     images: images,
     image: images[0] || '',           // backward compat: first image = primary
     detailImages: Array.isArray(data.detailImages) ? data.detailImages : [],
@@ -148,6 +160,7 @@ async function updateProduct(data) {
   if (fields.name !== undefined) updateFields.name = String(fields.name).trim();
   if (fields.price !== undefined) updateFields.price = Number(fields.price);
   if (fields.category !== undefined) updateFields.category = String(fields.category).trim();
+  if (fields.brand !== undefined) updateFields.brand = fields.brand ? String(fields.brand).trim() : '';
   if (fields.images !== undefined) {
     const imgs = Array.isArray(fields.images) ? fields.images : [];
     updateFields.images = imgs;
@@ -287,6 +300,66 @@ async function deleteCategory(data) {
   }
 
   const res = await db.collection('categories').doc(data._id).remove();
+  return ok({ removed: res.stats.removed });
+}
+
+// ── Brands ──────────────────────────────────────────────────────
+
+async function getBrands() {
+  var res = await db.collection('brands').orderBy('id', 'asc').limit(100).get();
+  return ok(res.data || []);
+}
+
+async function createBrand(data) {
+  if (!data || !String(data.name || '').trim()) return fail('name is required');
+
+  var name = String(data.name).trim();
+
+  var existing = await db.collection('brands').where({ name: name }).get();
+  if (existing.data.length > 0) return fail('Brand "' + name + '" already exists');
+
+  var countRes = await db.collection('brands').count();
+  var nextId = countRes.total + 1;
+  var now = db.serverDate();
+
+  var res = await db.collection('brands').add({
+    data: { id: nextId, name: name, createdAt: now, updatedAt: now },
+  });
+  return ok({ _id: res._id, id: nextId, name: name });
+}
+
+async function updateBrand(data) {
+  if (!data || !data._id) return fail('Missing _id');
+  if (!String(data.name || '').trim()) return fail('name is required');
+
+  var name = String(data.name).trim();
+
+  var existing = await db.collection('brands').where({ name: name }).get();
+  if (existing.data.length > 0 && existing.data[0]._id !== data._id) {
+    return fail('Brand "' + name + '" already exists');
+  }
+
+  var res = await db.collection('brands').doc(data._id).update({
+    data: { name: name, updatedAt: db.serverDate() },
+  });
+  return ok({ updated: res.stats.updated });
+}
+
+async function deleteBrand(data) {
+  if (!data || !data._id) return fail('Missing _id');
+
+  var doc = await db.collection('brands').doc(data._id).get();
+  var brandName = doc.data && doc.data.name;
+
+  var productsUsing = brandName
+    ? await db.collection('products').where({ brand: brandName }).count()
+    : { total: 0 };
+
+  if (productsUsing.total > 0) {
+    return fail('Cannot delete: ' + productsUsing.total + ' products use this brand');
+  }
+
+  var res = await db.collection('brands').doc(data._id).remove();
   return ok({ removed: res.stats.removed });
 }
 

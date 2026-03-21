@@ -3,44 +3,64 @@ var cart = require('../../utils/cart.js');
 
 Page({
   data: {
-    allCategories: [],
-    activeCategory: '',
-    activeCategoryName: '',
+    // Top nav — product types (品类)
+    topCategories: [],
+    activeTopId: 'all',
+
+    // Sidebar — special filters + brands
+    sidebarItems: [],
+    activeSideId: 'new',
+
     filteredProducts: [],
-    loadingCategories: true,
+    loadingData: true,
   },
 
-  onLoad: function (options) {
-    this._pendingCategory = (options && options.category) || null;
-    this._loadCategories();
+  _brands: [],
+  _specialItems: [],
+
+  onLoad: function () {
+    this._loadData();
   },
 
-  _loadCategories: function () {
+  _loadData: function () {
     var that = this;
     var special = cloudData.specialCategories.map(function (c) {
-      return { id: c.id, name: c.name, filterKey: c.filterKey, isSpecial: true };
+      return { id: c.id, name: c.name, filterKey: c.filterKey, type: 'special' };
     });
+    that._specialItems = special;
 
-    cloudData.getCategories().then(function (normalRaw) {
-      var normal = normalRaw.map(function (c) {
-        return { id: c.id, name: c.name, value: c.value, isSpecial: false };
+    Promise.all([
+      cloudData.getCategories(),
+      cloudData.getBrands(),
+      cloudData.getAllProducts(true),
+    ]).then(function (results) {
+      var catList = results[0];
+      var brandList = results[1];
+      that._brands = brandList;
+
+      var topCategories = [{ id: 'all', name: '全部' }].concat(
+        catList.map(function (c) { return { id: c.id, name: c.name, value: c.value }; })
+      );
+
+      var brandItems = brandList.map(function (b) {
+        return { id: 'brand_' + b.id, name: b.name, brandValue: b.value, type: 'brand' };
       });
-      var allCategories = special.concat(normal);
 
-      var initialCategory = allCategories[0];
-      if (that._pendingCategory) {
-        var found = allCategories.find(function (c) { return c.id === that._pendingCategory; });
-        if (found) initialCategory = found;
-      }
+      var sidebarItems = special.concat(
+        brandItems.length > 0
+          ? [{ id: '_divider', name: '', type: 'divider' }].concat(brandItems)
+          : []
+      );
 
       that.setData({
-        allCategories: allCategories,
-        activeCategory: initialCategory.id,
-        activeCategoryName: initialCategory.name,
-        loadingCategories: false,
+        topCategories: topCategories,
+        sidebarItems: sidebarItems,
+        activeTopId: 'all',
+        activeSideId: special[0] ? special[0].id : (brandItems[0] ? brandItems[0].id : ''),
+        loadingData: false,
       });
 
-      that._filterProducts(initialCategory);
+      that._filterProducts();
     });
   },
 
@@ -49,30 +69,57 @@ Page({
       this.getTabBar().setData({ selected: 1 });
       this.getTabBar().updateCartBadge();
     }
+    // Re-filter with fresh data when tab is re-visited
+    if (this.data.sidebarItems.length > 0) {
+      var that = this;
+      cloudData.getAllProducts(true).then(function () {
+        that._filterProducts();
+      });
+    }
   },
 
-  _filterProducts: function (category) {
+  _filterProducts: function () {
     var that = this;
-    var promise;
-    if (category.isSpecial) {
-      promise = cloudData.getProductsByFilter(category.filterKey);
-    } else {
-      promise = cloudData.getProductsByCategory(category.value);
+    var topId = that.data.activeTopId;
+    var sideItem = that.data.sidebarItems.find(function (s) {
+      return s.id === that.data.activeSideId;
+    });
+    if (!sideItem) return;
+
+    var options = {};
+
+    // Top nav filter — category
+    if (topId !== 'all') {
+      var topCat = that.data.topCategories.find(function (c) { return c.id === topId; });
+      if (topCat && topCat.value) options.category = topCat.value;
     }
-    promise.then(function (products) {
+
+    // Sidebar filter — special flag or brand
+    if (sideItem.type === 'special' && sideItem.filterKey) {
+      options.filterKey = sideItem.filterKey;
+    } else if (sideItem.type === 'brand' && sideItem.brandValue) {
+      options.brand = sideItem.brandValue;
+    }
+
+    cloudData.getProductsFiltered(options).then(function (products) {
       that.setData({ filteredProducts: products });
     }).catch(function (err) {
-      console.error('[category] Failed to filter products:', err);
+      console.error('[category] filter failed:', err);
     });
   },
 
-  onCategoryTap: function (e) {
+  onTopCategoryTap: function (e) {
     var id = e.currentTarget.dataset.id;
-    var category = this.data.allCategories.find(function (c) { return c.id === id; });
-    if (!category || category.id === this.data.activeCategory) return;
+    if (id === this.data.activeTopId) return;
+    this.setData({ activeTopId: id });
+    this._filterProducts();
+  },
 
-    this.setData({ activeCategory: category.id, activeCategoryName: category.name });
-    this._filterProducts(category);
+  onSidebarTap: function (e) {
+    var id = e.currentTarget.dataset.id;
+    if (id === this.data.activeSideId) return;
+    this.setData({ activeSideId: id });
+    this._filterProducts();
   },
 
   onProductTap: function (e) {
@@ -87,5 +134,5 @@ Page({
     if (typeof this.getTabBar === 'function' && this.getTabBar()) {
       this.getTabBar().updateCartBadge();
     }
-  }
+  },
 });

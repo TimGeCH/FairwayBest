@@ -342,6 +342,64 @@ app.delete('/api/categories/:id', async (req, res) => {
   }
 });
 
+// ── Brands API ──────────────────────────────────────────────────
+
+app.get('/api/brands', async (req, res) => {
+  try {
+    const cached = cacheGet('brands:all');
+    if (cached) return res.json(cached);
+
+    const result = await callCloudFunction('productApi', { action: 'getBrands' });
+    if (result.success) cacheSet('brands:all', result, CACHE_TTL.categories);
+    res.json(result);
+  } catch (err) {
+    console.error('[GET /api/brands]', err.message);
+    res.status(500).json({ success: false, errMsg: err.message });
+  }
+});
+
+app.post('/api/brands', async (req, res) => {
+  try {
+    const result = await callCloudFunction('productApi', {
+      action: 'createBrand',
+      data: req.body,
+    });
+    if (result.success) cacheInvalidate('brands:');
+    res.json(result);
+  } catch (err) {
+    console.error('[POST /api/brands]', err.message);
+    res.status(500).json({ success: false, errMsg: err.message });
+  }
+});
+
+app.put('/api/brands/:id', async (req, res) => {
+  try {
+    const result = await callCloudFunction('productApi', {
+      action: 'updateBrand',
+      data: { _id: req.params.id, ...req.body },
+    });
+    if (result.success) cacheInvalidate('brands:');
+    res.json(result);
+  } catch (err) {
+    console.error('[PUT /api/brands/:id]', err.message);
+    res.status(500).json({ success: false, errMsg: err.message });
+  }
+});
+
+app.delete('/api/brands/:id', async (req, res) => {
+  try {
+    const result = await callCloudFunction('productApi', {
+      action: 'deleteBrand',
+      data: { _id: req.params.id },
+    });
+    if (result.success) cacheInvalidate('brands:');
+    res.json(result);
+  } catch (err) {
+    console.error('[DELETE /api/brands/:id]', err.message);
+    res.status(500).json({ success: false, errMsg: err.message });
+  }
+});
+
 // ── Announcements API ───────────────────────────────────────────
 
 app.get('/api/announcements', async (req, res) => {

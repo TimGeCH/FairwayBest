@@ -84,7 +84,7 @@ export default function Categories() {
 
   async function handleDelete(cat: Category) {
     const id = String(cat._id ?? cat.id);
-    if (!window.confirm(`确定删除分类「${cat.name}」吗？若有商品使用该分类则无法删除。`)) return;
+    if (!window.confirm(`确定删除品类「${cat.name}」吗？若有商品使用该品类则无法删除。`)) return;
 
     setDeletingId(id);
     setError('');
@@ -102,13 +102,13 @@ export default function Categories() {
   return (
     <div className="space-y-8 font-sans">
       <div className="flex justify-between items-center">
-        <h1 className="text-xl font-bold text-black uppercase tracking-widest">分类管理</h1>
+        <h1 className="text-xl font-bold text-black uppercase tracking-widest">品类管理</h1>
         <button
           onClick={() => { setShowAddRow(true); setError(''); }}
           className="bg-black text-white py-2 px-6 text-xs uppercase tracking-widest font-bold hover:bg-gray-800 transition-colors flex items-center gap-2"
         >
           <Plus size={16} strokeWidth={1.5} />
-          新增分类
+          新增品类
         </button>
       </div>
 
@@ -126,7 +126,7 @@ export default function Categories() {
             <thead>
               <tr className="bg-gray-50 text-gray-500 text-[10px] uppercase tracking-widest border-b border-gray-200">
                 <th className="p-4 font-bold w-16">#</th>
-                <th className="p-4 font-bold">分类名称</th>
+                <th className="p-4 font-bold">品类名称</th>
                 <th className="p-4 font-bold text-right">操作</th>
               </tr>
             </thead>
@@ -140,7 +140,7 @@ export default function Categories() {
                       <input
                         autoFocus
                         type="text"
-                        placeholder="输入分类名称..."
+                        placeholder="输入品类名称..."
                         value={newName}
                         onChange={e => setNewName(e.target.value)}
                         className="flex-1 px-3 py-2 border border-gray-300 text-xs uppercase tracking-widest focus:outline-none focus:border-black transition-colors"
@@ -241,7 +241,7 @@ export default function Categories() {
               {categories.length === 0 && !showAddRow && (
                 <tr>
                   <td colSpan={3} className="p-8 text-center text-gray-500 text-xs uppercase tracking-widest">
-                    暂无分类，点击右上角「新增分类」开始添加。
+                    暂无品类，点击右上角「新增品类」开始添加。
                   </td>
                 </tr>
               )}
@@ -252,7 +252,7 @@ export default function Categories() {
 
       <div className="bg-gray-50 border border-gray-200 px-6 py-4">
         <p className="text-[10px] text-gray-500 uppercase tracking-widest font-bold">
-          提示：如该分类下有商品，则无法删除，请先将商品迁移至其他分类后再删除。
+          提示：如该品类下有商品，则无法删除，请先将商品迁移至其他品类后再删除。
         </p>
       </div>
     </div>

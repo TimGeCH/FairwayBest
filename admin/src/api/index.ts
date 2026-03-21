@@ -4,6 +4,7 @@ export interface Product {
   name: string;
   price: number;
   category: string;
+  brand: string;
   image: string;        // = images[0], kept for backward compat
   imageUrl?: string;    // resolved temp URL for image
   images?: string[];    // array of cloud:// fileIDs for main images
@@ -26,6 +27,12 @@ export interface Variant {
 }
 
 export interface Category {
+  _id?: string;
+  id: number | string;
+  name: string;
+}
+
+export interface Brand {
   _id?: string;
   id: number | string;
   name: string;
@@ -131,6 +138,32 @@ export async function updateCategory(id: string, name: string): Promise<ApiRespo
 
 export async function deleteCategory(id: string): Promise<ApiResponse<{ removed: number }>> {
   return request(`/api/categories/${id}`, { method: 'DELETE' });
+}
+
+// ── Brands ──────────────────────────────────────────────────────
+
+export async function fetchBrands(): Promise<ApiResponse<Brand[]>> {
+  return request('/api/brands');
+}
+
+export async function createBrand(name: string): Promise<ApiResponse<{ _id: string; id: number; name: string }>> {
+  return request('/api/brands', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name }),
+  });
+}
+
+export async function updateBrand(id: string, name: string): Promise<ApiResponse<{ updated: number }>> {
+  return request(`/api/brands/${id}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name }),
+  });
+}
+
+export async function deleteBrand(id: string): Promise<ApiResponse<{ removed: number }>> {
+  return request(`/api/brands/${id}`, { method: 'DELETE' });
 }
 
 // ── Announcements ────────────────────────────────────────────────
