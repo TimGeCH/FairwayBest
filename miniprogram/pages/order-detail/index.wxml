@@ -1,0 +1,127 @@
+<view class="order-detail" wx:if="{{order}}">
+  <!-- Status banner -->
+  <view class="order-detail__status-bar order-detail__status-bar--{{order.status}}">
+    <text class="order-detail__status-text">{{order.statusLabel}}</text>
+    <text class="order-detail__order-no">订单号: {{order.orderNo}}</text>
+  </view>
+
+  <!-- Address -->
+  <view class="order-detail__card">
+    <view class="order-detail__card-title">收货信息</view>
+    <view class="order-detail__address">
+      <text class="order-detail__address-name">{{order.addressName}}  {{order.addressPhone}}</text>
+      <text class="order-detail__address-line">{{order.addressStr}}</text>
+    </view>
+  </view>
+
+  <!-- Shipping info (if shipped) -->
+  <view class="order-detail__card" wx:if="{{order.trackingNumber}}">
+    <view class="order-detail__card-title">物流信息</view>
+    <view class="order-detail__tracking">
+      <text class="order-detail__tracking-text">{{order.trackingCompany}} {{order.trackingNumber}}</text>
+    </view>
+  </view>
+
+  <!-- Items -->
+  <view class="order-detail__card">
+    <view class="order-detail__card-title">商品信息</view>
+    <view class="order-detail__items">
+      <view wx:for="{{order.items}}" wx:key="productNumId" class="order-detail__item">
+        <view class="order-detail__item-image-wrap">
+          <image class="order-detail__item-image" src="{{item.image}}" mode="aspectFill" />
+        </view>
+        <view class="order-detail__item-info">
+          <text class="order-detail__item-name">{{item.name}}</text>
+          <text wx:if="{{item.variant}}" class="order-detail__item-variant">{{item.variant}}</text>
+          <view class="order-detail__item-bottom">
+            <text class="order-detail__item-price">¥{{item.priceDisplay}}</text>
+            <text class="order-detail__item-qty">x{{item.quantity}}</text>
+          </view>
+        </view>
+      </view>
+    </view>
+  </view>
+
+  <!-- Price breakdown -->
+  <view class="order-detail__card">
+    <view class="order-detail__card-title">价格明细</view>
+    <view class="order-detail__price-row">
+      <text class="order-detail__price-label">商品小计</text>
+      <text class="order-detail__price-value">¥{{order.subtotalDisplay}}</text>
+    </view>
+    <view class="order-detail__price-row">
+      <text class="order-detail__price-label">运费</text>
+      <text class="order-detail__price-value">¥{{order.shippingFeeDisplay}}</text>
+    </view>
+    <view class="order-detail__price-total">
+      <text class="order-detail__price-total-label">合计</text>
+      <text class="order-detail__price-total-value">¥{{order.totalDisplay}}</text>
+    </view>
+  </view>
+
+  <!-- Order info -->
+  <view class="order-detail__card">
+    <view class="order-detail__card-title">订单信息</view>
+    <view class="order-detail__info-row">
+      <text class="order-detail__info-label">下单时间</text>
+      <text class="order-detail__info-value">{{order.dateStr}}</text>
+    </view>
+    <view class="order-detail__info-row" wx:if="{{order.remark}}">
+      <text class="order-detail__info-label">备注</text>
+      <text class="order-detail__info-value">{{order.remark}}</text>
+    </view>
+  </view>
+
+  <!-- Review display (if reviewed) -->
+  <view class="order-detail__card" wx:if="{{order.review}}">
+    <view class="order-detail__card-title">我的评价</view>
+    <view class="order-detail__review">
+      <view class="order-detail__review-stars">
+        <text wx:for="{{5}}" wx:key="*this" class="order-detail__star {{index < order.review.rating ? 'order-detail__star--active' : ''}}">★</text>
+      </view>
+      <text class="order-detail__review-content" wx:if="{{order.review.content}}">{{order.review.content}}</text>
+    </view>
+  </view>
+
+  <!-- Review form (if received, not yet reviewed) -->
+  <view class="order-detail__card" wx:if="{{showReviewForm}}">
+    <view class="order-detail__card-title">评价商品</view>
+    <view class="order-detail__review-form">
+      <view class="order-detail__review-stars">
+        <text wx:for="{{5}}" wx:key="*this"
+          class="order-detail__star order-detail__star--input {{index < reviewRating ? 'order-detail__star--active' : ''}}"
+          data-rating="{{index + 1}}"
+          bindtap="onRatingTap"
+        >★</text>
+      </view>
+      <textarea
+        class="order-detail__review-textarea"
+        placeholder="写下你对商品的评价..."
+        placeholder-class="order-detail__review-placeholder"
+        value="{{reviewContent}}"
+        bindinput="onReviewInput"
+        maxlength="500"
+      />
+      <view class="order-detail__review-submit" bindtap="onSubmitReview">
+        {{submitting ? '提交中...' : '提交评价'}}
+      </view>
+    </view>
+  </view>
+
+  <!-- Bottom actions -->
+  <view class="order-detail__bottom" wx:if="{{order.status === 'pending_payment' || order.status === 'shipped' || order.status === 'received'}}">
+    <block wx:if="{{order.status === 'pending_payment'}}">
+      <view class="order-detail__action order-detail__action--outline" bindtap="onCancelOrder">取消订单</view>
+    </block>
+    <block wx:if="{{order.status === 'shipped'}}">
+      <view class="order-detail__action order-detail__action--primary" bindtap="onConfirmReceipt">确认收货</view>
+    </block>
+    <block wx:if="{{order.status === 'received' && !showReviewForm && !order.review}}">
+      <view class="order-detail__action order-detail__action--primary" bindtap="onShowReview">评价商品</view>
+    </block>
+  </view>
+</view>
+
+<view class="order-detail__loading" wx:if="{{loading}}">
+  <text class="order-detail__loading-text">加载中...</text>
+</view>

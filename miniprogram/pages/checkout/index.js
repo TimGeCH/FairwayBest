@@ -11,8 +11,8 @@ Page({
     grandTotal: 0,
     grandTotalDisplay: '0.00',
     address: null,
-    paymentMethod: 'wechat',
-    showSuccess: false,
+    remark: '',
+    submitting: false,
   },
 
   onLoad: function () {
@@ -35,10 +35,16 @@ Page({
       grandTotalDisplay: grandTotal.toFixed(2),
     });
 
-    // Load default address from cloud
     var that = this;
     cloudData.getDefaultAddress().then(function (addr) {
       that.setData({ address: addr || null });
+    }).catch(function () {});
+  },
+
+  onShow: function () {
+    var that = this;
+    cloudData.getDefaultAddress().then(function (addr) {
+      if (addr) that.setData({ address: addr });
     }).catch(function () {});
   },
 
@@ -46,22 +52,54 @@ Page({
     wx.navigateTo({ url: '/pages/addresses/index' });
   },
 
-  onSelectPayment: function (e) {
-    var method = e.currentTarget.dataset.method;
-    this.setData({ paymentMethod: method });
+  onRemarkInput: function (e) {
+    this.setData({ remark: e.detail.value });
   },
 
   onSubmitOrder: function () {
-    this.setData({ showSuccess: true });
+    var that = this;
+    if (that.data.submitting) return;
+    if (!that.data.address || !that.data.address.name) {
+      wx.showToast({ title: '请先添加收货地址', icon: 'none' });
+      return;
+    }
+    if (that.data.cartItems.length === 0) {
+      wx.showToast({ title: '购物车为空', icon: 'none' });
+      return;
+    }
 
-    setTimeout(function () {
+    that.setData({ submitting: true });
+
+    var orderData = {
+      items: that.data.cartItems.map(function (item) {
+        return {
+          productId: item._id || '',
+          productNumId: item.id,
+          name: item.name,
+          image: item.image,
+          variant: item.variant ? item.variant.name : '',
+          price: item.price,
+          quantity: item.quantity,
+        };
+      }),
+      address: that.data.address,
+      shippingFee: that.data.shippingFee,
+      remark: that.data.remark,
+    };
+
+    cloudData.createOrder(orderData).then(function (result) {
       cart.clearCart();
-      wx.switchTab({ url: '/pages/home/index' });
-    }, 2000);
-  },
-
-  onBackToHome: function () {
-    cart.clearCart();
-    wx.switchTab({ url: '/pages/home/index' });
+      if (typeof that.getTabBar === 'function' && that.getTabBar()) {
+        that.getTabBar().updateCartBadge();
+      }
+      that.setData({ submitting: false });
+      wx.redirectTo({
+        url: '/pages/payment/index?orderId=' + result._id + '&orderNo=' + result.orderNo,
+      });
+    }).catch(function (err) {
+      console.error('[checkout] createOrder failed:', err);
+      that.setData({ submitting: false });
+      wx.showToast({ title: err.message || '订单创建失败', icon: 'none' });
+    });
   },
 });

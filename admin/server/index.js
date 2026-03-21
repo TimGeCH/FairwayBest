@@ -454,6 +454,108 @@ app.delete('/api/announcements/:id', async (req, res) => {
   }
 });
 
+// ── Orders API ──────────────────────────────────────────────────
+
+async function callOrderApi(body) {
+  return callCloudFunction('orderApi', body);
+}
+
+app.get('/api/orders', async (req, res) => {
+  try {
+    const { page, pageSize, status, keyword } = req.query;
+    const result = await callOrderApi({
+      action: 'adminGetOrders',
+      data: {
+        page: page ? Number(page) : 1,
+        pageSize: pageSize ? Number(pageSize) : 20,
+        status: status || 'all',
+        keyword: keyword || '',
+      },
+    });
+    res.json(result);
+  } catch (err) {
+    console.error('[GET /api/orders]', err.message);
+    res.status(500).json({ success: false, errMsg: err.message });
+  }
+});
+
+app.get('/api/orders/:id', async (req, res) => {
+  try {
+    const result = await callOrderApi({
+      action: 'adminGetDetail',
+      data: { _id: req.params.id },
+    });
+    res.json(result);
+  } catch (err) {
+    console.error('[GET /api/orders/:id]', err.message);
+    res.status(500).json({ success: false, errMsg: err.message });
+  }
+});
+
+app.put('/api/orders/:id/status', async (req, res) => {
+  try {
+    const result = await callOrderApi({
+      action: 'adminUpdateStatus',
+      data: { _id: req.params.id, ...req.body },
+    });
+    res.json(result);
+  } catch (err) {
+    console.error('[PUT /api/orders/:id/status]', err.message);
+    res.status(500).json({ success: false, errMsg: err.message });
+  }
+});
+
+app.post('/api/orders/admin-create', async (req, res) => {
+  try {
+    const result = await callOrderApi({
+      action: 'adminCreate',
+      data: req.body,
+    });
+    res.json(result);
+  } catch (err) {
+    console.error('[POST /api/orders/admin-create]', err.message);
+    res.status(500).json({ success: false, errMsg: err.message });
+  }
+});
+
+// ── Users API ───────────────────────────────────────────────────
+
+app.get('/api/users', async (req, res) => {
+  try {
+    const { page, pageSize, keyword } = req.query;
+    const result = await callOrderApi({
+      action: 'adminGetUsers',
+      data: {
+        page: page ? Number(page) : 1,
+        pageSize: pageSize ? Number(pageSize) : 20,
+        keyword: keyword || '',
+      },
+    });
+
+    if (result.success && result.data && result.data.list) {
+      const avatarIds = [];
+      result.data.list.forEach(u => {
+        if (u.avatarUrl && u.avatarUrl.startsWith('cloud://')) {
+          avatarIds.push(u.avatarUrl);
+        }
+      });
+      if (avatarIds.length > 0) {
+        const urlMap = await getTempFileURLs(avatarIds);
+        result.data.list.forEach(u => {
+          if (u.avatarUrl && urlMap[u.avatarUrl]) {
+            u.avatarTempUrl = urlMap[u.avatarUrl];
+          }
+        });
+      }
+    }
+
+    res.json(result);
+  } catch (err) {
+    console.error('[GET /api/users]', err.message);
+    res.status(500).json({ success: false, errMsg: err.message });
+  }
+});
+
 // ── Stats API ───────────────────────────────────────────────────
 
 app.get('/api/stats', async (req, res) => {

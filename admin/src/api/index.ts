@@ -192,6 +192,131 @@ export async function deleteAnnouncement(id: string): Promise<ApiResponse<{ remo
   return request(`/api/announcements/${id}`, { method: 'DELETE' });
 }
 
+// ── Orders ──────────────────────────────────────────────────────
+
+export interface OrderItem {
+  productId: string;
+  productNumId: number;
+  name: string;
+  image: string;
+  variant: string;
+  price: number;
+  quantity: number;
+}
+
+export interface Order {
+  _id: string;
+  _openid: string;
+  orderNo: string;
+  status: string;
+  statusLabel: string;
+  items: OrderItem[];
+  subtotal: number;
+  shippingFee: number;
+  totalAmount: number;
+  address: {
+    name: string;
+    phone: string;
+    province: string;
+    city: string;
+    district: string;
+    detail: string;
+  };
+  paymentMethod: string;
+  remark: string;
+  adminNote: string;
+  createdBy: string;
+  createdAt: string;
+  trackingCompany: string;
+  trackingNumber: string;
+}
+
+export interface OrderListData {
+  list: Order[];
+  total: number;
+  page: number;
+  pageSize: number;
+}
+
+export async function fetchOrders(params?: {
+  page?: number;
+  pageSize?: number;
+  status?: string;
+  keyword?: string;
+}): Promise<ApiResponse<OrderListData>> {
+  const query = new URLSearchParams();
+  if (params?.page) query.set('page', String(params.page));
+  if (params?.pageSize) query.set('pageSize', String(params.pageSize));
+  if (params?.status) query.set('status', params.status);
+  if (params?.keyword) query.set('keyword', params.keyword);
+  const qs = query.toString();
+  return request(`/api/orders${qs ? '?' + qs : ''}`);
+}
+
+export async function fetchOrder(id: string): Promise<ApiResponse<Order>> {
+  return request(`/api/orders/${id}`);
+}
+
+export async function updateOrderStatus(
+  id: string,
+  data: { status: string; trackingCompany?: string; trackingNumber?: string; adminNote?: string },
+): Promise<ApiResponse<{ updated: boolean }>> {
+  return request(`/api/orders/${id}/status`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(data),
+  });
+}
+
+export async function adminCreateOrder(data: {
+  buyerOpenid: string;
+  items: Partial<OrderItem>[];
+  address?: Order['address'];
+  shippingFee?: number;
+  paymentMethod?: string;
+  adminNote?: string;
+}): Promise<ApiResponse<{ _id: string; orderNo: string }>> {
+  return request('/api/orders/admin-create', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(data),
+  });
+}
+
+// ── Users ────────────────────────────────────────────────────────
+
+export interface UserProfile {
+  _id: string;
+  _openid: string;
+  nickname: string;
+  avatarUrl: string;
+  avatarTempUrl?: string;
+  points: number;
+  balance: number;
+  createdAt: string;
+  lastLoginAt?: string;
+}
+
+export interface UserListData {
+  list: UserProfile[];
+  total: number;
+  page: number;
+  pageSize: number;
+}
+
+export async function fetchUsers(params?: {
+  page?: number;
+  pageSize?: number;
+  keyword?: string;
+}): Promise<ApiResponse<UserListData>> {
+  const query = new URLSearchParams();
+  if (params?.page) query.set('page', String(params.page));
+  if (params?.pageSize) query.set('pageSize', String(params.pageSize));
+  if (params?.keyword) query.set('keyword', params.keyword);
+  const qs = query.toString();
+  return request(`/api/users${qs ? '?' + qs : ''}`);
+}
+
 // ── Stats ───────────────────────────────────────────────────────
 
 export async function fetchStats(): Promise<ApiResponse<StatsData>> {

@@ -404,13 +404,84 @@ function removeFavorite(favoriteId) {
 
 // ── ORDERS ───────────────────────────────────────────────────────
 
-function getOrders() {
-  return _getDb().collection('orders').orderBy('createdAt', 'desc').get()
-    .then(function (res) { return res.data || []; })
+function _callOrderApi(action, data) {
+  return wx.cloud.callFunction({
+    name: 'orderApi',
+    data: { action: action, data: data },
+  }).then(function (res) {
+    var result = res.result;
+    if (!result.success) {
+      throw new Error(result.errMsg || 'Order API error');
+    }
+    return result.data;
+  });
+}
+
+function createOrder(orderData) {
+  return _callOrderApi('create', orderData);
+}
+
+function getOrders(status) {
+  return _callOrderApi('getMyOrders', { status: status || 'all' })
+    .then(function (list) {
+      if (!Array.isArray(list) || list.length === 0) return list || [];
+      var toFetch = [];
+      list.forEach(function (o) {
+        (o.items || []).forEach(function (item) {
+          if (item.image && item.image.indexOf('cloud://') === 0 && !_urlCache[item.image]) {
+            toFetch.push(item.image);
+          }
+        });
+      });
+      var unique = toFetch.filter(function (f, i, a) { return a.indexOf(f) === i; });
+      if (unique.length === 0) {
+        return list.map(_applyOrderUrlCache);
+      }
+      return new Promise(function (resolve) {
+        wx.cloud.getTempFileURL({
+          fileList: unique,
+          success: function (res) {
+            (res.fileList || []).forEach(function (item) {
+              if (item.tempFileURL) _urlCache[item.fileID] = item.tempFileURL;
+            });
+            resolve(list.map(_applyOrderUrlCache));
+          },
+          fail: function () { resolve(list.map(_applyOrderUrlCache)); },
+        });
+      });
+    })
     .catch(function (err) {
       console.warn('[cloud-data] getOrders failed:', err);
       return [];
     });
+}
+
+function _applyOrderUrlCache(order) {
+  var o = Object.assign({}, order);
+  if (Array.isArray(o.items)) {
+    o.items = o.items.map(function (item) {
+      var ni = Object.assign({}, item);
+      if (ni.image && _urlCache[ni.image]) ni.image = _urlCache[ni.image];
+      return ni;
+    });
+  }
+  return o;
+}
+
+function getOrderDetail(orderId) {
+  return _callOrderApi('getDetail', { _id: orderId });
+}
+
+function cancelOrder(orderId) {
+  return _callOrderApi('cancel', { _id: orderId });
+}
+
+function confirmReceipt(orderId) {
+  return _callOrderApi('confirmReceipt', { _id: orderId });
+}
+
+function reviewOrder(orderId, rating, content) {
+  return _callOrderApi('review', { _id: orderId, rating: rating, content: content });
 }
 
 // ── WRITE (via cloud function) ──────────────────────────────────
@@ -592,7 +663,12 @@ module.exports = {
   removeFavorite: removeFavorite,
 
   // Orders
+  createOrder: createOrder,
   getOrders: getOrders,
+  getOrderDetail: getOrderDetail,
+  cancelOrder: cancelOrder,
+  confirmReceipt: confirmReceipt,
+  reviewOrder: reviewOrder,
 
   // Read (direct database)
   getAllProducts: getAllProducts,

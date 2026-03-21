@@ -1,28 +1,71 @@
-<view class="payment">
-  <page-header title="收银台" />
+<view class="payment" wx:if="{{!loading && order}}">
+  <page-header title="订单付款" />
 
-  <view class="payment__body">
-    <view class="payment__amount-section">
-      <text class="payment__countdown">支付剩余时间 14:59</text>
-      <text class="payment__amount">¥499.00</text>
+  <!-- Amount display -->
+  <view class="payment__amount-section">
+    <text class="payment__amount-label">需付款</text>
+    <text class="payment__amount">¥{{order.totalDisplay}}</text>
+    <text class="payment__order-no">订单号: {{order.orderNo}}</text>
+  </view>
+
+  <!-- Read-only address -->
+  <view class="payment__card">
+    <view class="payment__card-title">收货地址</view>
+    <text class="payment__card-text">{{order.addressStr}}</text>
+  </view>
+
+  <!-- Read-only items summary -->
+  <view class="payment__card">
+    <view class="payment__card-title">订单商品</view>
+    <view wx:for="{{order.items}}" wx:key="productNumId" class="payment__item">
+      <text class="payment__item-name">{{item.name}}</text>
+      <text class="payment__item-detail">x{{item.quantity}}  ¥{{item.subtotalDisplay}}</text>
     </view>
+  </view>
 
-    <view class="payment__info-card">
-      <view class="payment__info-row">
-        <text class="payment__info-label">订单编号</text>
-        <text class="payment__info-value">ORD-20231015-03</text>
-      </view>
-      <view class="payment__info-row payment__info-row--last">
-        <text class="payment__info-label">收款方</text>
-        <text class="payment__info-value">FairwayBest</text>
-      </view>
-    </view>
+  <!-- Read-only remark -->
+  <view class="payment__card" wx:if="{{order.remark}}">
+    <view class="payment__card-title">备注</view>
+    <text class="payment__card-text">{{order.remark}}</text>
+  </view>
 
-    <view class="payment__actions">
-      <view class="payment__pay-btn" bindtap="onPay">
-        <image class="payment__pay-icon" src="/assets/icons/credit-card.svg" />
-        <text class="payment__pay-text">微信支付</text>
+  <!-- Payment method selection -->
+  <view class="payment__card">
+    <view class="payment__card-title">选择支付方式</view>
+    <view class="payment__methods">
+      <view
+        class="payment__method {{paymentMethod === 'wechat' ? 'payment__method--active' : ''}}"
+        data-method="wechat" bindtap="onSelectPayment"
+      >
+        <view class="payment__method-badge payment__method-badge--wx">
+          <text class="payment__method-badge-text">WX</text>
+        </view>
+        <text class="payment__method-label">微信支付 (CNY)</text>
+        <view class="payment__radio {{paymentMethod === 'wechat' ? 'payment__radio--active' : ''}}"></view>
+      </view>
+      <view
+        class="payment__method {{paymentMethod === 'aud' ? 'payment__method--active' : ''}}"
+        data-method="aud" bindtap="onSelectPayment"
+      >
+        <view class="payment__method-badge payment__method-badge--aud">
+          <text class="payment__method-badge-text">AUD</text>
+        </view>
+        <text class="payment__method-label">澳币结算 (联系客服)</text>
+        <view class="payment__radio {{paymentMethod === 'aud' ? 'payment__radio--active' : ''}}"></view>
       </view>
     </view>
   </view>
+
+  <!-- Bottom pay button -->
+  <view class="payment__spacer"></view>
+  <view class="payment__bottom">
+    <view class="payment__bottom-secondary" bindtap="onBackToOrders">暂不付款</view>
+    <view class="payment__bottom-primary" bindtap="onPay">
+      {{paying ? '处理中...' : '立即付款 ¥' + order.totalDisplay}}
+    </view>
+  </view>
+</view>
+
+<view class="payment__loading" wx:if="{{loading}}">
+  <text class="payment__loading-text">加载中...</text>
 </view>

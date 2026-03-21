@@ -111,7 +111,7 @@
   border-bottom: 2rpx solid var(--color-border-light);
 }
 
-.orders__card-date {
+.orders__card-orderno {
   font-size: var(--font-size-2xs);
   color: var(--color-text-secondary);
   letter-spacing: var(--letter-spacing-widest);
@@ -126,6 +126,10 @@
 
 .orders__card-status--warn {
   color: #dc2626;
+}
+
+.orders__card-status--muted {
+  color: var(--color-text-tertiary);
 }
 
 /* ---- Product Items ---- */
