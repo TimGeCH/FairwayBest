@@ -7,6 +7,14 @@ Component({
     type: {
       type: String,
       value: 'default'
+    },
+    bgColor: {
+      type: String,
+      value: ''
+    },
+    txtColor: {
+      type: String,
+      value: ''
     }
   }
 })

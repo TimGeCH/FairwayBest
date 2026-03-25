@@ -38,8 +38,20 @@
       />
     </view>
 
-    <view wx:if="{{product.isNew}}" class="product-detail__tag">
-      <text class="product-detail__tag-text">新品</text>
+    <view class="product-detail__tags" wx:if="{{labelDetails.length > 0}}">
+      <view
+        wx:for="{{labelDetails}}"
+        wx:key="name"
+        class="product-detail__tag"
+        style="background-color: {{item.color}};"
+      >
+        <text class="product-detail__tag-text" style="color: {{item.textColor}};">{{item.name}}</text>
+      </view>
+    </view>
+    <view wx:elif="{{product.isNew}}" class="product-detail__tags">
+      <view class="product-detail__tag">
+        <text class="product-detail__tag-text">新品</text>
+      </view>
     </view>
   </view>
 
@@ -48,7 +60,10 @@
       <text class="product-detail__category">{{product.category}}</text>
     </view>
     <text class="product-detail__name">{{product.name}}</text>
-    <text class="product-detail__price">¥{{displayPrice}}</text>
+    <view class="product-detail__price-area">
+      <text class="product-detail__price">${{displayPrice}}</text>
+      <text wx:if="{{product.salePrice && product.salePrice > 0}}" class="product-detail__price-original">${{product.price}}</text>
+    </view>
 
     <!-- Variants -->
     <view wx:if="{{product.variants && product.variants.length > 0}}" class="product-detail__variants">

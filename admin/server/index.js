@@ -3,6 +3,7 @@ import express from 'express';
 import cors from 'cors';
 import multer from 'multer';
 import FormDataNode from 'form-data';
+import sharp from 'sharp';
 
 const app = express();
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024 } });
@@ -400,6 +401,60 @@ app.delete('/api/brands/:id', async (req, res) => {
   }
 });
 
+// ── Labels API ──────────────────────────────────────────────────
+
+app.get('/api/labels', async (req, res) => {
+  try {
+    const cached = cacheGet('labels:all');
+    if (cached) return res.json(cached);
+    const result = await callCloudFunction('productApi', { action: 'getLabels' });
+    if (result.success) cacheSet('labels:all', result, CACHE_TTL.categories);
+    res.json(result);
+  } catch (err) {
+    console.error('[GET /api/labels]', err.message);
+    res.status(500).json({ success: false, errMsg: err.message });
+  }
+});
+
+app.post('/api/labels', async (req, res) => {
+  try {
+    const result = await callCloudFunction('productApi', { action: 'createLabel', data: req.body });
+    if (result.success) cacheInvalidate('labels:');
+    res.json(result);
+  } catch (err) {
+    console.error('[POST /api/labels]', err.message);
+    res.status(500).json({ success: false, errMsg: err.message });
+  }
+});
+
+app.put('/api/labels/:id', async (req, res) => {
+  try {
+    const result = await callCloudFunction('productApi', {
+      action: 'updateLabel',
+      data: { _id: req.params.id, ...req.body },
+    });
+    if (result.success) cacheInvalidate('labels:');
+    res.json(result);
+  } catch (err) {
+    console.error('[PUT /api/labels/:id]', err.message);
+    res.status(500).json({ success: false, errMsg: err.message });
+  }
+});
+
+app.delete('/api/labels/:id', async (req, res) => {
+  try {
+    const result = await callCloudFunction('productApi', {
+      action: 'deleteLabel',
+      data: { _id: req.params.id },
+    });
+    if (result.success) cacheInvalidate('labels:');
+    res.json(result);
+  } catch (err) {
+    console.error('[DELETE /api/labels/:id]', err.message);
+    res.status(500).json({ success: false, errMsg: err.message });
+  }
+});
+
 // ── Announcements API ───────────────────────────────────────────
 
 app.get('/api/announcements', async (req, res) => {
@@ -578,12 +633,32 @@ app.post('/api/upload', upload.single('file'), async (req, res) => {
   try {
     if (!req.file) return res.status(400).json({ success: false, errMsg: 'No file uploaded' });
 
-    const cloudPath = req.body.cloudPath;
+    let cloudPath = req.body.cloudPath;
     if (!cloudPath) return res.status(400).json({ success: false, errMsg: 'Missing cloudPath' });
+
+    // Convert images to WebP for smaller file size and faster loading
+    let fileBuffer = req.file.buffer;
+    let fileMime = req.file.mimetype;
+    let fileName = req.file.originalname;
+    const isImage = /^image\/(jpeg|jpg|png|gif|bmp|tiff)$/i.test(fileMime);
+
+    if (isImage) {
+      try {
+        const originalSize = fileBuffer.length;
+        fileBuffer = await sharp(fileBuffer)
+          .webp({ quality: 85 })
+          .toBuffer();
+        fileMime = 'image/webp';
+        fileName = fileName.replace(/\.[^.]+$/, '.webp');
+        cloudPath = cloudPath.replace(/\.[^.]+$/, '.webp');
+        console.log(`[Upload] WebP conversion: ${originalSize} → ${fileBuffer.length} bytes (${Math.round(fileBuffer.length / originalSize * 100)}%)`);
+      } catch (convErr) {
+        console.warn('[Upload] WebP conversion failed, uploading original:', convErr.message);
+      }
+    }
 
     const token = await getAccessToken();
 
-    // Step 1: Get upload credentials
     const credUrl = `https://api.weixin.qq.com/tcb/uploadfile?access_token=${token}`;
     const credRes = await fetch(credUrl, {
       method: 'POST',
@@ -597,20 +672,17 @@ app.post('/api/upload', upload.single('file'), async (req, res) => {
     }
 
     console.log('[Upload] Step 1 OK — got credentials, file_id:', cred.file_id);
-    console.log('[Upload] File:', req.file.originalname, req.file.mimetype, req.file.buffer.length, 'bytes');
+    console.log('[Upload] File:', fileName, fileMime, fileBuffer.length, 'bytes');
 
-    // Step 2: Upload file to COS
-    // getBuffer() is synchronous and works when all appended values are Buffers/strings.
-    // It avoids any stream-pumping issues that cause the upload to hang indefinitely.
     const cosForm = new FormDataNode();
     cosForm.append('key', cloudPath);
     cosForm.append('Signature', cred.authorization);
     cosForm.append('x-cos-security-token', cred.token);
     cosForm.append('x-cos-meta-fileid', cred.cos_file_id);
-    cosForm.append('file', req.file.buffer, {
-      filename: req.file.originalname,
-      contentType: req.file.mimetype,
-      knownLength: req.file.buffer.length,
+    cosForm.append('file', fileBuffer, {
+      filename: fileName,
+      contentType: fileMime,
+      knownLength: fileBuffer.length,
     });
 
     const cosBody = cosForm.getBuffer();       // synchronous — no hanging

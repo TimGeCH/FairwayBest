@@ -3,8 +3,10 @@ export interface Product {
   id: number;
   name: string;
   price: number;
+  salePrice: number | null;
   category: string;
   brand: string;
+  labels: string[];
   image: string;        // = images[0], kept for backward compat
   imageUrl?: string;    // resolved temp URL for image
   images?: string[];    // array of cloud:// fileIDs for main images
@@ -19,6 +21,15 @@ export interface Product {
   variants: Variant[];
   createdAt: string;
   updatedAt: string;
+}
+
+export interface Label {
+  _id?: string;
+  name: string;
+  color: string;
+  textColor: string;
+  sortOrder: number;
+  isActive: boolean;
 }
 
 export interface Variant {
@@ -164,6 +175,32 @@ export async function updateBrand(id: string, name: string): Promise<ApiResponse
 
 export async function deleteBrand(id: string): Promise<ApiResponse<{ removed: number }>> {
   return request(`/api/brands/${id}`, { method: 'DELETE' });
+}
+
+// ── Labels ──────────────────────────────────────────────────────
+
+export async function fetchLabels(): Promise<ApiResponse<Label[]>> {
+  return request('/api/labels');
+}
+
+export async function createLabel(data: Omit<Label, '_id'>): Promise<ApiResponse<{ _id: string; name: string }>> {
+  return request('/api/labels', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(data),
+  });
+}
+
+export async function updateLabel(id: string, data: Partial<Omit<Label, '_id'>>): Promise<ApiResponse<{ updated: number }>> {
+  return request(`/api/labels/${id}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(data),
+  });
+}
+
+export async function deleteLabel(id: string): Promise<ApiResponse<{ removed: number }>> {
+  return request(`/api/labels/${id}`, { method: 'DELETE' });
 }
 
 // ── Announcements ────────────────────────────────────────────────

@@ -1,16 +1,14 @@
-import { useState, useEffect, type FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
 import { Plus, Edit2, Trash2, Check, X } from 'lucide-react';
 import {
-  fetchCategories,
   createCategory,
   updateCategory,
   deleteCategory,
-  type Category,
 } from '../api';
+import { useCategories } from '../hooks/useSharedData';
 
 export default function Categories() {
-  const [categories, setCategories] = useState<Category[]>([]);
-  const [loading, setLoading] = useState(true);
+  const { categories, loading, invalidate: reloadCategories } = useCategories();
   const [newName, setNewName] = useState('');
   const [adding, setAdding] = useState(false);
   const [showAddRow, setShowAddRow] = useState(false);
@@ -18,22 +16,6 @@ export default function Categories() {
   const [editingName, setEditingName] = useState('');
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [error, setError] = useState('');
-
-  useEffect(() => {
-    loadCategories();
-  }, []);
-
-  async function loadCategories() {
-    setLoading(true);
-    try {
-      const res = await fetchCategories();
-      if (res.success) setCategories(res.data);
-    } catch (err) {
-      console.error('Failed to load categories:', err);
-    } finally {
-      setLoading(false);
-    }
-  }
 
   async function handleAdd(e: FormEvent) {
     e.preventDefault();
@@ -47,7 +29,7 @@ export default function Categories() {
       if (!res.success) throw new Error(res.errMsg);
       setNewName('');
       setShowAddRow(false);
-      await loadCategories();
+      await reloadCategories();
     } catch (err) {
       setError(err instanceof Error ? err.message : '添加失败');
     } finally {
@@ -55,7 +37,7 @@ export default function Categories() {
     }
   }
 
-  function startEdit(cat: Category) {
+  function startEdit(cat: typeof categories[0]) {
     setEditingId(String(cat._id ?? cat.id));
     setEditingName(cat.name);
     setError('');
@@ -76,13 +58,13 @@ export default function Categories() {
       const res = await updateCategory(id, name);
       if (!res.success) throw new Error(res.errMsg);
       setEditingId(null);
-      await loadCategories();
+      await reloadCategories();
     } catch (err) {
       setError(err instanceof Error ? err.message : '更新失败');
     }
   }
 
-  async function handleDelete(cat: Category) {
+  async function handleDelete(cat: typeof categories[0]) {
     const id = String(cat._id ?? cat.id);
     if (!window.confirm(`确定删除品类「${cat.name}」吗？若有商品使用该品类则无法删除。`)) return;
 
@@ -91,7 +73,7 @@ export default function Categories() {
     try {
       const res = await deleteCategory(id);
       if (!res.success) throw new Error(res.errMsg);
-      await loadCategories();
+      await reloadCategories();
     } catch (err) {
       setError(err instanceof Error ? err.message : '删除失败');
     } finally {

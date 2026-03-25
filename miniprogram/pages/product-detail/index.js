@@ -4,8 +4,8 @@ var cart = require('../../utils/cart.js');
 Page({
   data: {
     product: null,
-    mainImages: [],          // resolved HTTPS URLs for swiper
-    descriptionHtml: '',     // description with resolved cloud:// URLs
+    mainImages: [],
+    descriptionHtml: '',
     selectedVariant: null,
     quantity: 1,
     isFavorited: false,
@@ -13,17 +13,21 @@ Page({
     cartCount: 0,
     displayPrice: '0.00',
     currentImageIndex: 0,
+    labelDetails: [],
   },
 
   onLoad: function (options) {
     if (!options || !options.id) return;
     var that = this;
 
-    // Always fetch fresh data so variant/image changes from admin show immediately
-    cloudData.getProductByIdFresh(options.id).then(function (product) {
+    Promise.all([
+      cloudData.getProductByIdFresh(options.id),
+      cloudData.getLabelMap(),
+    ]).then(function (results) {
+      var product = results[0];
+      var labelMap = results[1];
       if (!product) return;
 
-      // Build main images array (images[] preferred, fallback to image)
       var mainImages = [];
       if (Array.isArray(product.imageUrls) && product.imageUrls.length > 0) {
         mainImages = product.imageUrls;
@@ -33,18 +37,26 @@ Page({
         mainImages = [product.image];
       }
 
+      var labelDetails = [];
+      if (Array.isArray(product.labels) && product.labels.length > 0) {
+        labelDetails = product.labels.map(function (name) {
+          return labelMap[name] || { name: name, color: '#000000', textColor: '#FFFFFF' };
+        });
+      }
+
+      var basePrice = (product.salePrice && product.salePrice > 0) ? product.salePrice : product.price;
+
       that.setData({
         product: product,
         mainImages: mainImages,
-        displayPrice: product.price.toFixed(2),
+        displayPrice: basePrice.toFixed(2),
+        labelDetails: labelDetails,
       });
 
-      // Check if this product is already favorited
       cloudData.checkFavorite(product.id).then(function (favId) {
         that.setData({ isFavorited: !!favId, _favoriteId: favId });
       });
 
-      // Resolve description HTML (cloud:// img srcs → temp URLs)
       return cloudData.resolveHtmlImages(product.description || '');
     }).then(function (resolvedHtml) {
       if (resolvedHtml !== undefined) {
@@ -68,9 +80,10 @@ Page({
     var variant = this.data.product.variants[index];
 
     if (this.data.selectedVariant && this.data.selectedVariant.name === variant.name) {
+      var basePrice = (this.data.product.salePrice && this.data.product.salePrice > 0) ? this.data.product.salePrice : this.data.product.price;
       this.setData({
         selectedVariant: null,
-        displayPrice: this.data.product.price.toFixed(2),
+        displayPrice: basePrice.toFixed(2),
       });
       return;
     }

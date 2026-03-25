@@ -1,13 +1,25 @@
 var cloudData = require('../../utils/cloud-data.js');
 var cart = require('../../utils/cart.js');
 
+function _attachLabelDetails(products, labelMap) {
+  return products.map(function (p) {
+    var np = Object.assign({}, p);
+    if (Array.isArray(p.labels) && p.labels.length > 0) {
+      np._labelDetails = p.labels.map(function (name) {
+        return labelMap[name] || { name: name, color: '#000000', textColor: '#FFFFFF' };
+      });
+    } else {
+      np._labelDetails = [];
+    }
+    return np;
+  });
+}
+
 Page({
   data: {
-    // Top nav — product types (品类)
     topCategories: [],
     activeTopId: 'all',
 
-    // Sidebar — special filters + brands
     sidebarItems: [],
     activeSideId: 'new',
 
@@ -17,6 +29,7 @@ Page({
 
   _brands: [],
   _specialItems: [],
+  _labelMap: {},
 
   onLoad: function () {
     this._loadData();
@@ -33,10 +46,12 @@ Page({
       cloudData.getCategories(),
       cloudData.getBrands(),
       cloudData.getAllProducts(true),
+      cloudData.getLabelMap(),
     ]).then(function (results) {
       var catList = results[0];
       var brandList = results[1];
       that._brands = brandList;
+      that._labelMap = results[3] || {};
 
       var topCategories = [{ id: 'all', name: '全部' }].concat(
         catList.map(function (c) { return { id: c.id, name: c.name, value: c.value }; })
@@ -102,7 +117,7 @@ Page({
     }
 
     cloudData.getProductsFiltered(options).then(function (products) {
-      that.setData({ filteredProducts: products });
+      that.setData({ filteredProducts: _attachLabelDetails(products, that._labelMap) });
     }).catch(function (err) {
       console.error('[category] filter failed:', err);
     });

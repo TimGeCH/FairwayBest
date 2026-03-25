@@ -3,23 +3,21 @@ import { useNavigate } from 'react-router-dom';
 import { Plus, Edit2, Trash2, Search } from 'lucide-react';
 import {
   fetchProducts,
-  fetchCategories,
   deleteProduct,
   updateProduct,
   type Product,
-  type Category,
 } from '../api';
+import { useCategories } from '../hooks/useSharedData';
 
 export default function Products() {
   const navigate = useNavigate();
   const [products, setProducts] = useState<Product[]>([]);
-  const [categories, setCategories] = useState<Category[]>([]);
+  const { categories } = useCategories();
   const [searchTerm, setSearchTerm] = useState('');
   const [filterCategory, setFilterCategory] = useState('');
   const [loading, setLoading] = useState(true);
   const [deleting, setDeleting] = useState<string | null>(null);
 
-  // Debounce search so typing doesn't fire an API call on every keystroke
   const [debouncedSearch, setDebouncedSearch] = useState('');
   useEffect(() => {
     const t = setTimeout(() => setDebouncedSearch(searchTerm), 500);
@@ -46,12 +44,6 @@ export default function Products() {
   useEffect(() => {
     loadProducts();
   }, [loadProducts]);
-
-  useEffect(() => {
-    fetchCategories().then(res => {
-      if (res.success) setCategories(res.data);
-    });
-  }, []);
 
   async function handleToggleCarousel(product: Product) {
     try {
@@ -132,6 +124,7 @@ export default function Products() {
                   <th className="p-4 font-bold w-20">图片</th>
                   <th className="p-4 font-bold">名称</th>
                   <th className="p-4 font-bold">分类</th>
+                  <th className="p-4 font-bold">标签</th>
                   <th className="p-4 font-bold">价格</th>
                   <th className="p-4 font-bold">首页轮播</th>
                   <th className="p-4 font-bold text-right">操作</th>
@@ -153,7 +146,23 @@ export default function Products() {
                     <td className="p-4 text-gray-500">
                       <span className="border border-gray-300 px-2 py-1 text-[9px] uppercase tracking-widest">{product.category}</span>
                     </td>
-                    <td className="p-4 font-bold text-black">¥{product.price.toFixed(2)}</td>
+                    <td className="p-4">
+                      <div className="flex flex-wrap gap-1">
+                        {product.labels && product.labels.map((lbl, i) => (
+                          <span key={i} className="px-2 py-0.5 text-[9px] font-bold uppercase tracking-widest bg-black text-white">{lbl}</span>
+                        ))}
+                      </div>
+                    </td>
+                    <td className="p-4">
+                      {product.salePrice != null && product.salePrice > 0 ? (
+                        <div>
+                          <span className="font-bold text-black">${product.salePrice.toFixed(2)}</span>
+                          <span className="text-gray-400 line-through ml-2 text-[10px]">${product.price.toFixed(2)}</span>
+                        </div>
+                      ) : (
+                        <span className="font-bold text-black">${product.price.toFixed(2)}</span>
+                      )}
+                    </td>
                     <td className="p-4">
                       <button
                         onClick={() => handleToggleCarousel(product)}

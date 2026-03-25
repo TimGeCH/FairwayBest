@@ -590,6 +590,30 @@ function getBrands() {
     });
 }
 
+var _labelsCache = null;
+
+function getLabels() {
+  if (_labelsCache) return Promise.resolve(_labelsCache);
+  return _callProductApi('getLabels', {})
+    .then(function (data) {
+      var list = Array.isArray(data) ? data : [];
+      _labelsCache = list.filter(function (l) { return l.isActive !== false; });
+      return _labelsCache;
+    })
+    .catch(function (err) {
+      console.warn('[cloud-data] getLabels failed:', err);
+      return [];
+    });
+}
+
+function getLabelMap() {
+  return getLabels().then(function (labels) {
+    var map = {};
+    labels.forEach(function (l) { map[l.name] = l; });
+    return map;
+  });
+}
+
 // Combined filter: category (品类) + brand or special flag
 function getProductsFiltered(options) {
   return getAllProducts().then(function (products) {
@@ -681,6 +705,8 @@ module.exports = {
   getAnnouncements: getAnnouncements,
   getCategories: getCategories,
   getBrands: getBrands,
+  getLabels: getLabels,
+  getLabelMap: getLabelMap,
   getProductsFiltered: getProductsFiltered,
 
   // Write (via cloud function)

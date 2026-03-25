@@ -1,16 +1,14 @@
-import { useState, useEffect, type FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
 import { Plus, Edit2, Trash2, Check, X } from 'lucide-react';
 import {
-  fetchBrands,
   createBrand,
   updateBrand,
   deleteBrand,
-  type Brand,
 } from '../api';
+import { useBrands } from '../hooks/useSharedData';
 
 export default function Brands() {
-  const [brands, setBrands] = useState<Brand[]>([]);
-  const [loading, setLoading] = useState(true);
+  const { brands, loading, invalidate: reloadBrands } = useBrands();
   const [newName, setNewName] = useState('');
   const [adding, setAdding] = useState(false);
   const [showAddRow, setShowAddRow] = useState(false);
@@ -18,22 +16,6 @@ export default function Brands() {
   const [editingName, setEditingName] = useState('');
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [error, setError] = useState('');
-
-  useEffect(() => {
-    loadBrands();
-  }, []);
-
-  async function loadBrands() {
-    setLoading(true);
-    try {
-      const res = await fetchBrands();
-      if (res.success) setBrands(res.data);
-    } catch (err) {
-      console.error('Failed to load brands:', err);
-    } finally {
-      setLoading(false);
-    }
-  }
 
   async function handleAdd(e: FormEvent) {
     e.preventDefault();
@@ -47,7 +29,7 @@ export default function Brands() {
       if (!res.success) throw new Error(res.errMsg);
       setNewName('');
       setShowAddRow(false);
-      await loadBrands();
+      await reloadBrands();
     } catch (err) {
       setError(err instanceof Error ? err.message : '添加失败');
     } finally {
@@ -55,7 +37,7 @@ export default function Brands() {
     }
   }
 
-  function startEdit(brand: Brand) {
+  function startEdit(brand: typeof brands[0]) {
     setEditingId(String(brand._id ?? brand.id));
     setEditingName(brand.name);
     setError('');
@@ -76,13 +58,13 @@ export default function Brands() {
       const res = await updateBrand(id, name);
       if (!res.success) throw new Error(res.errMsg);
       setEditingId(null);
-      await loadBrands();
+      await reloadBrands();
     } catch (err) {
       setError(err instanceof Error ? err.message : '更新失败');
     }
   }
 
-  async function handleDelete(brand: Brand) {
+  async function handleDelete(brand: typeof brands[0]) {
     const id = String(brand._id ?? brand.id);
     if (!window.confirm(`确定删除品牌「${brand.name}」吗？若有商品使用该品牌则无法删除。`)) return;
 
@@ -91,7 +73,7 @@ export default function Brands() {
     try {
       const res = await deleteBrand(id);
       if (!res.success) throw new Error(res.errMsg);
-      await loadBrands();
+      await reloadBrands();
     } catch (err) {
       setError(err instanceof Error ? err.message : '删除失败');
     } finally {

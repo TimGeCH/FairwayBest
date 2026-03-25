@@ -1,6 +1,20 @@
 var cloudData = require('../../utils/cloud-data.js');
 var cart = require('../../utils/cart.js');
 
+function _attachLabelDetails(products, labelMap) {
+  return products.map(function (p) {
+    var np = Object.assign({}, p);
+    if (Array.isArray(p.labels) && p.labels.length > 0) {
+      np._labelDetails = p.labels.map(function (name) {
+        return labelMap[name] || { name: name, color: '#000000', textColor: '#FFFFFF' };
+      });
+    } else {
+      np._labelDetails = [];
+    }
+    return np;
+  });
+}
+
 Page({
   data: {
     carouselProducts: [],
@@ -12,7 +26,6 @@ Page({
   onLoad: function () {
     var that = this;
 
-    // Load announcements from DB (replaces hardcoded data)
     cloudData.getAnnouncements().then(function (texts) {
       that.setData({ announcements: texts });
     });
@@ -27,10 +40,12 @@ Page({
     Promise.all([
       cloudData.getProductsByFilter('isNew'),
       cloudData.getProductsByFilter('isHot'),
-      cloudData.getProductsByFilter('isFeatured')
+      cloudData.getProductsByFilter('isFeatured'),
+      cloudData.getLabelMap(),
     ]).then(function (results) {
-      var sections = results.map(function (products, i) {
-        return { title: titles[i], filterKey: filterKeys[i], products: products };
+      var labelMap = results[3];
+      var sections = results.slice(0, 3).map(function (products, i) {
+        return { title: titles[i], filterKey: filterKeys[i], products: _attachLabelDetails(products, labelMap) };
       });
       that.setData({ sections: sections });
     }).catch(function (err) {

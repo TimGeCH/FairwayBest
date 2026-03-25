@@ -48,6 +48,15 @@ exports.main = async (event, context) => {
         return await updateAnnouncement(data);
       case 'deleteAnnouncement':
         return await deleteAnnouncement(data);
+      // Labels
+      case 'getLabels':
+        return await getLabels();
+      case 'createLabel':
+        return await createLabel(data);
+      case 'updateLabel':
+        return await updateLabel(data);
+      case 'deleteLabel':
+        return await deleteLabel(data);
       default:
         return fail('Unknown action: ' + action);
     }
@@ -136,6 +145,8 @@ async function createProduct(data) {
     image: images[0] || '',           // backward compat: first image = primary
     detailImages: Array.isArray(data.detailImages) ? data.detailImages : [],
     description: data.description || '',
+    salePrice: (data.salePrice !== undefined && data.salePrice !== null && data.salePrice !== '') ? Number(data.salePrice) : null,
+    labels: Array.isArray(data.labels) ? data.labels : [],
     inCarousel: Boolean(data.inCarousel),
     isNew: Boolean(data.isNew),
     isHot: Boolean(data.isHot),
@@ -170,6 +181,8 @@ async function updateProduct(data) {
   }
   if (fields.detailImages !== undefined) updateFields.detailImages = Array.isArray(fields.detailImages) ? fields.detailImages : [];
   if (fields.description !== undefined) updateFields.description = fields.description;
+  if (fields.salePrice !== undefined) updateFields.salePrice = (fields.salePrice !== null && fields.salePrice !== '') ? Number(fields.salePrice) : null;
+  if (fields.labels !== undefined) updateFields.labels = Array.isArray(fields.labels) ? fields.labels : [];
   if (fields.inCarousel !== undefined) updateFields.inCarousel = Boolean(fields.inCarousel);
   if (fields.isNew !== undefined) updateFields.isNew = Boolean(fields.isNew);
   if (fields.isHot !== undefined) updateFields.isHot = Boolean(fields.isHot);
@@ -441,6 +454,60 @@ function validateProduct(data) {
   }
   if (!data.category || !String(data.category).trim()) errors.push('category is required');
   return errors;
+}
+
+// ── Labels ───────────────────────────────────────────────────────
+
+async function getLabels() {
+  var res = await db.collection('labels').orderBy('sortOrder', 'asc').limit(100).get();
+  return ok(res.data || []);
+}
+
+async function createLabel(data) {
+  if (!data || !String(data.name || '').trim()) return fail('name is required');
+
+  var name = String(data.name).trim();
+
+  var existing = await db.collection('labels').where({ name: name }).get();
+  if (existing.data.length > 0) return fail('Label "' + name + '" already exists');
+
+  var countRes = await db.collection('labels').count();
+  var now = db.serverDate();
+
+  var res = await db.collection('labels').add({
+    data: {
+      name: name,
+      color: String(data.color || '#000000').trim(),
+      textColor: String(data.textColor || '#FFFFFF').trim(),
+      sortOrder: typeof data.sortOrder === 'number' ? data.sortOrder : countRes.total + 1,
+      isActive: data.isActive !== false,
+      createdAt: now,
+      updatedAt: now,
+    },
+  });
+  return ok({ _id: res._id, name: name });
+}
+
+async function updateLabel(data) {
+  if (!data || !data._id) return fail('Missing _id');
+
+  var fields = {};
+  if (data.name !== undefined) fields.name = String(data.name).trim();
+  if (data.color !== undefined) fields.color = String(data.color).trim();
+  if (data.textColor !== undefined) fields.textColor = String(data.textColor).trim();
+  if (data.sortOrder !== undefined) fields.sortOrder = Number(data.sortOrder);
+  if (data.isActive !== undefined) fields.isActive = Boolean(data.isActive);
+  if (Object.keys(fields).length === 0) return fail('No fields to update');
+  fields.updatedAt = db.serverDate();
+
+  var res = await db.collection('labels').doc(data._id).update({ data: fields });
+  return ok({ updated: res.stats.updated });
+}
+
+async function deleteLabel(data) {
+  if (!data || !data._id) return fail('Missing _id');
+  var res = await db.collection('labels').doc(data._id).remove();
+  return ok({ removed: res.stats.removed });
 }
 
 // ── Announcements ────────────────────────────────────────────────

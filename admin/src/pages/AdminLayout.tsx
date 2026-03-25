@@ -11,6 +11,7 @@ import {
   PlusSquare,
   Tag,
   Award,
+  Bookmark,
   Megaphone,
   CheckCircle,
   XCircle,
@@ -23,7 +24,7 @@ interface ToastItem {
   type: 'success' | 'error';
 }
 
-const PRODUCT_ROUTES = ['/products', '/add-product', '/edit-product', '/categories', '/brands'];
+const PRODUCT_ROUTES = ['/products', '/add-product', '/edit-product', '/categories', '/brands', '/labels'];
 
 export default function AdminLayout() {
   const location = useLocation();
@@ -104,6 +105,10 @@ export default function AdminLayout() {
                 <NavLink to="/brands" className={subNavLinkClass}>
                   <Award size={15} strokeWidth={1.5} />
                   品牌管理
+                </NavLink>
+                <NavLink to="/labels" className={subNavLinkClass}>
+                  <Bookmark size={15} strokeWidth={1.5} />
+                  标签管理
                 </NavLink>
               </div>
             )}

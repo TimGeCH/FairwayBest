@@ -5,6 +5,7 @@ import Products from './pages/Products';
 import ProductForm from './pages/ProductForm';
 import Categories from './pages/Categories';
 import Brands from './pages/Brands';
+import Labels from './pages/Labels';
 import Announcements from './pages/Announcements';
 import Orders from './pages/Orders';
 import Users from './pages/Users';
@@ -21,6 +22,7 @@ export default function App() {
           <Route path="edit-product/:id" element={<ProductForm />} />
           <Route path="categories" element={<Categories />} />
           <Route path="brands" element={<Brands />} />
+          <Route path="labels" element={<Labels />} />
           <Route path="announcements" element={<Announcements />} />
           <Route path="orders" element={<Orders />} />
           <Route path="users" element={<Users />} />

@@ -5,19 +5,16 @@ import ReactQuill from 'react-quill-new';
 import 'react-quill-new/dist/quill.snow.css';
 import {
   fetchProduct,
-  fetchCategories,
-  fetchBrands,
   createProduct,
   updateProduct,
   uploadFile,
   deleteFiles,
   resolveFileUrls,
   generateCloudPath,
-  type Category,
-  type Brand,
   type Variant,
   type Product,
 } from '../api';
+import { useCategories, useBrands, useLabels } from '../hooks/useSharedData';
 import { showToast } from '../utils/toast';
 
 interface ImageItem {
@@ -59,8 +56,10 @@ export default function ProductForm() {
   // Maps tempURL → fileID for images inserted via Quill during this session
   const urlToFileId = useRef<Map<string, string>>(new Map());
 
-  const [categories, setCategories] = useState<Category[]>([]);
-  const [brands, setBrands] = useState<Brand[]>([]);
+  const { categories } = useCategories();
+  const { brands } = useBrands();
+  const { labels: rawLabels } = useLabels();
+  const allLabels = rawLabels.filter(l => l.isActive);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [uploadProgress, setUploadProgress] = useState('');
@@ -68,8 +67,10 @@ export default function ProductForm() {
   // Form fields
   const [name, setName] = useState('');
   const [price, setPrice] = useState('');
+  const [salePrice, setSalePrice] = useState('');
   const [category, setCategory] = useState('');
   const [brand, setBrand] = useState('');
+  const [selectedLabels, setSelectedLabels] = useState<string[]>([]);
   const [description, setDescription] = useState('');
   const [isNew, setIsNew] = useState(false);
   const [isHot, setIsHot] = useState(false);
@@ -82,18 +83,12 @@ export default function ProductForm() {
 
   const [originalProduct, setOriginalProduct] = useState<Product | null>(null);
 
-  // ── Load categories & brands ────────────────────────────────────
+  // Set default category when categories load (for new product only)
   useEffect(() => {
-    fetchCategories().then(res => {
-      if (res.success && res.data.length > 0) {
-        setCategories(res.data);
-        if (!isEditing && !category) setCategory(res.data[0].name);
-      }
-    });
-    fetchBrands().then(res => {
-      if (res.success) setBrands(res.data);
-    });
-  }, []);
+    if (!isEditing && !category && categories.length > 0) {
+      setCategory(categories[0].name);
+    }
+  }, [categories, isEditing, category]);
 
   // ── Load product for edit ────────────────────────────────────────
   useEffect(() => {
@@ -105,8 +100,10 @@ export default function ProductForm() {
       setOriginalProduct(p);
       setName(p.name);
       setPrice(String(p.price));
+      setSalePrice(p.salePrice != null ? String(p.salePrice) : '');
       setCategory(p.category);
       setBrand(p.brand || '');
+      setSelectedLabels(Array.isArray(p.labels) ? p.labels : []);
       setIsNew(p.isNew);
       setIsHot(p.isHot);
       setIsFeatured(p.isFeatured);
@@ -136,7 +133,7 @@ export default function ProductForm() {
             const tempUrl = map[fid];
             if (tempUrl) {
               urlToFileId.current.set(tempUrl, fid);
-              desc = desc.replaceAll(fid, tempUrl);
+              desc = desc.split(fid).join(tempUrl);
             }
           });
         }
@@ -197,7 +194,7 @@ export default function ProductForm() {
   function transformDescriptionForSave(html: string): string {
     let result = html;
     urlToFileId.current.forEach((fileID, tempUrl) => {
-      result = result.replaceAll(tempUrl, fileID);
+      result = result.split(tempUrl).join(fileID);
     });
     return result;
   }
@@ -259,6 +256,8 @@ export default function ProductForm() {
       const productData: Partial<Product> = {
         name,
         price: Number(price),
+        salePrice: salePrice !== '' ? Number(salePrice) : null,
+        labels: selectedLabels,
         category,
         brand,
         description: savedDescription,
@@ -428,7 +427,7 @@ export default function ProductForm() {
           </div>
 
           {/* ── 名称 & 价格 ── */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
             <div className="space-y-2">
               <label className="text-xs font-bold uppercase tracking-widest text-black">商品名称</label>
               <input
@@ -440,7 +439,7 @@ export default function ProductForm() {
               />
             </div>
             <div className="space-y-2">
-              <label className="text-xs font-bold uppercase tracking-widest text-black">默认价格 (¥)</label>
+              <label className="text-xs font-bold uppercase tracking-widest text-black">默认价格 ($)</label>
               <input
                 type="number"
                 required
@@ -450,6 +449,23 @@ export default function ProductForm() {
                 onChange={e => setPrice(e.target.value)}
                 className="w-full p-3 border border-gray-200 text-sm focus:outline-none focus:border-black transition-colors"
               />
+            </div>
+            <div className="space-y-2">
+              <label className="text-xs font-bold uppercase tracking-widest text-black">折后价格 ($)</label>
+              <input
+                type="number"
+                step="0.01"
+                min="0"
+                placeholder="留空 = 无折扣"
+                value={salePrice}
+                onChange={e => setSalePrice(e.target.value)}
+                className="w-full p-3 border border-gray-200 text-sm focus:outline-none focus:border-black transition-colors"
+              />
+              {salePrice && Number(salePrice) > 0 && Number(price) > 0 && (
+                <p className="text-[10px] text-gray-500 uppercase tracking-widest">
+                  折扣 {Math.round((1 - Number(salePrice) / Number(price)) * 100)}% OFF
+                </p>
+              )}
             </div>
           </div>
 
@@ -480,6 +496,64 @@ export default function ProductForm() {
                 ))}
               </select>
             </div>
+          </div>
+
+          {/* ── 标签选择 ── */}
+          <div className="space-y-3">
+            <div>
+              <label className="text-xs font-bold uppercase tracking-widest text-black">商品标签</label>
+              <p className="text-[10px] text-gray-400 uppercase tracking-widest mt-1">
+                从下拉菜单选择标签 · 标签会显示在商品图片左上角 · 可在「标签管理」中添加
+              </p>
+            </div>
+
+            {/* Dropdown to add */}
+            <select
+              value=""
+              onChange={e => {
+                const name = e.target.value;
+                if (name && !selectedLabels.includes(name)) {
+                  setSelectedLabels(prev => [...prev, name]);
+                }
+              }}
+              className="w-full max-w-xs p-3 border border-gray-200 text-sm focus:outline-none focus:border-black transition-colors"
+            >
+              <option value="">— 选择标签 —</option>
+              {allLabels
+                .filter(l => !selectedLabels.includes(l.name))
+                .map(label => (
+                  <option key={String(label._id)} value={label.name}>{label.name}</option>
+                ))
+              }
+            </select>
+
+            {/* Selected chips */}
+            {selectedLabels.length > 0 && (
+              <div className="flex flex-wrap gap-2 mt-2">
+                {selectedLabels.map(name => {
+                  const labelDef = allLabels.find(l => l.name === name);
+                  return (
+                    <span
+                      key={name}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold uppercase tracking-widest"
+                      style={{
+                        backgroundColor: labelDef?.color ?? '#000',
+                        color: labelDef?.textColor ?? '#fff',
+                      }}
+                    >
+                      {name}
+                      <button
+                        type="button"
+                        onClick={() => setSelectedLabels(prev => prev.filter(n => n !== name))}
+                        className="opacity-70 hover:opacity-100 transition-opacity ml-1"
+                      >
+                        <X size={14} strokeWidth={2} />
+                      </button>
+                    </span>
+                  );
+                })}
+              </div>
+            )}
           </div>
 
           {/* ── 商品状态 ── */}
