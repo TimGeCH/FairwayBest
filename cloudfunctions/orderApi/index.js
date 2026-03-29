@@ -148,6 +148,7 @@ async function createOrder(data, openid) {
     trackingCompany: '',
     trackingNumber: '',
     review: null,
+    omipay: null,
   };
 
   var res = await db.collection(COLLECTION).add({ data: doc });
@@ -309,6 +310,7 @@ async function adminCreateOrder(data) {
     trackingCompany: '',
     trackingNumber: '',
     review: null,
+    omipay: null,
   };
 
   var res = await db.collection(COLLECTION).add({ data: doc });
@@ -368,8 +370,10 @@ async function adminUpdateStatus(data) {
     statusLabel: STATUS_LABEL[data.status],
   };
 
-  // Auto-set timestamps based on status transition
-  if (data.status === STATUS.PAID) updateFields.paidAt = db.serverDate();
+  if (data.status === STATUS.PAID) {
+    updateFields.paidAt = db.serverDate();
+    updateFields.paymentMethod = data.paymentMethod || 'manual';
+  }
   if (data.status === STATUS.SHIPPED) {
     updateFields.shippedAt = db.serverDate();
     if (data.trackingCompany) updateFields.trackingCompany = data.trackingCompany;

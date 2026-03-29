@@ -241,6 +241,23 @@ export interface OrderItem {
   quantity: number;
 }
 
+export interface OmipayInfo {
+  orderNo: string;
+  outOrderNo: string;
+  paymentStatus: string;
+  platform: string;
+  amountAUD: number;
+  amountCNY: number;
+  payCurrency: string;
+  exchangeRate: number;
+  orderTime: string;
+  payTime: string;
+  refundNo: string;
+  refundStatus: string;
+  refundAmount: number;
+  createdAt?: string;
+}
+
 export interface Order {
   _id: string;
   _openid: string;
@@ -264,8 +281,10 @@ export interface Order {
   adminNote: string;
   createdBy: string;
   createdAt: string;
+  paidAt?: string;
   trackingCompany: string;
   trackingNumber: string;
+  omipay?: OmipayInfo;
 }
 
 export interface OrderListData {
@@ -317,6 +336,36 @@ export async function adminCreateOrder(data: {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(data),
+  });
+}
+
+// ── Payment ─────────────────────────────────────────────────────
+
+export async function fetchExchangeRate(): Promise<ApiResponse<{ rate: number; mock: boolean }>> {
+  return request('/api/payment/exchange-rate');
+}
+
+export async function queryOmipayStatus(orderId: string): Promise<ApiResponse<{ order: Order; isMock?: boolean; omipayResult?: Record<string, unknown> }>> {
+  return request('/api/payment/query', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ orderId }),
+  });
+}
+
+export async function mockConfirmPayment(orderId: string): Promise<ApiResponse<{ paid: boolean; mock: boolean }>> {
+  return request('/api/payment/mock-confirm', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ orderId }),
+  });
+}
+
+export async function refundOrder(orderId: string, amount?: number): Promise<ApiResponse<{ refunded: boolean; refundNo?: string; mock?: boolean }>> {
+  return request('/api/payment/refund', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ orderId, amount }),
   });
 }
 

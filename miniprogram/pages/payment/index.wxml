@@ -6,6 +6,7 @@
     <text class="payment__amount-label">需付款</text>
     <text class="payment__amount">¥{{order.totalDisplay}}</text>
     <text class="payment__order-no">订单号: {{order.orderNo}}</text>
+    <text class="payment__rate-hint" wx:if="{{estimatedCNY && paymentMethod === 'wechat'}}">≈ ¥{{estimatedCNY}} CNY</text>
   </view>
 
   <!-- Read-only address -->
@@ -40,7 +41,10 @@
         <view class="payment__method-badge payment__method-badge--wx">
           <text class="payment__method-badge-text">WX</text>
         </view>
-        <text class="payment__method-label">微信支付 (CNY)</text>
+        <view class="payment__method-info">
+          <text class="payment__method-label">微信支付</text>
+          <text class="payment__method-desc">CNY 跨境支付 · OmiPay</text>
+        </view>
         <view class="payment__radio {{paymentMethod === 'wechat' ? 'payment__radio--active' : ''}}"></view>
       </view>
       <view
@@ -50,18 +54,27 @@
         <view class="payment__method-badge payment__method-badge--aud">
           <text class="payment__method-badge-text">AUD</text>
         </view>
-        <text class="payment__method-label">澳币结算 (联系客服)</text>
+        <view class="payment__method-info">
+          <text class="payment__method-label">澳币结算</text>
+          <text class="payment__method-desc">联系客服线下转账</text>
+        </view>
         <view class="payment__radio {{paymentMethod === 'aud' ? 'payment__radio--active' : ''}}"></view>
       </view>
     </view>
+  </view>
+
+  <!-- Exchange rate hint -->
+  <view class="payment__rate-card" wx:if="{{exchangeRate && paymentMethod === 'wechat'}}">
+    <text class="payment__rate-text">实时参考汇率: 1 AUD ≈ {{exchangeRate}} CNY</text>
+    <text class="payment__rate-sub">实际金额以微信支付时为准</text>
   </view>
 
   <!-- Bottom pay button -->
   <view class="payment__spacer"></view>
   <view class="payment__bottom">
     <view class="payment__bottom-secondary" bindtap="onBackToOrders">暂不付款</view>
-    <view class="payment__bottom-primary" bindtap="onPay">
-      {{paying ? '处理中...' : '立即付款 ¥' + order.totalDisplay}}
+    <view class="payment__bottom-primary {{paying ? 'payment__bottom-primary--disabled' : ''}}" bindtap="onPay">
+      {{paying ? '处理中...' : (paymentMethod === 'wechat' ? '微信支付 ¥' + order.totalDisplay : '联系客服付款')}}
     </view>
   </view>
 </view>

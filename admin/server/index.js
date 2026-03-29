@@ -611,6 +611,74 @@ app.get('/api/users', async (req, res) => {
   }
 });
 
+// ── Payment API ─────────────────────────────────────────────────
+
+async function callPaymentApi(body) {
+  return callCloudFunction('paymentApi', body);
+}
+
+app.get('/api/payment/exchange-rate', async (req, res) => {
+  try {
+    const result = await callPaymentApi({ action: 'getExchangeRate', data: {} });
+    res.json(result);
+  } catch (err) {
+    console.error('[GET /api/payment/exchange-rate]', err.message);
+    res.status(500).json({ success: false, errMsg: err.message });
+  }
+});
+
+app.post('/api/payment/query', async (req, res) => {
+  try {
+    const result = await callPaymentApi({
+      action: 'adminQueryOmipay',
+      data: req.body,
+    });
+    res.json(result);
+  } catch (err) {
+    console.error('[POST /api/payment/query]', err.message);
+    res.status(500).json({ success: false, errMsg: err.message });
+  }
+});
+
+app.post('/api/payment/mock-confirm', async (req, res) => {
+  try {
+    const result = await callPaymentApi({
+      action: 'adminQueryOmipay',
+      data: { ...req.body, mockConfirm: true },
+    });
+    res.json(result);
+  } catch (err) {
+    console.error('[POST /api/payment/mock-confirm]', err.message);
+    res.status(500).json({ success: false, errMsg: err.message });
+  }
+});
+
+app.post('/api/payment/refund', async (req, res) => {
+  try {
+    const result = await callPaymentApi({
+      action: 'adminRefund',
+      data: req.body,
+    });
+    res.json(result);
+  } catch (err) {
+    console.error('[POST /api/payment/refund]', err.message);
+    res.status(500).json({ success: false, errMsg: err.message });
+  }
+});
+
+app.post('/api/payment/webhook', async (req, res) => {
+  try {
+    const result = await callPaymentApi({
+      action: 'webhook',
+      data: req.body,
+    });
+    res.json(result);
+  } catch (err) {
+    console.error('[POST /api/payment/webhook]', err.message);
+    res.json({ return_code: 'FAIL' });
+  }
+});
+
 // ── Stats API ───────────────────────────────────────────────────
 
 app.get('/api/stats', async (req, res) => {

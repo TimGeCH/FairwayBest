@@ -13,11 +13,16 @@ import {
   Package,
   FileText,
   User,
+  CreditCard,
+  RotateCcw,
+  Zap,
 } from 'lucide-react';
 import {
   fetchOrders,
   fetchOrder,
   updateOrderStatus,
+  mockConfirmPayment,
+  refundOrder,
   type Order,
 } from '../api';
 import { showToast } from '../utils/toast';
@@ -336,6 +341,7 @@ export default function Orders() {
           onClose={() => { setDetailOrder(null); setDetailLoading(false); }}
           onStatusChange={handleStatusChange}
           onShip={(id) => { setShippingOrderId(id); }}
+          onRefresh={(id) => { openDetail(id); loadOrders(); }}
         />
       )}
     </div>
@@ -352,13 +358,59 @@ function OrderDetailModal({
   onClose,
   onStatusChange,
   onShip,
+  onRefresh,
 }: {
   order: Order | null;
   loading: boolean;
   onClose: () => void;
   onStatusChange: (id: string, status: string) => void;
   onShip: (id: string) => void;
+  onRefresh: (id: string) => void;
 }) {
+  const [refunding, setRefunding] = useState(false);
+  const [mockConfirming, setMockConfirming] = useState(false);
+
+  async function handleMockConfirm() {
+    if (!order || mockConfirming) return;
+    setMockConfirming(true);
+    try {
+      const res = await mockConfirmPayment(order._id);
+      if (res.success) {
+        showToast('模拟支付成功');
+        onRefresh(order._id);
+      } else {
+        showToast(res.errMsg || '操作失败', 'error');
+      }
+    } catch (err) {
+      showToast('操作失败', 'error');
+    } finally {
+      setMockConfirming(false);
+    }
+  }
+
+  async function handleRefund() {
+    if (!order || refunding) return;
+    const confirmed = window.confirm(
+      `确认退款？\n订单号: ${order.orderNo}\n金额: A$${(order.totalAmount).toFixed(2)}`
+    );
+    if (!confirmed) return;
+
+    setRefunding(true);
+    try {
+      const res = await refundOrder(order._id);
+      if (res.success) {
+        showToast('退款申请已提交');
+        onRefresh(order._id);
+      } else {
+        showToast(res.errMsg || '退款失败', 'error');
+      }
+    } catch (err) {
+      showToast('退款失败', 'error');
+    } finally {
+      setRefunding(false);
+    }
+  }
+
   function handlePrint() {
     if (!order) return;
     const addr = order.address || { name: '', phone: '', province: '', city: '', district: '', detail: '' };
@@ -692,6 +744,94 @@ function OrderDetailModal({
               </div>
             )}
 
+            {/* OmiPay Payment Info */}
+            {order.omipay && (
+              <div className="border border-gray-200">
+                <div className="px-5 py-3 border-b border-gray-100 flex items-center justify-between">
+                  <div className="flex items-center gap-2 text-[10px] text-gray-500 uppercase tracking-widest font-bold">
+                    <CreditCard size={13} strokeWidth={2} />
+                    支付信息 · OmiPay
+                  </div>
+                  {order.omipay.orderNo?.startsWith('MOCK') && (
+                    <span className="text-[9px] font-bold uppercase tracking-widest text-amber-600 bg-amber-50 border border-amber-200 px-2 py-0.5">
+                      Mock 模式
+                    </span>
+                  )}
+                </div>
+                <div className="p-5 space-y-3">
+                  <div className="grid grid-cols-2 gap-3 text-xs">
+                    <div>
+                      <span className="text-[10px] text-gray-400 uppercase tracking-widest font-bold">OmiPay 订单号</span>
+                      <div className="font-bold text-black mt-1 font-mono tracking-wider text-[11px]">{order.omipay.orderNo || '—'}</div>
+                    </div>
+                    <div>
+                      <span className="text-[10px] text-gray-400 uppercase tracking-widest font-bold">支付状态</span>
+                      <div className="mt-1">
+                        <span className={`inline-block px-2 py-0.5 text-[9px] font-bold uppercase tracking-widest border ${
+                          order.omipay.paymentStatus === 'PAID' ? 'text-green-700 bg-green-50 border-green-200' :
+                          order.omipay.paymentStatus === 'READY' ? 'text-yellow-700 bg-yellow-50 border-yellow-200' :
+                          'text-gray-500 bg-gray-50 border-gray-200'
+                        }`}>
+                          {order.omipay.paymentStatus || '—'}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+
+                  {order.omipay.paymentStatus === 'PAID' && (
+                    <div className="grid grid-cols-3 gap-3 text-xs border-t border-gray-100 pt-3">
+                      <div>
+                        <span className="text-[10px] text-gray-400 uppercase tracking-widest font-bold">AUD 金额</span>
+                        <div className="font-bold text-black mt-1">
+                          A${order.omipay.amountAUD ? (order.omipay.amountAUD / 100).toFixed(2) : order.totalAmount.toFixed(2)}
+                        </div>
+                      </div>
+                      <div>
+                        <span className="text-[10px] text-gray-400 uppercase tracking-widest font-bold">CNY 金额</span>
+                        <div className="font-bold text-black mt-1">
+                          ¥{order.omipay.amountCNY ? (order.omipay.amountCNY / 100).toFixed(2) : '—'}
+                        </div>
+                      </div>
+                      <div>
+                        <span className="text-[10px] text-gray-400 uppercase tracking-widest font-bold">汇率</span>
+                        <div className="font-bold text-black mt-1">
+                          {order.omipay.exchangeRate ? (order.omipay.exchangeRate / 100000000).toFixed(4) : '—'}
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
+                  {order.omipay.payTime && (
+                    <div className="text-xs border-t border-gray-100 pt-3">
+                      <span className="text-gray-500">支付时间: </span>
+                      <span className="font-bold text-black font-mono">
+                        {order.omipay.payTime.replace(/(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})/, '$1-$2-$3 $4:$5:$6')}
+                      </span>
+                    </div>
+                  )}
+
+                  {order.omipay.refundNo && (
+                    <div className="text-xs border-t border-gray-100 pt-3 space-y-1">
+                      <div>
+                        <span className="text-gray-500">退款单号: </span>
+                        <span className="font-bold text-black font-mono">{order.omipay.refundNo}</span>
+                      </div>
+                      <div>
+                        <span className="text-gray-500">退款状态: </span>
+                        <span className="font-bold text-orange-600">{order.omipay.refundStatus || '—'}</span>
+                      </div>
+                      {order.omipay.refundAmount > 0 && (
+                        <div>
+                          <span className="text-gray-500">退款金额: </span>
+                          <span className="font-bold text-black">A${(order.omipay.refundAmount / 100).toFixed(2)}</span>
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+
             {/* Remark & Admin Note */}
             {(order.remark || order.adminNote) && (
               <div className="border border-gray-200 p-5 space-y-2">
@@ -717,14 +857,34 @@ function OrderDetailModal({
         </div>
 
         {/* Footer actions */}
-        <div className="px-6 py-4 border-t border-gray-200 flex justify-end gap-3 flex-shrink-0 bg-gray-50">
+        <div className="px-6 py-4 border-t border-gray-200 flex justify-end gap-3 flex-shrink-0 bg-gray-50 flex-wrap">
+          {order.status === 'pending_payment' && order.omipay?.orderNo?.startsWith('MOCK') && (
+            <button
+              onClick={handleMockConfirm}
+              disabled={mockConfirming}
+              className="flex items-center gap-2 px-5 py-2.5 border border-amber-300 text-amber-700 text-xs font-bold uppercase tracking-widest hover:border-amber-500 transition-colors disabled:opacity-40"
+            >
+              <Zap size={13} />
+              {mockConfirming ? '处理中...' : '模拟支付成功'}
+            </button>
+          )}
           {order.status === 'pending_payment' && (
             <button
               onClick={() => onStatusChange(order._id, 'paid')}
               className="flex items-center gap-2 px-5 py-2.5 border border-gray-300 text-xs font-bold uppercase tracking-widest hover:border-black transition-colors"
             >
               <CheckCircle size={13} />
-              确认付款
+              手动确认付款
+            </button>
+          )}
+          {order.status === 'paid' && order.omipay?.orderNo && !order.omipay?.refundNo && (
+            <button
+              onClick={handleRefund}
+              disabled={refunding}
+              className="flex items-center gap-2 px-5 py-2.5 border border-red-300 text-red-600 text-xs font-bold uppercase tracking-widest hover:border-red-500 transition-colors disabled:opacity-40"
+            >
+              <RotateCcw size={13} />
+              {refunding ? '处理中...' : '申请退款'}
             </button>
           )}
           {order.status === 'paid' && (

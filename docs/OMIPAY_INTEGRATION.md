@@ -1,7 +1,7 @@
 # OmiPay 支付集成可行性研究报告
 
 > FairwayBest 微信小程序 × OmiPay (澳大利亚认证支付平台)
-> 研究日期: 2026-03-14 | 修订: 2026-03-14 (v5 — 新增 CREDITCARD 隐藏参数验证方案)
+> 研究日期: 2026-03-14 | 修订: 2026-03-29 (v6 — 核心微信支付已完成开发，更新开发进度)
 > 基于: [OmiPay Web API v2.0 完整在线文档](https://www.omipay.net/Help/API_new.html)（用户手动提取全文）+ Word 文档 v2.06.1 修订记录
 
 ---
@@ -646,38 +646,142 @@ app.post('/api/payment/webhook', async (req, res) => {
 
 ---
 
-## 七、开发计划
+## 七、开发进度 & 计划
 
-### Phase 0: CREDITCARD 验证（获取商户号后首先执行）
-- [ ] 注册 OmiPay 商户，获取 `m_number` + `secret_key`
-- [ ] 运行 3.1 节中的验证脚本，调用 `MakeOnlineOrder` + `platform=CREDITCARD`
-- [ ] 记录返回结果：`SUCCESS` + `pay_url` = 卡支付可用 / `FAIL` = 不可用
-- [ ] 如不可用：联系 OmiPay 客服确认是否需单独开通信用卡权限
-- [ ] 根据验证结果更新本文档结论，决定是否实施 5.2 节 web-view 方案
+### 已完成的功能 ✅（2026-03-29）
 
-### Phase 1: Mock 模式（无需商户号，可立即开始）
-- [ ] Express 添加 `/api/payment/*` 路由（mock 模式下模拟返回）
-  - Mock `MakeAppletOrder` 返回 → 微信支付流程
-  - Mock `MakeOnlineOrder` 返回 `pay_url` → 卡支付/POLi 流程
-- [ ] 小程序付款页：支付方式路由（微信支付 / 银行卡 / AUD手动）
-- [ ] 小程序新增 `pages/webpay/index`（web-view 支付页，用于卡支付/POLi）
-- [ ] Admin CMS 订单详情新增支付信息面板
-- [ ] 全流程测试（下单→模拟支付→状态更新→打印）
+#### 1. 云函数 `paymentApi`（新建）
 
-### Phase 2: 真实接入（需商户号）
-- [ ] 提交小程序 AppId 给 OmiPay
-- [ ] 小程序后台添加业务域名白名单（`omipay.com.au`）
-- [ ] 替换 mock 为真实 API 调用
-- [ ] 部署 Webhook (notify_url) 到公网
+| 文件 | 说明 |
+|------|------|
+| `cloudfunctions/paymentApi/index.js` | 核心支付云函数 |
+| `cloudfunctions/paymentApi/package.json` | 依赖配置 |
+
+支持的 action：
+
+| Action | 功能 | Mock 支持 |
+|--------|------|-----------|
+| `createPayment` | 小程序调用 → MakeAppletOrder → 返回 wx.requestPayment 参数 | ✅ 弹窗模拟 |
+| `queryPaymentStatus` | 查询支付状态，同步 QueryOrder 结果 | ✅ 本地状态 |
+| `getExchangeRate` | 获取 AUD→CNY 实时汇率 | ✅ 返回 4.75 |
+| `webhook` | 接收 OmiPay POST 回调，验签后更新订单 | — |
+| `adminQueryOmipay` | Admin 查询/Mock 确认支付 | ✅ mockConfirm |
+| `adminRefund` | Admin 退款（Refund API） | ✅ 模拟退款 |
+
+**Mock 模式**：当环境变量 `OMIPAY_M_NUMBER` 或 `OMIPAY_SECRET_KEY` 为空时自动启用，无需商户号即可全流程测试。
+
+#### 2. Express 支付路由（新增 5 个端点）
+
+| 路由 | 方法 | 说明 |
+|------|------|------|
+| `/api/payment/exchange-rate` | GET | 获取汇率 |
+| `/api/payment/query` | POST | Admin 查询 OmiPay 状态 |
+| `/api/payment/mock-confirm` | POST | Admin Mock 模拟支付成功 |
+| `/api/payment/refund` | POST | Admin 发起退款 |
+| `/api/payment/webhook` | POST | OmiPay 回调入口（公网部署后使用） |
+
+文件：`admin/server/index.js`
+
+#### 3. 小程序付款页改造
+
+| 文件 | 改动 |
+|------|------|
+| `miniprogram/pages/payment/index.js` | **完全重写** — 接入 createPayment → wx.requestPayment，Mock 弹窗模拟，支付失败轮询，实时汇率 |
+| `miniprogram/pages/payment/index.wxml` | **更新** — 新增汇率提示、支付方式描述、CNY 预估金额 |
+| `miniprogram/pages/payment/index.wxss` | **更新** — 新增汇率卡片、方式描述等样式 |
+| `miniprogram/utils/cloud-data.js` | **新增** — `createPayment()` / `queryPaymentStatus()` / `getExchangeRate()` |
+
+#### 4. 订单数据模型扩展
+
+| 文件 | 改动 |
+|------|------|
+| `cloudfunctions/orderApi/index.js` | 用户下单和管理员代客下单时增加 `omipay: null` 初始字段 |
+
+#### 5. Admin CMS 支付管理
+
+| 文件 | 改动 |
+|------|------|
+| `admin/src/api/index.ts` | 新增 `OmipayInfo` 接口、`fetchExchangeRate` / `queryOmipayStatus` / `mockConfirmPayment` / `refundOrder` 函数 |
+| `admin/src/pages/Orders.tsx` | 订单详情模态框新增「支付信息 · OmiPay」面板（显示订单号、AUD/CNY 金额、汇率、退款状态）、「模拟支付成功」按钮、「申请退款」按钮 |
+
+---
+
+### 未完成 / 待办事项 📋
+
+#### Phase 0: 商户注册 & CREDITCARD 验证（需要你操作）
+
+- [ ] **注册 OmiPay 商户** → 获取 `m_number` + `secret_key`
+  - 网址: https://www.omipay.net/AU/register.html
+  - 需要: ABN/ACN + 澳洲银行账户
+- [ ] **将小程序 AppId 提供给 OmiPay**（`wx3d933f10f8a45d39`）
+- [ ] 运行 3.1 节中的 CREDITCARD 验证脚本
+- [ ] 根据结果决定是否实施 web-view 卡支付方案
+
+#### Phase 2: 配置环境变量 & 真实接入（需要你操作 + 我配合）
+
+- [ ] **配置云函数环境变量**（见下方"环境变量配置"章节）
+- [ ] 在微信开发者工具中右键 `cloudfunctions/paymentApi` → **"上传并部署: 云端安装依赖"**
+- [ ] 小程序后台添加业务域名白名单: `omipay.com.au`
+- [ ] 部署 Webhook — 确保 `OMIPAY_NOTIFY_URL` 指向公网可访问的 HTTPS 地址
 - [ ] 微信支付小额测试 (amount=1, A$0.01)
-- [ ] 卡支付测试（如 Phase 0 验证通过）
 
-### Phase 3: 增强
-- [ ] 实时汇率展示 (GetExchangeRate)
-- [ ] Admin 退款 (Refund + QueryRefund)
-- [ ] 超时自动关闭
-- [ ] 支付对账
-- [ ] POLi 网银支付集成（如有需求）
+#### Phase 3: 增强功能（我来实现）
+
+- [ ] 打印配货单中增加 AUD/CNY 双币显示
+- [ ] 超时自动关闭未付款订单
+- [ ] 支付对账工具
+- [ ] 退款状态跟踪（QueryRefund 定时轮询）
+- [ ] POLi 网银支付（如有需求）
+- [ ] web-view 卡支付（如 CREDITCARD 验证通过）
+
+---
+
+## 七(b)、环境变量配置指南
+
+### 云函数环境变量（paymentApi）
+
+**配置位置**: 微信开发者工具 → 云开发控制台 → 云函数 → `paymentApi` → 编辑 → 环境变量
+
+或者在微信云开发 Web 控制台: https://cloud.weixin.qq.com → 你的环境 → 云函数 → paymentApi → 版本管理 → 配置
+
+| 变量名 | 值 | 说明 | 何时需要 |
+|--------|---|------|---------|
+| `OMIPAY_M_NUMBER` | （OmiPay 商户编号） | 如 `000123` | 上线前 |
+| `OMIPAY_SECRET_KEY` | （OmiPay API 密钥） | 如 `0af61531c6c04ac4...` | 上线前 |
+| `OMIPAY_APP_ID` | `wx3d933f10f8a45d39` | 你的小程序 AppId | 上线前 |
+| `OMIPAY_NOTIFY_URL` | `https://你的域名/api/payment/webhook` | OmiPay 支付成功回调地址 | 上线前 |
+
+> **重要**：这 4 个变量全部为空时，系统自动进入 **Mock 模式**，无需 OmiPay 商户号即可完整测试全流程。
+
+### Express 服务器环境变量（admin/server）
+
+Express 服务器**不直接**调用 OmiPay，所有支付逻辑通过云函数 `paymentApi` 中转。已有的 `.env` 变量无需修改：
+
+| 变量名 | 用途 | 已有 |
+|--------|------|------|
+| `WX_APPID` | 微信 API 调用 | ✅ |
+| `WX_SECRET` | 微信 API 调用 | ✅ |
+| `CLOUD_ENV` | 云环境 ID | ✅ |
+| `API_PORT` | Express 端口 | ✅ |
+
+### 生产部署注意事项
+
+```
+开发阶段（现在）:
+  OMIPAY_M_NUMBER = ""      ← 空 → 自动 Mock 模式
+  OMIPAY_SECRET_KEY = ""    ← 空 → 自动 Mock 模式
+  
+上线切换:
+  OMIPAY_M_NUMBER = "你的商户号"
+  OMIPAY_SECRET_KEY = "你的密钥"
+  OMIPAY_APP_ID = "wx3d933f10f8a45d39"
+  OMIPAY_NOTIFY_URL = "https://公网域名/api/payment/webhook"
+```
+
+**Webhook 部署方案**：
+- 开发阶段: 不需要（Mock 模式不依赖 Webhook）
+- 上线方案 A: Express 服务器部署到云服务器（如 AWS/Aliyun），配置公网域名 + HTTPS
+- 上线方案 B: 使用微信云开发的 HTTP 触发功能，直接将云函数暴露为 HTTPS 端点
 
 ---
 
@@ -713,15 +817,16 @@ app.post('/api/payment/webhook', async (req, res) => {
 
 > Base URL: `https://www.omipay.com.au/omipay` 或 `https://www.omipay.com.cn/omipay`
 
-## 附录 B: v1→v5 纠错记录
+## 附录 B: v1→v6 版本记录
 
-| 版本 | 变更 | 原因 |
-|------|------|------|
-| v1 | 初版 | 基于 PDF 文档（2017年旧版） |
-| v2 | ❌ 错误纠正：银行卡标为"支持" | 接受了未验证的第三方纠错建议，混淆了营销宣传与 API 实际能力 |
-| v3 | 银行卡改回"不支持" | 用户提供 MakeOnlineOrder 实际文档，确认仅 ALIPAYONLINE/WECHATPAY |
-| v4 | 全面校对 | 用户提供完整在线文档全文。修正端点名/参数名/platform列表 |
-| **v5** | **银行卡改为"待验证"** | 结合 Word v2.06.1 修订记录(2018-10-25 "Visa/Master卡支付接口") + `POLI` 作为隐藏值先例，采取务实态度：文档未列出 ≠ 不支持。新增验证脚本、web-view 卡支付方案、支付方式路由架构 |
+| 版本 | 日期 | 变更 | 原因 |
+|------|------|------|------|
+| v1 | 03-14 | 初版 | 基于 PDF 文档（2017年旧版） |
+| v2 | 03-14 | ❌ 银行卡标为"支持" | 接受了未验证的第三方纠错建议 |
+| v3 | 03-14 | 银行卡改回"不支持" | 用户提供 MakeOnlineOrder 实际文档确认 |
+| v4 | 03-14 | 全面校对 | 用户提供完整在线文档。修正端点名/参数名 |
+| v5 | 03-14 | 银行卡改为"待验证" | Word 修订记录 + POLI 先例。新增验证脚本 |
+| **v6** | **03-29** | **核心开发完成** | 完成 paymentApi 云函数、Express 路由、小程序付款页、Admin 支付面板。新增完成度追踪、环境变量配置指南 |
 
 ## 附录 C: 信息可信度
 
@@ -736,3 +841,6 @@ app.post('/api/payment/webhook', async (req, res) => {
 | 无 Sandbox | ✅ 已确认 | 完整文档无任何测试环境描述 |
 | **`CREDITCARD` platform 值** | **⚠️ 待验证** | Word 修订记录提及，公开文档未列出。需商户号实测 |
 | **`POLI` 作为隐藏值先例** | **✅ 间接证据** | `POLI` 仅在请求示例中出现（`platform=POLI`），参数表未显式列出，但实际可用 |
+
+
+商户编号2066284619734

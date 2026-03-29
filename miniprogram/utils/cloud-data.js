@@ -484,6 +484,33 @@ function reviewOrder(orderId, rating, content) {
   return _callOrderApi('review', { _id: orderId, rating: rating, content: content });
 }
 
+// ── PAYMENT ─────────────────────────────────────────────────────
+
+function _callPaymentApi(action, data) {
+  return wx.cloud.callFunction({
+    name: 'paymentApi',
+    data: { action: action, data: data },
+  }).then(function (res) {
+    var result = res.result;
+    if (!result.success) {
+      throw new Error(result.errMsg || 'Payment API error');
+    }
+    return result.data;
+  });
+}
+
+function createPayment(orderId) {
+  return _callPaymentApi('createPayment', { orderId: orderId });
+}
+
+function queryPaymentStatus(orderId) {
+  return _callPaymentApi('queryPaymentStatus', { orderId: orderId });
+}
+
+function getExchangeRate() {
+  return _callPaymentApi('getExchangeRate', {});
+}
+
 // ── WRITE (via cloud function) ──────────────────────────────────
 
 function createProduct(data) {
@@ -693,6 +720,11 @@ module.exports = {
   cancelOrder: cancelOrder,
   confirmReceipt: confirmReceipt,
   reviewOrder: reviewOrder,
+
+  // Payment
+  createPayment: createPayment,
+  queryPaymentStatus: queryPaymentStatus,
+  getExchangeRate: getExchangeRate,
 
   // Read (direct database)
   getAllProducts: getAllProducts,
