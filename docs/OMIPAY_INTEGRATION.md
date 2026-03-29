@@ -1,29 +1,29 @@
 # OmiPay 支付集成可行性研究报告
 
 > FairwayBest 微信小程序 × OmiPay (澳大利亚认证支付平台)
-> 研究日期: 2026-03-14
-> 基于: [OmiPay Web API v2.0 文档](https://www.omipay.net/AU/Help/API_new.html)
+> 研究日期: 2026-03-14 | 修订: 2026-03-14 (v5 — 新增 CREDITCARD 隐藏参数验证方案)
+> 基于: [OmiPay Web API v2.0 完整在线文档](https://www.omipay.net/Help/API_new.html)（用户手动提取全文）+ Word 文档 v2.06.1 修订记录
 
 ---
 
 ## 一、研究结论摘要
 
-| 问题 | 结论 | 说明 |
-|------|------|------|
-| 1. 是否支持澳币银行卡直接支付 | ❌ 不支持 | OmiPay 的 Web API 仅支持 WeChat Pay / Alipay 钱包支付，不支持 Visa/Mastercard 银行卡 |
-| 2. 微信支付后转澳币进入 OmiPay | ✅ 完全支持 | 这是 OmiPay 的核心业务：用户用微信钱包付 CNY → OmiPay 按实时汇率换算 → 以 AUD 结算到商户澳洲银行账户 |
-| 3. Admin CMS 适配 | ✅ 可行 | 需增加 OmiPay 订单号、汇率、CNY/AUD 双金额、支付状态同步等字段 |
-| 4. 是否支持沙盒/模拟测试 | ⚠️ 官方未提供沙盒 | 文档中无 Sandbox 环境。但我们可以实现本地 Mock 模式，模拟全流程不产生真实交易 |
+| # | 问题 | 结论 | 说明 |
+|---|------|------|------|
+| 1 | 是否支持澳币银行卡直接支付 | ⚠️ **待验证** | 公开文档未列出 `CREDITCARD`，但 Word v2.06.1 修订记录(2018-10-25)明确提及"Visa/Master卡支付接口"。极可能是 `MakeOnlineOrder` 的隐藏 platform 值，需商户号实测 |
+| 2 | 微信支付后转澳币进入 OmiPay | ✅ 完全支持 | 核心功能：用户微信钱包付 CNY → OmiPay 汇率换算 → AUD 结算到商户澳洲银行账户 |
+| 3 | Admin CMS 适配 | ✅ 可行 | 需增加 OmiPay 订单号、汇率、CNY/AUD 双金额、支付状态同步、退款管理 |
+| 4 | 是否支持沙盒/模拟测试 | ⚠️ 官方未提供沙盒 | 文档中无 Sandbox。我们实现本地 Mock 模式 + 小额真实测试 |
 
 ---
 
 ## 二、OmiPay 平台概述
 
 ### 2.1 公司背景
-- **公司**: OmiPay Pty Ltd，总部位于悉尼 (Suite 5, Level 11, Pitt St, Sydney NSW 2000)
+- **公司**: OmiPay Pty Ltd，总部悉尼
 - **资质**: 持有澳大利亚金融服务牌照 (AFSL)，受 AUSTRAC 和 ASIC 监管
 - **联系**: +61 2 9261 0979 / info@omipay.com.au
-- **结算周期**: T+0（最快当天下午5点悉尼时间到账）/ T+1 / T+2 / T+3
+- **结算周期**: T+0 / T+1 / T+2 / T+3
 
 ### 2.2 API 规格
 | 项目 | 规格 |
@@ -31,23 +31,40 @@
 | 传输协议 | HTTPS |
 | 数据格式 | JSON / UTF-8 |
 | 签名算法 | MD5 |
-| 币种 | 仅 AUD（最小单位为分，100 = A$1.00） |
+| 币种 | AUD 和 CNY |
 | 时区 | EST（澳洲东部标准时间） |
 | 超时 | 5 分钟 |
+| API 域名 | `omipay.com.au`（澳洲）/ `omipay.com.cn`（中国） |
 
-### 2.3 可用 API 接口
+### 2.3 支付平台完整列表
 
-| 接口 | 端点 | 用途 |
-|------|------|------|
-| 获取汇率 | `GetExchangeRate` | 获取 AUD→CNY 实时汇率 |
-| QR码下单 | `MakeQROrder` | 网页端生成二维码支付 |
-| JSAPI下单 | `MakeJSAPIOrder` | H5/公众号支付 |
-| **小程序下单** | **`MakeMiniProgramOrder`** | **微信小程序内支付（我们需要的）** |
-| 扫码下单 | `MakeScanOrder` | POS 扫码支付 |
-| 查询订单 | `QueryOrder` | 查询支付状态 |
-| 支付通知 | Webhook 回调 | OmiPay→商户服务器通知支付结果 |
-| 退款 | `Refund` | 发起退款 |
-| 查询退款 | `QueryRefund` | 查询退款状态 |
+| 平台 | `platform` 参数值 | 说明 | 文档状态 |
+|------|-------------------|------|---------|
+| 微信支付 | `WECHATPAY` | 跨境 CNY→AUD | ✅ 文档明确列出 |
+| 支付宝 | `ALIPAY` | 跨境 CNY→AUD | ✅ 文档明确列出 |
+| 银联国际 | `UPI` | UnionPay International | ✅ 文档明确列出 |
+| 支付宝在线 | `ALIPAYONLINE` | 线上支付场景 | ✅ 文档明确列出 |
+| Alipay+ | `ALIPAYPLUS` | 东南亚等地区钱包 | ✅ 文档明确列出 |
+| POLi | `POLI` | 澳洲在线网银（仅 MakeOnlineOrder，> A$1.00） | ✅ 文档明确列出 |
+| **信用卡** | **`CREDITCARD`** (推测) | **Visa/Master 卡支付 AUD** | **⚠️ Word修订记录提及，公开文档未列出，待实测** |
+
+> **关于信用卡**：公开在线文档的参数表中未显式列出 `CREDITCARD`。但 Word 版文档(v2.06.1)的 2018-10-25 修订记录明确写有"添加 Visa/Master 卡支付接口"。这表明该功能可能以隐藏枚举值的形式存在于 `MakeOnlineOrder` 接口中，需商户号开通后实测验证。
+
+### 2.4 完整 API 接口列表
+
+| 接口 | 端点 | 支持的 platform | 我们需要 |
+|------|------|----------------|---------|
+| 获取汇率 | `GetExchangeRate` | — | ✅ |
+| 查询订单 | `QueryOrder` | — | ✅ |
+| 支付通知 | Webhook (notify_url) | — | ✅ |
+| 二维码下单 | `MakeQROrder` | WECHATPAY / ALIPAY / UPI | — |
+| JSAPI下单 | `MakeJSAPIOrder` | (跨平台) | — |
+| 线上下单 | `MakeOnlineOrder` | ALIPAYONLINE / ALIPAYPLUS / WECHATPAY / POLI / **CREDITCARD?** | **⚠️ 卡支付待验证** |
+| APP下单 | `MakeAPPOrder` | ALIPAYONLINE / WECHATPAY | — |
+| 扫码下单 | `MakeScanOrder` | (微信/支付宝/云闪付付款码) | — |
+| **小程序下单** | **`MakeAppletOrder`** | **WECHATPAY（仅微信）** | **✅ 核心** |
+| 退款 | `Refund` | — | ✅ |
+| 查询退款 | `QueryRefund` | — | ✅ |
 
 ---
 
@@ -55,63 +72,147 @@
 
 ### 3.1 问题一：是否支持澳大利亚银行卡直接支付澳币？
 
-**结论：❌ 不支持**
+**结论：⚠️ 待验证 — 有限支持的可能性很高**
 
-OmiPay Web API v2.0 明确限定：
-- **支付平台** (`platform`) 参数仅支持 `WECHATPAY` 和 `ALIPAY`
-- 没有银行卡 (Visa/Mastercard/EFTPOS) 的支付接口
-- 币种仅支持 `AUD`，但支付方式只有微信钱包和支付宝钱包
+#### 层面一：公开文档分析（文本层面）
 
-> 如果需要澳币银行卡支付，需要另外集成 Stripe Australia / PayPal / Square 等支付网关，这是独立于 OmiPay 的另一套集成。
+所有下单接口 `platform` 参数中，**无任何接口显式列出** `CREDITCARD`：
+
+| 接口 | 文档列出的 platform |
+|------|-------------------|
+| MakeQROrder | `WECHATPAY` / `ALIPAY` / `UPI` |
+| MakeJSAPIOrder | (无 platform 参数) |
+| MakeOnlineOrder | `ALIPAYONLINE` / `ALIPAYPLUS` / `WECHATPAY` / `POLI` |
+| MakeAPPOrder | `ALIPAYONLINE` / `WECHATPAY` |
+| MakeScanOrder | (无 platform 参数) |
+| MakeAppletOrder | `WECHATPAY`（仅微信） |
+
+#### 层面二：修订记录与业务逻辑分析
+
+但有充分理由认为 `CREDITCARD` 是 `MakeOnlineOrder` 的一个**未公开文档化的 platform 枚举值**：
+
+| 证据 | 内容 | 可信度 |
+|------|------|--------|
+| Word v2.06.1 修订记录 | 2018-10-25 明确写有"添加 Visa/Master 卡支付接口" | ✅ 一手文档 |
+| OmiPay 营销页面 | 展示 Visa/Mastercard 品牌标识 | ⚠️ 营销材料 |
+| 接口逻辑推理 | `MakeOnlineOrder` 是通用"跳转类"网关，返回 `pay_url`。信用卡输入天然需要跳转到托管页面，契合此接口模式 | ✅ 合理推断 |
+| `POLI` 先例 | `POLI` 也是后来新增的 platform 值，且只在请求示例中出现（不在参数表描述里），说明 OmiPay 文档有"参数表滞后于实际支持"的历史 | ✅ 文档规律 |
+
+#### 结论与行动方案
+
+```
+如果 MakeOnlineOrder + platform=CREDITCARD 返回 pay_url  →  ✅ 有限支持
+    ├── 仅限 MakeOnlineOrder 接口（非 MakeAppletOrder）
+    ├── 小程序内需通过 <web-view> 跳转完成
+    ├── currency 必须为 AUD（卡支付不走跨境汇率）
+    └── 用户在 OmiPay 托管页面输入卡号
+
+如果返回错误（如 PARAMETER_INVALID） →  ❌ 不支持
+    └── 备选方案：另接 Stripe Australia / Square
+```
+
+**关键区分**：
+- **`MakeAppletOrder`（小程序原生）**：100% 不支持银行卡，只能微信支付
+- **`MakeOnlineOrder` + `<web-view>`**：可能支持，需实测
+
+#### 验证脚本
+
+获取商户号后，用以下脚本一键验证：
+
+```javascript
+const crypto = require('crypto');
+const https = require('https');
+
+const M_NUMBER = 'YOUR_M_NUMBER';
+const SECRET_KEY = 'YOUR_SECRET_KEY';
+
+const timestamp = Date.now();
+const nonce_str = crypto.randomBytes(16).toString('hex');
+const raw = `${M_NUMBER}&${timestamp}&${nonce_str}&${SECRET_KEY}`;
+const sign = crypto.createHash('md5').update(raw).digest('hex').toUpperCase();
+
+const params = new URLSearchParams({
+  m_number: M_NUMBER,
+  timestamp: String(timestamp),
+  nonce_str,
+  sign,
+  order_name: 'CreditCard_Test',
+  currency: 'AUD',
+  amount: '100',                              // A$1.00
+  out_order_no: `CCTEST_${Date.now()}`,
+  notify_url: 'https://your-domain.com/api/payment/webhook',
+  return_url: 'https://your-domain.com/payment/success',
+  type: 'wap',
+  platform: 'CREDITCARD',                     // The hidden value to test
+});
+
+const url = `https://www.omipay.com.au/omipay/api/v2/MakeOnlineOrder?${params}`;
+
+https.get(url, (res) => {
+  let data = '';
+  res.on('data', (chunk) => (data += chunk));
+  res.on('end', () => {
+    const result = JSON.parse(data);
+    console.log('=== CREDITCARD Platform Test ===');
+    console.log(JSON.stringify(result, null, 2));
+    if (result.return_code === 'SUCCESS' && result.pay_url) {
+      console.log('\n✅ CREDITCARD SUPPORTED! pay_url:', result.pay_url);
+    } else {
+      console.log('\n❌ CREDITCARD NOT SUPPORTED:', result.error_code, result.error_msg);
+    }
+  });
+});
+```
+
+> **测试结果决定后续路线**：返回 `pay_url` → 实现 web-view 卡支付；返回错误 → 放弃或另接 Stripe。
+
+**其他 AUD 支付选项**：
+- **`POLI`（澳洲网银）**：已确认支持，用户通过银行网银直接转账 AUD。但仅限 `MakeOnlineOrder` + 浏览器场景，同样需 `<web-view>` 集成。金额必须 > A$1.00。
 
 ### 3.2 问题二：微信支付后转澳币进入 OmiPay？
 
-**结论：✅ 完全支持 — 这是 OmiPay 的核心功能**
+**结论：✅ 完全支持**
 
-**支付流程**：
-```
-用户（中国微信钱包）
-    │ 支付 ¥650 CNY
-    ▼
-OmiPay 跨境支付网关
-    │ 汇率换算 (e.g. 1 AUD = 5.0154 CNY)
-    ▼
-商户澳洲银行账户
-    └── 入账 A$129.60 AUD
-```
+通过 `MakeAppletOrder` 接口在小程序内唤起微信支付，用户以 CNY 付款，OmiPay 按实时汇率换算后以 AUD 结算到商户澳洲银行账户。
 
-**`QueryOrder` 返回的关键字段**：
+**`QueryOrder` 返回字段**（在线文档已确认）：
 ```json
 {
   "return_code": "SUCCESS",
   "result_code": "PAID",
+  "out_order_no": "FW20260314...",
   "currency": "AUD",
-  "amount": 12960,          // AUD 金额（分），即 A$129.60
-  "exchange_rate": 501540000, // 汇率 × 10^8，即 5.0154
+  "amount": 100,              // AUD 金额（分），A$1.00
   "pay_currency": "CNY",
-  "cny_amount": 65000         // CNY 金额（分），即 ¥650.00
+  "pay_amount": 561,           // CNY 金额（分），¥5.61
+  "platform": "WECHATPAY",
+  "order_time": "20261227105530",
+  "pay_time": "20261227105602",
+  "exchange_rate": "650000000"  // 汇率 × 10^8
 }
 ```
 
-### 3.3 问题三：Admin CMS 如何适配？
+> 注意：在线文档中 CNY 字段名为 `pay_amount`（非 PDF 旧版的 `cny_amount`），支付货币为 `pay_currency`。
 
-**需要修改的模块**：
+### 3.3 问题三：Admin CMS 如何适配？
 
 #### 数据模型扩展 (orders 集合)
 ```javascript
-// 现有字段保留，新增以下支付相关字段：
 {
   // ... 现有字段 ...
 
   // OmiPay 支付信息
   omipay: {
     orderNo: '',           // OmiPay 订单号 (32 chars)
-    outOrderNo: '',        // 我们的订单号 (映射到 orderNo)
-    paymentStatus: '',     // OmiPay 支付状态: READY/PAYING/PAID/CLOSED/CANCELLED/FAILED
-    amountAUD: 0,          // AUD 金额（分）
-    amountCNY: 0,          // CNY 金额（分）
-    exchangeRate: 0,       // 汇率 × 10^8
-    payTime: '',           // 支付时间
+    outOrderNo: '',        // 我们的订单号 → out_order_no
+    paymentStatus: '',     // READY / PAYING / PAID / CLOSED / CANCELLED / FAILED
+    platform: '',          // WECHATPAY
+    amountAUD: 0,          // amount (分)
+    amountCNY: 0,          // pay_amount (分)
+    payCurrency: '',       // pay_currency
+    exchangeRate: 0,       // exchange_rate (× 10^8)
+    orderTime: '',         // yyyyMMddHHmmss
+    payTime: '',           // yyyyMMddHHmmss
     refundNo: '',          // 退款单号
     refundStatus: '',      // 退款状态
     refundAmount: 0,       // 退款金额 AUD（分）
@@ -119,96 +220,332 @@ OmiPay 跨境支付网关
 }
 ```
 
-#### Admin CMS 订单详情扩展
-| 现有功能 | 新增显示 |
-|---------|---------|
-| 订单状态 | OmiPay 支付状态（同步映射） |
-| 金额 | AUD 金额 + CNY 金额 + 实时汇率 |
-| 订单详情模态框 | 新增"支付信息"卡片：OmiPay 订单号、支付时间、汇率 |
-| 打印配货单 | 新增 AUD/CNY 双币显示 |
-| 确认付款 | 替换为 OmiPay Webhook 自动确认（或管理员手动查询 QueryOrder） |
-| 退款操作 | 新增"退款"按钮 → 调用 OmiPay Refund API |
-
 #### 订单状态映射
 | OmiPay 状态 | 我们的状态 | 说明 |
 |-------------|-----------|------|
-| `READY` | `pending_payment` | 订单已创建，等待付款 |
-| `PAYING` | `pending_payment` | 用户正在输入密码 |
-| `PAID` | `paid` | 支付成功 → 自动更新状态 |
+| `READY` | `pending_payment` | 已创建，等待付款 |
+| `PAYING` | `pending_payment` | 用户正在支付（输入密码） |
+| `PAID` | `paid` | 支付成功 → Webhook 自动更新 |
 | `CLOSED` | `paid` (已结算) | OmiPay 已结算到商户账户 |
 | `CANCELLED` | `cancelled` | 订单取消 |
 | `FAILED` | `pending_payment` | 支付失败，可重试 |
 
+#### Admin CMS 扩展清单
+| 功能 | 改动 |
+|------|------|
+| 订单详情模态框 | 新增"支付信息"卡片：OmiPay 单号、AUD/CNY 金额、汇率、支付时间 |
+| 打印配货单 | AUD/CNY 双币显示 |
+| 确认付款 | Webhook 自动 + 管理员手动 QueryOrder |
+| 退款 | 新增"退款"按钮 → Refund API |
+| 退款状态 | 跟踪退款流程（Applied → Cleared） |
+
 ### 3.4 问题四：是否支持模拟/沙盒测试？
 
-**结论：⚠️ OmiPay 官方文档未提供 Sandbox 环境**
-
-**应对方案 — 三层测试策略**：
+**结论：⚠️ 文档中无 Sandbox**
 
 | 层级 | 方式 | 说明 |
 |------|------|------|
-| Level 1: Mock 模式 | 本地模拟 | 不调用 OmiPay，前后端完整走通订单流程 |
-| Level 2: 小额真实支付 | 1 分钱测试 | 用 `amount=1` (A$0.01) 进行真实支付测试 |
-| Level 3: 联系 OmiPay | 询问测试账号 | 注册商户后联系客服获取测试商户号 |
+| Level 1: Mock | 本地模拟 | 不调 OmiPay，模拟全流程 |
+| Level 2: 小额 | amount=1 | A$0.01 真实支付测试 |
+| Level 3: 客服 | 询问测试号 | 注册后联系 OmiPay |
 
-**Mock 模式实现方案**：
-```javascript
-// admin/server 中添加环境变量
-OMIPAY_MODE=mock  // mock | live
+---
 
-// Mock 模式下：
-// - MakeMiniProgramOrder → 立即返回模拟 prepay_id
-// - QueryOrder → 返回 PAID 状态
-// - 不产生真实交易
-// - 前端流程完全一致
+## 四、MakeAppletOrder 完整接口文档（小程序支付 — 核心）
+
+> 以下内容 100% 来自在线文档原文，无推测。
+
+### 4.1 接口信息
+
+| 项目 | 值 |
+|------|---|
+| **接口名称** | 微信小程序支付 |
+| **端点** | `https://www.omipay.com.au/omipay/api/v2/MakeAppletOrder` |
+| **备用域名** | `https://www.omipay.com.cn/omipay/api/v2/MakeAppletOrder` |
+| **说明** | 如果商家有微信小程序，调用此 API 完成付款 |
+
+### 4.2 请求参数
+
+| 字段名 | 变量名 | 类型 | 必传 | 示例 | 说明 |
+|--------|--------|------|------|------|------|
+| 订单名称 | `order_name` | String | ✅ | 测试商品 | 商品或交易描述 |
+| 货币 | `currency` | String | ✅ | AUD | 下单货币 |
+| 金额 | `amount` | int | ✅ | 100 | 最小货币单位（100 = A$1.00） |
+| 通知地址 | `notify_url` | String | ✅ | | 支付成功回调 URL |
+| 订单编号 | `out_order_no` | String | ✅ | | 外部订单号，需唯一 |
+| 支付平台 | `platform` | String | ✅ | WECHATPAY | 目前仅支持微信 |
+| 门店编号 | `o_number` | String | — | 01 | 非必传 |
+| **小程序AppId** | **`app_id`** | String | ✅ | wx20oq811f9q | 微信小程序 AppId |
+| **微信OpenID** | **`customer_id`** | String | ✅ | o89hJw3wUb | 用户的微信 OpenID |
+
+> **关键参数名纠正**：
+> - OpenID 参数名是 **`customer_id`**（非 `openid`）
+> - AppID 参数名是 **`app_id`**（非 `appid`）
+
+### 4.3 成功返回
+
+| 字段名 | 变量名 | 类型 | 说明 |
+|--------|--------|------|------|
+| 状态码 | `return_code` | String | `SUCCESS` |
+| 订单编号 | `order_no` | String | 32 位 OmiPay 订单编号 |
+| 时间戳 | `timeStamp` | String | → `wx.requestPayment` |
+| 随机字符串 | `nonceStr` | String | → `wx.requestPayment` |
+| package | `package` | String | → `wx.requestPayment` |
+| 签名字段 | `signType` | String | → `wx.requestPayment` |
+| 签名 | `paySign` | String | → `wx.requestPayment` |
+
+**成功返回示例**：
+```json
+{
+  "return_code": "SUCCESS",
+  "order_no": "AL1711206265142031",
+  "timeStamp": "15318550943",
+  "nonceStr": "be2f13be2f13be2f13be2f13",
+  "package": "000030-20171120182411-0000",
+  "signType": "MD5",
+  "paySign": "13C8DD13C8DD13C8DD13C8DD"
+}
+```
+
+### 4.4 失败返回
+
+| 错误码 | 说明 |
+|--------|------|
+| `PARAMETER_INVALID` | 参数缺失或类型不正确 |
+| `SIGN_TIMEOUT` | 时间戳超时 |
+| `MERCHANTNO_INVALID` | 商户编号错误 |
+| `SIGN_ERROR` | 签名验证失败 |
+| `SYSTEM_ERROR` | 服务器错误 |
+| `PERMISSION_ERROR` | 权限错误 |
+
+### 4.5 集成前置步骤（文档原文）
+
+1. 在微信公众平台 (mp.weixin.qq.com) 申请小程序，所有者须与商户机构一致
+2. 完成微信认证，获得小程序 AppId
+3. 将 AppId 提供给 OmiPay
+4. 开始技术集成
+
+### 4.6 请求示例
+
+```
+https://www.omipay.com.au/omipay/api/v2/MakeAppletOrder?
+  amount=1
+  &order_name=aaaa
+  &out_order_no=SEORD000012
+  &nonce_str=uXWTAw0g3q5HOHjdZW4opDbfp1a7dBOI
+  &m_number=000034
+  &platform=WECHATPAY
+  &notify_url=baidu.com
+  &timestamp=1513242617000
+  &sign=1266C828F67A1C5BD0DC0203405D4480
+  &currency=AUD
+  &app_id=wx20u82a9
+  &customer_id=o98c8sq9xz0
 ```
 
 ---
 
-## 四、技术集成方案
+## 五、技术集成方案
 
-### 4.1 架构设计
+### 5.1 架构设计
 
 ```
-┌─────────────────────────────────────────────────────┐
-│                    微信小程序                         │
-│  ┌─────────────┐    ┌──────────────────────────┐    │
-│  │ 付款页面     │───▶│ wx.requestPayment()      │    │
-│  │ /payment    │    │ (使用 OmiPay 返回的参数)   │    │
-│  └──────┬──────┘    └──────────────────────────┘    │
-│         │                                           │
-└─────────┼───────────────────────────────────────────┘
-          │ 1. 请求创建支付订单
-          ▼
-┌─────────────────────────────────────────────────────┐
-│              Express 中间层 (admin/server)            │
-│  ┌──────────────────────────────────────────────┐   │
-│  │ POST /api/payment/create-omipay-order        │   │
-│  │ GET  /api/payment/query-order                │   │
-│  │ POST /api/payment/webhook  (notify_url)      │   │
-│  │ POST /api/payment/refund                     │   │
-│  │ GET  /api/payment/exchange-rate              │   │
-│  └──────────┬───────────────────────────────────┘   │
-│             │                                       │
-└─────────────┼───────────────────────────────────────┘
-              │ 2. 调用 OmiPay API
-              ▼
-┌─────────────────────────────────────────────────────┐
-│          OmiPay 服务器 (omipay.com.au)               │
-│  ┌──────────────────────────────────────────────┐   │
-│  │ MakeMiniProgramOrder                         │   │
-│  │ QueryOrder                                   │   │
-│  │ GetExchangeRate                              │   │
-│  │ Refund / QueryRefund                         │   │
-│  └──────────────────────────────────────────────┘   │
-│                      │                              │
-│        3. 支付回调    │  4. AUD 结算                  │
-│                      ▼                              │
-│              商户澳洲银行账户                         │
-└─────────────────────────────────────────────────────┘
+┌──────────────────────────────────────────────────────────┐
+│                       微信小程序                           │
+│                                                          │
+│  付款页 → 选择"微信支付"                                  │
+│       │                                                  │
+│       ▼                                                  │
+│  云函数 paymentApi                                        │
+│  (或 Express → OmiPay)                                   │
+│       │                                                  │
+│       ▼                                                  │
+│  wx.requestPayment({                                     │
+│    timeStamp: res.timeStamp,                             │
+│    nonceStr:  res.nonceStr,                              │
+│    package:   res.package,                               │
+│    signType:  res.signType,                              │
+│    paySign:   res.paySign                                │
+│  })                                                      │
+│                                                          │
+└──────────────────────────────────────────────────────────┘
+            │
+            ▼
+┌──────────────────────────────────────────────────────────┐
+│              Express 中间层 / 云函数                       │
+│                                                          │
+│  1. 生成签名 (m_number & timestamp & nonce_str & secret) │
+│  2. 调用 MakeAppletOrder                                 │
+│     → app_id = wx3d933f10f8a45d39                        │
+│     → customer_id = 用户 openid                          │
+│     → amount = 订单金额(分)                               │
+│     → out_order_no = 我们的订单号                          │
+│     → notify_url = 公网回调地址                            │
+│  3. 返回 timeStamp/nonceStr/package/signType/paySign     │
+│                                                          │
+│  POST /api/payment/webhook ← OmiPay 回调                 │
+│     → 验证签名                                            │
+│     → 更新 orders 状态                                    │
+│                                                          │
+└──────────────────────────────────────────────────────────┘
+            │
+            ▼
+┌──────────────────────────────────────────────────────────┐
+│              OmiPay (omipay.com.au)                       │
+│                                                          │
+│  MakeAppletOrder → 返回支付参数                           │
+│  Webhook (notify_url) → 通知支付结果                      │
+│  QueryOrder → 主动查询状态                                │
+│  GetExchangeRate → 汇率                                  │
+│  Refund / QueryRefund → 退款                             │
+│                                                          │
+│              ↓ AUD 结算                                   │
+│       商户澳洲银行账户                                    │
+└──────────────────────────────────────────────────────────┘
 ```
 
-### 4.2 签名工具 (Express Server)
+### 5.2 银行卡支付 Web-View 方案（待 CREDITCARD 验证通过后启用）
+
+> 此方案仅在验证 `platform=CREDITCARD` 可用后实施。
+
+#### 架构
+
+```
+┌──────────────────────────────────────────────────────────────┐
+│                      微信小程序                                │
+│                                                              │
+│  付款页 → 选择"银行卡支付 (AUD)"                              │
+│       │                                                      │
+│       ▼                                                      │
+│  wx.cloud.callFunction('paymentApi', {                       │
+│    method: 'CARD',                                           │
+│    orderId: '...'                                            │
+│  })                                                          │
+│       │                                                      │
+│       ▼                                                      │
+│  获得 pay_url → 保存到页面 data                               │
+│       │                                                      │
+│       ▼                                                      │
+│  wx.navigateTo('/pages/webpay/index?url={{pay_url}}')        │
+│       │                                                      │
+│       ▼                                                      │
+│  ┌──────────────────────────────────────────────────────┐    │
+│  │  <web-view src="{{payUrl}}" bindmessage="onMsg" />  │    │
+│  │                                                      │    │
+│  │  OmiPay 托管收银页面                                  │    │
+│  │  ┌──────────────────────────────────┐                │    │
+│  │  │  Card Number: [________________]  │                │    │
+│  │  │  Expiry:  [__/__]  CVV: [___]    │                │    │
+│  │  │  [       Pay A$XX.XX       ]     │                │    │
+│  │  └──────────────────────────────────┘                │    │
+│  │                                                      │    │
+│  │  支付完成 → 跳转 return_url                           │    │
+│  └──────────────────────────────────────────────────────┘    │
+│       │                                                      │
+│       ▼                                                      │
+│  return_url 检测 → 关闭 web-view → 跳转支付结果页            │
+│                                                              │
+└──────────────────────────────────────────────────────────────┘
+         │
+         ▼  (同时)
+┌──────────────────────────────────────────────────────────────┐
+│  OmiPay POST notify_url → 服务端验签 → 更新订单状态           │
+└──────────────────────────────────────────────────────────────┘
+```
+
+#### 关键技术要点
+
+| 项目 | 说明 |
+|------|------|
+| **接口** | `MakeOnlineOrder`（不是 `MakeAppletOrder`） |
+| **platform** | `CREDITCARD`（待验证的隐藏值） |
+| **currency** | 必须 `AUD`（卡支付直收澳币，不走 CNY 汇率转换） |
+| **type** | `wap`（移动端浏览器模式） |
+| **小程序端** | `<web-view>` 组件加载 `pay_url` |
+| **域名白名单** | 需在小程序后台"业务域名"中添加 `omipay.com.au` |
+| **return_url** | 支付完成后浏览器跳转地址，用于 web-view 内检测支付完成 |
+| **notify_url** | 服务端回调，以此为准更新订单状态 |
+
+#### 小程序 web-view 支付页面
+
+```javascript
+// pages/webpay/index.js
+Page({
+  data: { payUrl: '' },
+
+  onLoad(options) {
+    if (options.url) {
+      this.setData({ payUrl: decodeURIComponent(options.url) });
+    }
+  },
+
+  onMsg(e) {
+    // web-view postMessage (if OmiPay page supports it)
+    console.log('web-view message:', e.detail);
+  }
+});
+```
+
+```xml
+<!-- pages/webpay/index.wxml -->
+<web-view src="{{payUrl}}" bindmessage="onMsg" />
+```
+
+#### 支付方式路由（服务端）
+
+```javascript
+async function createPayment(order, paymentMethod) {
+  const signParams = generateOmipaySign(M_NUMBER, SECRET_KEY);
+
+  if (paymentMethod === 'WECHAT') {
+    // Path A: native WeChat Pay via MakeAppletOrder
+    const res = await callOmiPay('MakeAppletOrder', {
+      ...signParams,
+      order_name: order.orderName,
+      currency: 'AUD',
+      amount: order.totalAmountCents,
+      out_order_no: order.orderNo,
+      notify_url: NOTIFY_URL,
+      platform: 'WECHATPAY',
+      app_id: WECHAT_APP_ID,
+      customer_id: order.buyerOpenid,    // NOT "openid"
+    });
+    return { type: 'wx_payment', data: res };
+
+  } else if (paymentMethod === 'CARD') {
+    // Path B: credit card via MakeOnlineOrder + web-view
+    const res = await callOmiPay('MakeOnlineOrder', {
+      ...signParams,
+      order_name: order.orderName,
+      currency: 'AUD',
+      amount: order.totalAmountCents,
+      out_order_no: order.orderNo,
+      notify_url: NOTIFY_URL,
+      return_url: `${BASE_URL}/payment/card-return?orderNo=${order.orderNo}`,
+      type: 'wap',
+      platform: 'CREDITCARD',
+    });
+    return { type: 'web_view', payUrl: res.pay_url };
+
+  } else if (paymentMethod === 'POLI') {
+    // Path C: Australian online banking
+    const res = await callOmiPay('MakeOnlineOrder', {
+      ...signParams,
+      order_name: order.orderName,
+      currency: 'AUD',
+      amount: Math.max(101, order.totalAmountCents), // min A$1.01
+      out_order_no: order.orderNo,
+      notify_url: NOTIFY_URL,
+      return_url: `${BASE_URL}/payment/poli-return?orderNo=${order.orderNo}`,
+      type: 'wap',
+      platform: 'POLI',
+    });
+    return { type: 'web_view', payUrl: res.pay_url };
+  }
+}
+```
+
+### 5.3 签名工具
 
 ```javascript
 const crypto = require('crypto');
@@ -220,74 +557,68 @@ function generateOmipaySign(m_number, secret_key) {
   const sign = crypto.createHash('md5').update(raw).digest('hex').toUpperCase();
   return { m_number, timestamp, nonce_str, sign };
 }
-```
 
-### 4.3 小程序端支付流程
-
-```
-步骤 1: 用户在付款页选择"微信支付"
-步骤 2: 小程序调用云函数/Express → 创建 OmiPay 小程序订单
-步骤 3: 服务端调用 OmiPay MakeMiniProgramOrder API
-步骤 4: OmiPay 返回 prepay_id 等支付参数
-步骤 5: 小程序调用 wx.requestPayment(支付参数)
-步骤 6: 用户完成微信支付（CNY）
-步骤 7: OmiPay Webhook 通知我们的服务端支付成功
-步骤 8: 服务端更新 orders 集合状态为 paid
-步骤 9: 用户看到支付成功页面
-```
-
-### 4.4 MakeMiniProgramOrder 推测参数
-
-> 注：PDF文档为旧版，未含此接口。在线API v2.0导航中列出了 MiniProgram，
-> 参数结构参考 JSAPI 接口 + openid 字段。需注册商户后获取完整文档确认。
-
-```
-POST https://www.omipay.com.au/omipay/api/v2/MakeMiniProgramOrder
-
-Query Parameters (签名):
-  m_number, timestamp, nonce_str, sign
-
-Body/Params:
-  order_name    String   "FairwayBest订单"     订单描述
-  currency      String   "AUD"                  币种(固定AUD)
-  amount        int      12960                   金额(分), A$129.60
-  notify_url    String   "https://xxx/webhook"   支付回调URL
-  out_order_no  String   "FW202603141234"        我们的订单号
-  openid        String   "oGM1C3b8u..."          用户的微信OpenID
-  platform      String   "WECHATPAY"             支付平台
-  appid         String   "wx3d933f10f8a45d39"    小程序AppID
-
-Expected Response:
-{
-  "return_code": "SUCCESS",
-  "order_no": "abc123...",      // OmiPay 订单号
-  "appId": "wx...",
-  "timeStamp": "1234567890",
-  "nonceStr": "xxx",
-  "package": "prepay_id=xxx",
-  "signType": "MD5",
-  "paySign": "XXX"              // 用于 wx.requestPayment
+function verifyOmipaySign(data, m_number, secret_key) {
+  const raw = `${m_number}&${data.timestamp}&${data.nonce_str}&${secret_key}`;
+  const expected = crypto.createHash('md5').update(raw).digest('hex').toUpperCase();
+  return expected === data.sign;
 }
 ```
 
-### 4.5 Webhook 通知处理
+### 5.4 小程序端完整支付流程（微信原生支付）
+
+```
+步骤 1: 用户在付款页点击"微信支付"
+步骤 2: 小程序调用云函数 paymentApi（或 Express 端点）
+        传入: orderId, openid
+步骤 3: 服务端生成签名，调用 OmiPay MakeAppletOrder
+        传入: app_id, customer_id(=openid), amount, out_order_no, notify_url
+步骤 4: OmiPay 返回 timeStamp/nonceStr/package/signType/paySign
+步骤 5: 服务端将这 5 个参数返回给小程序
+步骤 6: 小程序调用 wx.requestPayment({
+          timeStamp, nonceStr, package, signType, paySign,
+          success() { ... },
+          fail() { ... }
+        })
+步骤 7: 微信支付收银台弹出，用户确认支付 (CNY)
+步骤 8: 支付成功 → OmiPay POST notify_url 回调（重试最多 3 次）
+步骤 9: 服务端验签，更新 orders 状态为 paid，保存汇率信息
+步骤 10: 小程序 wx.requestPayment success 回调 → 跳转成功页
+         (以服务端状态为准，前端回调仅用于 UI 跳转)
+```
+
+### 5.5 Webhook 回调处理
+
+OmiPay 支付成功后 POST 到 `notify_url`，参数：
+
+| 字段 | 类型 | 说明 |
+|------|------|------|
+| `nonce_str` | String | 随机串 |
+| `timestamp` | Long | 时间戳 |
+| `sign` | String | 签名 |
+| `order_no` | String | OmiPay 订单号 |
+| `out_order_no` | String | 我们的订单号 |
+| `currency` | String | AUD |
+| `amount` | int | AUD 金额（分） |
+| `order_time` | String | 创建时间 yyyyMMddHHmmss |
+| `pay_time` | String | 支付时间 yyyyMMddHHmmss |
+| `exchange_rate` | int | 汇率 × 10^8 |
+| `pay_currency` | String | CNY |
+| `pay_amount` | int | CNY 金额（分） |
+
+**必须返回**：`{ "return_code": "SUCCESS" }`
 
 ```javascript
-// POST /api/payment/webhook
-// OmiPay 在支付成功后发送 POST 请求到 notify_url
-// 最多重试 3 次，直到收到 { return_code: "SUCCESS" }
-
 app.post('/api/payment/webhook', async (req, res) => {
   const data = req.body;
 
-  // 1. 验证签名 (防止伪造)
-  const isValid = verifyOmipaySign(data);
-  if (!isValid) return res.json({ return_code: 'FAIL' });
+  if (!verifyOmipaySign(data, OMIPAY_M_NUMBER, OMIPAY_SECRET_KEY)) {
+    return res.json({ return_code: 'FAIL' });
+  }
 
-  // 2. 根据 out_order_no 找到我们的订单
-  // 3. 更新订单状态: pending_payment → paid
-  // 4. 保存 OmiPay 支付信息 (汇率、CNY金额等)
-  // 5. 返回 SUCCESS
+  // 根据 out_order_no 查找并更新订单
+  // 防重复：已 paid 则直接返回 SUCCESS
+  // 更新: status → paid, 保存 omipay 支付信息
 
   res.json({ return_code: 'SUCCESS' });
 });
@@ -295,111 +626,113 @@ app.post('/api/payment/webhook', async (req, res) => {
 
 ---
 
-## 五、商户注册前置条件
+## 六、商户注册前置条件
 
-### 5.1 注册流程
+### 6.1 注册流程
 1. 访问 [OmiPay 商户注册](https://www.omipay.net/AU/register.html)
 2. 填写公司信息 (ABN / ACN)
 3. 提交资质审核
-4. 获取 `m_number` (商户号) + `secret_key` (API密钥)
-5. 配置 `notify_url` 回调地址
+4. 获取 `m_number` + `secret_key`
+5. **将小程序 AppId 提供给 OmiPay**（文档明确要求的步骤）
+6. 配置 `notify_url` 回调地址
 
-### 5.2 必须的信息
-| 项目 | 说明 |
-|------|------|
+### 6.2 必须的信息
+| 项目 | 值 |
+|------|---|
 | ABN/ACN | 澳洲商业注册号 |
-| 银行账户 | 澳洲银行 BSB + Account Number |
-| 小程序 AppID | wx3d933f10f8a45d39 |
-| 回调域名 | 需公网可访问的 HTTPS 域名 |
-| 联系方式 | 业务联系人信息 |
+| 银行账户 | BSB + Account Number |
+| 小程序 AppID | `wx3d933f10f8a45d39` |
+| 回调域名 | 公网 HTTPS |
 
 ---
 
-## 六、开发计划
+## 七、开发计划
 
-### Phase 1: Mock 模式 (无需 OmiPay 商户号)
-- [ ] Express 添加 OmiPay 支付路由 (mock 模式)
-- [ ] 小程序付款页对接 mock 支付流程
-- [ ] Admin CMS 订单详情扩展支付信息
-- [ ] 测试全流程（下单→模拟支付→状态更新→打印）
+### Phase 0: CREDITCARD 验证（获取商户号后首先执行）
+- [ ] 注册 OmiPay 商户，获取 `m_number` + `secret_key`
+- [ ] 运行 3.1 节中的验证脚本，调用 `MakeOnlineOrder` + `platform=CREDITCARD`
+- [ ] 记录返回结果：`SUCCESS` + `pay_url` = 卡支付可用 / `FAIL` = 不可用
+- [ ] 如不可用：联系 OmiPay 客服确认是否需单独开通信用卡权限
+- [ ] 根据验证结果更新本文档结论，决定是否实施 5.2 节 web-view 方案
 
-### Phase 2: OmiPay 真实接入 (需商户号)
-- [ ] 注册 OmiPay 商户，获取凭据
+### Phase 1: Mock 模式（无需商户号，可立即开始）
+- [ ] Express 添加 `/api/payment/*` 路由（mock 模式下模拟返回）
+  - Mock `MakeAppletOrder` 返回 → 微信支付流程
+  - Mock `MakeOnlineOrder` 返回 `pay_url` → 卡支付/POLi 流程
+- [ ] 小程序付款页：支付方式路由（微信支付 / 银行卡 / AUD手动）
+- [ ] 小程序新增 `pages/webpay/index`（web-view 支付页，用于卡支付/POLi）
+- [ ] Admin CMS 订单详情新增支付信息面板
+- [ ] 全流程测试（下单→模拟支付→状态更新→打印）
+
+### Phase 2: 真实接入（需商户号）
+- [ ] 提交小程序 AppId 给 OmiPay
+- [ ] 小程序后台添加业务域名白名单（`omipay.com.au`）
 - [ ] 替换 mock 为真实 API 调用
-- [ ] 部署 Webhook 回调服务（需公网 HTTPS 服务器）
-- [ ] 小额真实支付测试 (A$0.01)
-- [ ] 退款功能集成
+- [ ] 部署 Webhook (notify_url) 到公网
+- [ ] 微信支付小额测试 (amount=1, A$0.01)
+- [ ] 卡支付测试（如 Phase 0 验证通过）
 
-### Phase 3: 增强功能
+### Phase 3: 增强
 - [ ] 实时汇率展示 (GetExchangeRate)
-- [ ] 退款管理 (Admin CMS)
-- [ ] 支付对账报表
-- [ ] 超时未付自动关闭
+- [ ] Admin 退款 (Refund + QueryRefund)
+- [ ] 超时自动关闭
+- [ ] 支付对账
+- [ ] POLi 网银支付集成（如有需求）
 
 ---
 
-## 七、风险与注意事项
+## 八、风险与注意事项
 
-1. **Webhook 回调需公网域名**: `notify_url` 必须是公网可访问的 HTTPS 地址，localhost 不行。上线前需部署到云服务器。
-
-2. **MiniProgram 接口文档缺失**: PDF 文档未包含 MiniProgram 下单接口的详细参数，在线文档为 SPA 无法完整抓取。**建议注册商户后直接联系 OmiPay 技术支持获取最新完整文档**。
-
-3. **无官方沙盒**: 没有免费测试环境，但可以用 mock 模式开发 + 1 分钱真实测试验证。
-
-4. **汇率波动**: OmiPay 的汇率由微信提供，每日刷新。建议在用户支付前调用 `GetExchangeRate` 显示预估 CNY 金额。
-
-5. **签名时间窗口**: 所有请求必须在 5 分钟内完成，否则 `SIGN_TIMEOUT`。
-
-6. **金额精度**: 所有金额以**分**为单位的整数。A$129.60 = `12960`。
+1. **Webhook 需公网 HTTPS**：localhost 不行，开发阶段用 ngrok，上线部署云服务器。
+2. **AppId 需提交给 OmiPay**：文档明确要求"将 AppId 提供给 OmiPay"，这是必要的注册步骤。
+3. **无沙盒**：Mock 模式开发 + 小额真实测试。
+4. **汇率每日刷新**：支付前调 `GetExchangeRate` 显示预估 CNY。
+5. **5 分钟签名时效**：timestamp 与服务器时差不能超过 5 分钟。
+6. **金额以分为单位**：A$129.60 = `12960`。
+7. **回调以服务端为准**：`wx.requestPayment` 的 success/fail 回调不可靠，订单状态以 Webhook 通知为准。
+8. **web-view 域名白名单**：卡支付/POLi 需在小程序后台"业务域名"添加 `omipay.com.au`，否则 web-view 无法加载。该域名需通过微信的域名校验（需在域名根目录放置校验文件，可能需联系 OmiPay 协助）。
+9. **web-view 类目限制**：微信小程序使用 `<web-view>` 需满足对应业务类目要求，需确认"电商"类目是否允许。
+10. **卡支付币种**：如使用 `CREDITCARD`，`currency` 必须为 `AUD`（直收澳币），不走 CNY→AUD 跨境汇率转换。
 
 ---
 
-## 附录 A: 关键 API 端点
+## 附录 A: 完整 API 端点
 
-| API | URL |
-|-----|-----|
-| 获取汇率 | `https://www.omipay.com.au/omipay/api/v2/GetExchangeRate` |
-| 小程序下单 | `https://www.omipay.com.au/omipay/api/v2/MakeMiniProgramOrder` |
-| 查询订单 | `https://www.omipay.com.au/omipay/api/v2/QueryOrder` |
-| 退款 | `https://www.omipay.com.au/omipay/api/v2/Refund` |
-| 查询退款 | `https://www.omipay.com.au/omipay/api/v2/QueryRefund` |
+| API | URL | 验证状态 |
+|-----|-----|---------|
+| 获取汇率 | `.../api/v2/GetExchangeRate` | ✅ 完整文档 |
+| 查询订单 | `.../api/v2/QueryOrder` | ✅ 完整文档 |
+| 二维码下单 | `.../api/v2/MakeQROrder` | ✅ 完整文档 |
+| JSAPI下单 | `.../api/v2/MakeJSAPIOrder` | ✅ 完整文档 |
+| 线上下单 | `.../api/v2/MakeOnlineOrder` | ✅ 完整文档 |
+| APP下单 | `.../api/v2/MakeAPPOrder` | ✅ 完整文档 |
+| 扫码下单 | `.../api/v2/MakeScanOrder` | ✅ 完整文档 |
+| **小程序下单** | **`.../api/v2/MakeAppletOrder`** | **✅ 完整文档** |
+| 退款 | `.../api/v2/Refund` | ✅ 完整文档 |
+| 查询退款 | `.../api/v2/QueryRefund` | ✅ 完整文档 |
 
-## 附录 B: 订单状态流转（含 OmiPay）
+> Base URL: `https://www.omipay.com.au/omipay` 或 `https://www.omipay.com.cn/omipay`
 
-```
-用户下单 (cart → checkout)
-    │
-    ▼
-[pending_payment] ←──── 创建订单
-    │
-    ├── 用户选择"微信支付" ──▶ 调用 OmiPay MakeMiniProgramOrder
-    │                              │
-    │                              ▼
-    │                     wx.requestPayment()
-    │                              │
-    │                     ┌────────┴────────┐
-    │                     │                 │
-    │                  支付成功           支付失败/取消
-    │                     │                 │
-    │           OmiPay Webhook          保持 pending
-    │                     │
-    │                     ▼
-    ├──────────▶ [paid] (已付款)
-    │                     │
-    │              管理员发货
-    │                     │
-    │                     ▼
-    │            [shipped] (待收货)
-    │                     │
-    │              用户确认收货
-    │                     │
-    │                     ▼
-    │            [received] (已收货)
-    │                     │
-    │                     ▼
-    │            [reviewed] (已评价)
-    │
-    ├── 用户选择"澳币结算" ──▶ 联系客服/线下处理
-    │
-    └── 用户取消 ──▶ [cancelled] (已取消)
-```
+## 附录 B: v1→v5 纠错记录
+
+| 版本 | 变更 | 原因 |
+|------|------|------|
+| v1 | 初版 | 基于 PDF 文档（2017年旧版） |
+| v2 | ❌ 错误纠正：银行卡标为"支持" | 接受了未验证的第三方纠错建议，混淆了营销宣传与 API 实际能力 |
+| v3 | 银行卡改回"不支持" | 用户提供 MakeOnlineOrder 实际文档，确认仅 ALIPAYONLINE/WECHATPAY |
+| v4 | 全面校对 | 用户提供完整在线文档全文。修正端点名/参数名/platform列表 |
+| **v5** | **银行卡改为"待验证"** | 结合 Word v2.06.1 修订记录(2018-10-25 "Visa/Master卡支付接口") + `POLI` 作为隐藏值先例，采取务实态度：文档未列出 ≠ 不支持。新增验证脚本、web-view 卡支付方案、支付方式路由架构 |
+
+## 附录 C: 信息可信度
+
+| 信息 | 可信度 | 来源 |
+|------|--------|------|
+| MakeAppletOrder 完整参数 | ✅ 已确认 | 在线文档原文 |
+| 参数名 `customer_id` / `app_id` | ✅ 已确认 | 在线文档原文 |
+| 端点名 `MakeAppletOrder` | ✅ 已确认 | 在线文档原文 |
+| 文档列出的 platform 值 | ✅ 已确认 | 在线文档所有接口汇总 |
+| QueryOrder 返回 `pay_amount` | ✅ 已确认 | 在线文档原文 |
+| Webhook 通知字段 | ✅ 已确认 | PDF 文档（与在线版一致） |
+| 无 Sandbox | ✅ 已确认 | 完整文档无任何测试环境描述 |
+| **`CREDITCARD` platform 值** | **⚠️ 待验证** | Word 修订记录提及，公开文档未列出。需商户号实测 |
+| **`POLI` 作为隐藏值先例** | **✅ 间接证据** | `POLI` 仅在请求示例中出现（`platform=POLI`），参数表未显式列出，但实际可用 |
