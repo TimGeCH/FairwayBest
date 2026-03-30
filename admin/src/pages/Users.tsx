@@ -413,7 +413,7 @@ function CreateOrderModal({
                       <div className="flex-1 min-w-0">
                         <div className="text-xs font-bold text-black truncate">{product.name}</div>
                         <div className="text-[10px] text-gray-400 uppercase tracking-wider">
-                          ¥{product.price.toFixed(2)}
+                          ${product.price.toFixed(2)}
                           {product.category && ` · ${product.category}`}
                         </div>
                       </div>
@@ -459,7 +459,7 @@ function CreateOrderModal({
                         </button>
                       </div>
                       <div className="flex items-center justify-between">
-                        <span className="text-[10px] text-gray-500">¥{item.price.toFixed(2)}</span>
+                        <span className="text-[10px] text-gray-500">${item.price.toFixed(2)}</span>
                         <div className="flex items-center gap-1">
                           <button
                             onClick={() => updateQuantity(idx, -1)}
@@ -496,7 +496,7 @@ function CreateOrderModal({
             <div className="px-4 py-4 border-t border-gray-200 bg-gray-50">
               <div className="flex items-center justify-between mb-3">
                 <span className="text-[10px] font-bold text-gray-500 uppercase tracking-widest">合计</span>
-                <span className="text-sm font-bold text-black">¥{orderTotal.toFixed(2)}</span>
+                <span className="text-sm font-bold text-black">${orderTotal.toFixed(2)}</span>
               </div>
               <button
                 onClick={handleSubmit}

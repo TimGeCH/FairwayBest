@@ -29,7 +29,7 @@ export default function Dashboard() {
   }
 
   const statCards = [
-    { label: '总收入', value: stats ? `¥${stats.totalRevenue.toLocaleString('zh-CN', { minimumFractionDigits: 2 })}` : '—', icon: <DollarSign size={20} strokeWidth={1.5} /> },
+    { label: '总收入', value: stats ? `$${stats.totalRevenue.toLocaleString('zh-CN', { minimumFractionDigits: 2 })}` : '—', icon: <DollarSign size={20} strokeWidth={1.5} /> },
     { label: '总订单数', value: stats ? String(stats.orderCount) : '—', icon: <ShoppingBag size={20} strokeWidth={1.5} /> },
     { label: '商品总数', value: stats ? String(stats.productCount) : '—', icon: <Users size={20} strokeWidth={1.5} /> },
     { label: '转化率', value: '—', icon: <TrendingUp size={20} strokeWidth={1.5} /> },
@@ -110,7 +110,7 @@ export default function Dashboard() {
                   <h4 className="text-xs font-bold text-black uppercase tracking-widest truncate mb-1">{product.name}</h4>
                   <p className="text-[10px] text-gray-500 uppercase tracking-widest">{product.category}</p>
                 </div>
-                <span className="font-bold text-black text-xs">¥{product.price.toFixed(2)}</span>
+                <span className="font-bold text-black text-xs">${product.price.toFixed(2)}</span>
               </div>
             ))}
             {topProducts.length === 0 && (

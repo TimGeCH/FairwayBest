@@ -626,7 +626,7 @@ export default function ProductForm() {
                   />
                 </div>
                 <div className="flex-1 space-y-2">
-                  <label className="text-[10px] font-bold uppercase tracking-widest text-gray-500">价格 (¥)</label>
+                  <label className="text-[10px] font-bold uppercase tracking-widest text-gray-500">价格 ($)</label>
                   <input
                     type="number"
                     required

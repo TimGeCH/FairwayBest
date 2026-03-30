@@ -20,7 +20,7 @@
     <view class="cart__bottom-bar">
       <view class="cart__bottom-summary">
         <text class="cart__bottom-label">小计</text>
-        <text class="cart__bottom-price">¥{{totalPriceDisplay}}</text>
+        <text class="cart__bottom-price">${{totalPriceDisplay}}</text>
       </view>
       <button class="cart__bottom-btn" bindtap="onCheckout">去结算</button>
     </view>

@@ -32,7 +32,7 @@
             <text class="orders__product-name">{{product.name}}</text>
             <text wx:if="{{product.variant}}" class="orders__product-variant">{{product.variant}}</text>
             <view class="orders__product-bottom">
-              <text class="orders__product-price">¥{{product.priceDisplay}}</text>
+              <text class="orders__product-price">${{product.priceDisplay}}</text>
               <text class="orders__product-qty">x{{product.quantity}}</text>
             </view>
           </view>
@@ -41,7 +41,7 @@
 
       <view class="orders__card-total">
         <text class="orders__card-total-count">共 {{item.totalCount}} 件</text>
-        <text class="orders__card-total-price">合计: ¥{{item.totalDisplay}}</text>
+        <text class="orders__card-total-price">合计: ${{item.totalDisplay}}</text>
       </view>
 
       <view class="orders__card-actions" catchtap="">

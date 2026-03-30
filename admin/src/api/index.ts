@@ -76,7 +76,22 @@ export interface StatsData {
 }
 
 async function request<T>(url: string, options?: RequestInit): Promise<ApiResponse<T>> {
-  const res = await fetch(url, options);
+  const { getAuthToken } = await import('../contexts/AuthContext');
+  const token = getAuthToken();
+
+  const headers = new Headers(options?.headers);
+  if (token) {
+    headers.set('Authorization', `Bearer ${token}`);
+  }
+
+  const res = await fetch(url, { ...options, headers });
+
+  if (res.status === 401) {
+    localStorage.removeItem('fb_admin_auth');
+    window.location.href = '/login';
+    throw new Error('Session expired');
+  }
+
   if (!res.ok) {
     const err = await res.json().catch(() => ({ errMsg: res.statusText }));
     throw new Error(err.errMsg || `HTTP ${res.status}`);

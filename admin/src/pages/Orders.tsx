@@ -221,7 +221,7 @@ export default function Orders() {
                           )}
                         </div>
                       </td>
-                      <td className="p-4 font-bold text-black">¥{order.totalAmount.toFixed(2)}</td>
+                      <td className="p-4 font-bold text-black">${order.totalAmount.toFixed(2)}</td>
                       <td className="p-4">
                         <span className={`inline-block px-2 py-1 text-[9px] font-bold uppercase tracking-widest border ${getStatusStyle(order.status)}`}>
                           {order.statusLabel}
@@ -374,8 +374,8 @@ function OrderDetailModal({
           ${item.name}${item.variant ? `<br/><span style="color:#888;font-size:11px;">规格: ${item.variant}</span>` : ''}
         </td>
         <td style="padding:6px 8px;border:1px solid #ddd;text-align:center;">${item.quantity}</td>
-        <td style="padding:6px 8px;border:1px solid #ddd;text-align:right;">¥${item.price.toFixed(2)}</td>
-        <td style="padding:6px 8px;border:1px solid #ddd;text-align:right;">¥${(item.price * item.quantity).toFixed(2)}</td>
+        <td style="padding:6px 8px;border:1px solid #ddd;text-align:right;">$${item.price.toFixed(2)}</td>
+        <td style="padding:6px 8px;border:1px solid #ddd;text-align:right;">$${(item.price * item.quantity).toFixed(2)}</td>
         <td style="padding:6px 8px;border:1px solid #ddd;text-align:center;">
           <span style="display:inline-block;width:18px;height:18px;border:1.5px solid #333;"></span>
         </td>
@@ -464,8 +464,8 @@ function OrderDetailModal({
       <tbody>${itemRows}</tbody>
     </table>
     <div class="total-section">
-      <div>小计: ¥${order.subtotal.toFixed(2)}　　运费: ¥${order.shippingFee.toFixed(2)}</div>
-      <div class="grand-total">应收合计: ¥${order.totalAmount.toFixed(2)}</div>
+      <div>小计: $${order.subtotal.toFixed(2)}　　运费: $${order.shippingFee.toFixed(2)}</div>
+      <div class="grand-total">应收合计: $${order.totalAmount.toFixed(2)}</div>
     </div>
   </div>
 
@@ -532,12 +532,12 @@ function OrderDetailModal({
         <tr>
           <td style="padding:4px 6px;border:1px solid #ddd;">${item.name}${item.variant ? ` (${item.variant})` : ''}</td>
           <td style="padding:4px 6px;border:1px solid #ddd;text-align:center;">${item.quantity}</td>
-          <td style="padding:4px 6px;border:1px solid #ddd;text-align:right;">¥${(item.price * item.quantity).toFixed(2)}</td>
+          <td style="padding:4px 6px;border:1px solid #ddd;text-align:right;">$${(item.price * item.quantity).toFixed(2)}</td>
         </tr>
       `).join('')}
     </tbody>
   </table>
-  <div style="text-align:right;margin-top:6px;font-size:13px;font-weight:700;">合计: ¥${order.totalAmount.toFixed(2)}</div>
+  <div style="text-align:right;margin-top:6px;font-size:13px;font-weight:700;">合计: $${order.totalAmount.toFixed(2)}</div>
   <div style="margin-top:8px;font-size:11px;color:#888;">如有问题请联系客服 — Fairway Beast</div>
 </div>
 </body>
@@ -660,17 +660,17 @@ function OrderDetailModal({
                         {item.variant && <div className="text-[10px] text-gray-400 mt-0.5">规格: {item.variant}</div>}
                       </td>
                       <td className="p-3 text-center font-bold">{item.quantity}</td>
-                      <td className="p-3 text-right">¥{item.price.toFixed(2)}</td>
-                      <td className="p-3 text-right font-bold">¥{(item.price * item.quantity).toFixed(2)}</td>
+                      <td className="p-3 text-right">${item.price.toFixed(2)}</td>
+                      <td className="p-3 text-right font-bold">${(item.price * item.quantity).toFixed(2)}</td>
                     </tr>
                   ))}
                 </tbody>
               </table>
               <div className="px-5 py-3 border-t border-gray-200 bg-gray-50 text-xs">
                 <div className="flex justify-end gap-8">
-                  <span className="text-gray-500">小计: <span className="text-black font-bold">¥{order.subtotal.toFixed(2)}</span></span>
-                  <span className="text-gray-500">运费: <span className="text-black font-bold">¥{order.shippingFee.toFixed(2)}</span></span>
-                  <span className="text-black font-bold text-sm">合计: ¥{order.totalAmount.toFixed(2)}</span>
+                  <span className="text-gray-500">小计: <span className="text-black font-bold">${order.subtotal.toFixed(2)}</span></span>
+                  <span className="text-gray-500">运费: <span className="text-black font-bold">${order.shippingFee.toFixed(2)}</span></span>
+                  <span className="text-black font-bold text-sm">合计: ${order.totalAmount.toFixed(2)}</span>
                 </div>
               </div>
             </div>

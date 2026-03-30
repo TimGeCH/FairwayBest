@@ -54,7 +54,7 @@ export default function Cart() {
                 </div>
                 
                 <div className="flex justify-between items-end mt-4">
-                  <span className="text-black font-bold text-sm">¥{item.price.toFixed(2)}</span>
+                  <span className="text-black font-bold text-sm">${item.price.toFixed(2)}</span>
                   
                   <div className="flex items-center border border-gray-200">
                     <button 
@@ -82,7 +82,7 @@ export default function Cart() {
       <div className="fixed bottom-[60px] w-full max-w-md bg-white border-t border-gray-200 p-5 z-20">
         <div className="flex justify-between items-center mb-5">
           <span className="text-xs font-bold uppercase tracking-widest text-gray-500">小计</span>
-          <span className="text-xl font-bold text-black tracking-wide">¥{totalPrice.toFixed(2)}</span>
+          <span className="text-xl font-bold text-black tracking-wide">${totalPrice.toFixed(2)}</span>
         </div>
         <button 
           onClick={() => navigate('/checkout')}

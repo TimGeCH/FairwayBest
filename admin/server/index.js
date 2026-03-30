@@ -4,6 +4,8 @@ import cors from 'cors';
 import multer from 'multer';
 import FormDataNode from 'form-data';
 import sharp from 'sharp';
+import bcrypt from 'bcryptjs';
+import jwt from 'jsonwebtoken';
 
 const app = express();
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024 } });
@@ -13,10 +15,59 @@ const {
   WX_SECRET,
   CLOUD_ENV,
   API_PORT = '3001',
+  ADMIN_USERNAME = 'FairwayBeastAdmin',
+  ADMIN_PASSWORD_HASH,
+  JWT_SECRET,
 } = process.env;
 
 app.use(cors());
 app.use(express.json({ limit: '10mb' }));
+
+// ── Admin Authentication ─────────────────────────────────────────
+
+function authMiddleware(req, res, next) {
+  if (req.path === '/auth/login') return next();
+
+  const header = req.headers.authorization;
+  if (!header || !header.startsWith('Bearer ')) {
+    return res.status(401).json({ success: false, errMsg: 'Unauthorized' });
+  }
+
+  try {
+    const decoded = jwt.verify(header.slice(7), JWT_SECRET);
+    req.admin = decoded;
+    next();
+  } catch {
+    return res.status(401).json({ success: false, errMsg: 'Token expired or invalid' });
+  }
+}
+
+app.use('/api', authMiddleware);
+
+app.post('/api/auth/login', async (req, res) => {
+  try {
+    const { username, password } = req.body;
+
+    if (!username || !password) {
+      return res.status(400).json({ success: false, errMsg: 'Missing credentials' });
+    }
+
+    if (username !== ADMIN_USERNAME) {
+      return res.status(401).json({ success: false, errMsg: 'Invalid credentials' });
+    }
+
+    const valid = await bcrypt.compare(password, ADMIN_PASSWORD_HASH);
+    if (!valid) {
+      return res.status(401).json({ success: false, errMsg: 'Invalid credentials' });
+    }
+
+    const token = jwt.sign({ username, role: 'admin' }, JWT_SECRET, { expiresIn: '7d' });
+    res.json({ success: true, data: { token, username } });
+  } catch (err) {
+    console.error('[POST /api/auth/login]', err.message);
+    res.status(500).json({ success: false, errMsg: 'Server error' });
+  }
+});
 
 // ── Access Token Management ─────────────────────────────────────
 
@@ -753,9 +804,25 @@ app.post('/api/resolve-urls', async (req, res) => {
   }
 });
 
+// ── Serve Frontend (Production) ──────────────────────────────────
+
+import path from 'path';
+import { fileURLToPath } from 'url';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const distPath = path.join(__dirname, '..', 'dist');
+
+app.use(express.static(distPath));
+
+app.get('/{*splat}', (req, res) => {
+  res.sendFile(path.join(distPath, 'index.html'));
+});
+
 // ── Start ───────────────────────────────────────────────────────
 
-app.listen(Number(API_PORT), () => {
-  console.log(`[Server] Express API running on http://localhost:${API_PORT}`);
+const PORT = process.env.PORT || Number(API_PORT);
+
+app.listen(PORT, () => {
+  console.log(`[Server] Running on http://localhost:${PORT}`);
   console.log(`[Server] Cloud env: ${CLOUD_ENV}`);
 });

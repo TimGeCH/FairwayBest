@@ -59,7 +59,7 @@ export default function Favorites() {
                 </div>
                 
                 <div className="flex justify-between items-end mt-4">
-                  <span className="text-sm font-bold text-black">¥{product.price.toFixed(2)}</span>
+                  <span className="text-sm font-bold text-black">${product.price.toFixed(2)}</span>
                   <button 
                     onClick={() => addToCart(product)}
                     className="w-8 h-8 bg-black text-white flex items-center justify-center hover:bg-gray-800 transition-colors"

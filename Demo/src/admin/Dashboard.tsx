@@ -3,7 +3,7 @@ import { DollarSign, ShoppingBag, Users, TrendingUp } from 'lucide-react';
 
 export default function Dashboard() {
   const stats = [
-    { label: '总收入', value: '¥12,426.00', icon: <DollarSign size={20} strokeWidth={1.5} />, color: 'text-black', bg: 'bg-gray-100' },
+    { label: '总收入', value: '$12,426.00', icon: <DollarSign size={20} strokeWidth={1.5} />, color: 'text-black', bg: 'bg-gray-100' },
     { label: '总订单数', value: '156', icon: <ShoppingBag size={20} strokeWidth={1.5} />, color: 'text-black', bg: 'bg-gray-100' },
     { label: '总客户数', value: '1,240', icon: <Users size={20} strokeWidth={1.5} />, color: 'text-black', bg: 'bg-gray-100' },
     { label: '转化率', value: '3.2%', icon: <TrendingUp size={20} strokeWidth={1.5} />, color: 'text-black', bg: 'bg-gray-100' },
@@ -64,7 +64,7 @@ export default function Dashboard() {
                     <td className="p-4 font-bold text-black">{order.id}</td>
                     <td className="p-4 text-gray-600">{order.customer}</td>
                     <td className="p-4 text-gray-500">{order.date}</td>
-                    <td className="p-4 font-bold text-black">¥{order.total.toFixed(2)}</td>
+                    <td className="p-4 font-bold text-black">${order.total.toFixed(2)}</td>
                     <td className="p-4">
                       <span className={`px-2 py-1 text-[9px] font-bold uppercase tracking-widest border ${
                         order.status === 'Shipped' ? 'border-black text-black' :
@@ -96,7 +96,7 @@ export default function Dashboard() {
                   <h4 className="text-xs font-bold text-black uppercase tracking-widest truncate mb-1">{product.name}</h4>
                   <p className="text-[10px] text-gray-500 uppercase tracking-widest">{product.category}</p>
                 </div>
-                <span className="font-bold text-black text-xs">¥{product.price.toFixed(2)}</span>
+                <span className="font-bold text-black text-xs">${product.price.toFixed(2)}</span>
               </div>
             ))}
           </div>

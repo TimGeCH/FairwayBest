@@ -123,7 +123,7 @@ export default function OrdersList() {
                         )}
                       </div>
                       <div className="flex justify-between items-center">
-                        <span className="text-xs font-bold text-black">¥{item.price.toFixed(2)}</span>
+                        <span className="text-xs font-bold text-black">${item.price.toFixed(2)}</span>
                         <span className="text-[10px] text-gray-500">x{item.quantity}</span>
                       </div>
                     </div>
@@ -133,7 +133,7 @@ export default function OrdersList() {
               
               <div className="flex justify-end items-center mb-4 text-xs">
                 <span className="text-gray-500 mr-2">共 {order.items.reduce((acc, curr) => acc + curr.quantity, 0)} 件商品</span>
-                <span className="font-bold">实付款: ¥{order.total.toFixed(2)}</span>
+                <span className="font-bold">实付款: ${order.total.toFixed(2)}</span>
               </div>
               
               <div className="flex justify-end gap-2 pt-3 border-t border-gray-100">

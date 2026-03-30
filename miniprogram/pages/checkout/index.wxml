@@ -34,21 +34,21 @@
           <text wx:if="{{item.variant}}" class="checkout__item-variant">{{item.variant.name}}</text>
           <text class="checkout__item-qty">x{{item.quantity}}</text>
         </view>
-        <text class="checkout__item-price">¥{{item.subtotal}}</text>
+        <text class="checkout__item-price">${{item.subtotal}}</text>
       </view>
     </view>
     <view class="checkout__summary">
       <view class="checkout__summary-row">
         <text class="checkout__summary-label">小计</text>
-        <text class="checkout__summary-value">¥{{totalPriceDisplay}}</text>
+        <text class="checkout__summary-value">${{totalPriceDisplay}}</text>
       </view>
       <view class="checkout__summary-row">
         <text class="checkout__summary-label">运费</text>
-        <text class="checkout__summary-value">¥{{shippingFeeDisplay}}</text>
+        <text class="checkout__summary-value">${{shippingFeeDisplay}}</text>
       </view>
       <view class="checkout__summary-total">
         <text class="checkout__summary-total-label">总计</text>
-        <text class="checkout__summary-total-value">¥{{grandTotalDisplay}}</text>
+        <text class="checkout__summary-total-value">${{grandTotalDisplay}}</text>
       </view>
     </view>
   </view>
@@ -72,7 +72,7 @@
   <view class="checkout__bottom-bar">
     <view class="checkout__bottom-total">
       <text class="checkout__bottom-total-label">合计：</text>
-      <text class="checkout__bottom-total-value">¥{{grandTotalDisplay}}</text>
+      <text class="checkout__bottom-total-value">${{grandTotalDisplay}}</text>
     </view>
     <button class="checkout__bottom-btn" bindtap="onSubmitOrder" disabled="{{submitting}}">
       {{submitting ? '提交中...' : '提交订单'}}

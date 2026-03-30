@@ -67,7 +67,7 @@ export default function Home() {
               <span className="text-[9px] text-gray-500 uppercase tracking-widest font-semibold mb-1">{product.category}</span>
               <h4 className="text-sm font-medium text-black line-clamp-2 leading-snug mb-2 flex-1">{product.name}</h4>
               <div className="flex justify-between items-center mt-auto">
-                <span className="text-black font-semibold text-sm">¥{product.price.toFixed(2)}</span>
+                <span className="text-black font-semibold text-sm">${product.price.toFixed(2)}</span>
                 <button 
                   onClick={(e) => {
                     e.stopPropagation();
@@ -121,7 +121,7 @@ export default function Home() {
               <div className="absolute inset-0 bg-black/20 flex flex-col justify-end p-6 text-white pb-16">
                 <span className="bg-white text-black text-[10px] uppercase tracking-widest font-bold px-3 py-1 w-max mb-3">精选</span>
                 <h2 className="text-3xl font-bold mb-2 line-clamp-2 leading-tight tracking-wide">{product.name}</h2>
-                <p className="text-lg font-medium">¥{product.price.toFixed(2)}</p>
+                <p className="text-lg font-medium">${product.price.toFixed(2)}</p>
               </div>
             </div>
           ))}

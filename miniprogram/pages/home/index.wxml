@@ -19,7 +19,7 @@
               <text class="home__slide-tag-text">精选</text>
             </view>
             <text class="home__slide-name">{{item.name}}</text>
-            <text class="home__slide-price">¥{{item.price}}</text>
+            <text class="home__slide-price">${{item.price}}</text>
           </view>
         </view>
       </swiper-item>
