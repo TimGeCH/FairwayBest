@@ -1,5 +1,5 @@
 {
-  "navigationBarTitleText": "FairwayBest",
+  "navigationBarTitleText": "Fairway Beast",
   "usingComponents": {
     "product-card": "/components/product-card/index",
     "search-bar": "/components/search-bar/index",

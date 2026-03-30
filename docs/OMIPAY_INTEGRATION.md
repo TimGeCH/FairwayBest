@@ -1,6 +1,6 @@
 # OmiPay 支付集成可行性研究报告
 
-> FairwayBest 微信小程序 × OmiPay (澳大利亚认证支付平台)
+> Fairway Beast 微信小程序 × OmiPay (澳大利亚认证支付平台)
 > 研究日期: 2026-03-14 | 修订: 2026-03-14 (v5 — 新增 CREDITCARD 隐藏参数验证方案)
 > 基于: [OmiPay Web API v2.0 完整在线文档](https://www.omipay.net/Help/API_new.html)（用户手动提取全文）+ Word 文档 v2.06.1 修订记录
 

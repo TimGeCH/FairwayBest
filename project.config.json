@@ -45,7 +45,7 @@
     "disableSWC": true
   },
   "appid": "wx3d933f10f8a45d39",
-  "projectname": "FairwayBest",
+  "projectname": "FairwayBeast",
   "libVersion": "3.14.3",
   "cloudfunctionTemplateRoot": "cloudfunctionTemplate/",
   "condition": {

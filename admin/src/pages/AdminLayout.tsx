@@ -141,7 +141,7 @@ export default function AdminLayout() {
 
         <div className="p-4 border-t border-gray-200">
           <div className="px-4 py-3 text-gray-400 text-[10px] uppercase tracking-widest font-bold">
-            FairwayBest Admin v1.0
+            Fairway Beast Admin v1.0
           </div>
         </div>
       </aside>

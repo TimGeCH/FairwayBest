@@ -501,7 +501,7 @@ function OrderDetailModal({
   </div>
 
   <div class="footer">
-    <div>FairwayBest 仓库配货单 — 仅供内部使用</div>
+    <div>Fairway Beast 仓库配货单 — 仅供内部使用</div>
     <div>有问题联系买家: ${addr.phone || '—'}</div>
   </div>
 
@@ -538,7 +538,7 @@ function OrderDetailModal({
     </tbody>
   </table>
   <div style="text-align:right;margin-top:6px;font-size:13px;font-weight:700;">合计: ¥${order.totalAmount.toFixed(2)}</div>
-  <div style="margin-top:8px;font-size:11px;color:#888;">如有问题请联系客服 — FairwayBest</div>
+  <div style="margin-top:8px;font-size:11px;color:#888;">如有问题请联系客服 — Fairway Beast</div>
 </div>
 </body>
 </html>`;
