@@ -52,9 +52,11 @@ app.get("/health", async (req, res) => {
       },
     );
     const data = await r.json();
-    checks.cloudCall = data.errcode
-      ? { error: `${data.errcode} ${data.errmsg}` }
-      : { ok: true };
+    if (data.errcode || data.error_code) {
+      checks.cloudCall = { error: `${data.errcode || data.error_code} ${data.errmsg || data.error_message}`, type: data.error_type };
+    } else {
+      checks.cloudCall = { ok: true, keys: Object.keys(data) };
+    }
   } catch (err) {
     checks.cloudCall = { error: err.message };
   }
@@ -129,13 +131,22 @@ async function callCloudFunction(fnName, body) {
   });
 
   const raw = await res.json();
+  console.log(`[CloudCall] ${fnName} keys:`, Object.keys(raw));
 
   if (raw.errcode && raw.errcode !== 0) {
     throw new Error(`Cloud function error: ${raw.errcode} ${raw.errmsg}`);
   }
+  if (raw.error_code) {
+    throw new Error(`Cloud call error: ${raw.error_code} ${raw.error_message} (${raw.error_type})`);
+  }
 
-  const result = JSON.parse(raw.resp_data);
-  return result;
+  const payload = raw.resp_data ?? raw.result ?? raw.data;
+  if (payload === undefined || payload === null) {
+    console.error(`[CloudCall] ${fnName} full response:`, JSON.stringify(raw).slice(0, 1000));
+    throw new Error('Cloud function returned no data');
+  }
+
+  return typeof payload === 'string' ? JSON.parse(payload) : payload;
 }
 
 // ── Batch Convert cloud:// to HTTPS ─────────────────────────────
