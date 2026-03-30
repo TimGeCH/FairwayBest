@@ -35,32 +35,8 @@ process.on("unhandledRejection", (err) => {
   console.error("[FATAL] Unhandled rejection:", err);
 });
 
-app.get("/health", async (req, res) => {
-  const checks = {
-    status: "ok",
-    uptime: process.uptime(),
-    node: process.version,
-    cloudEnv: CLOUD_ENV,
-  };
-  try {
-    const r = await fetch(
-      `${WX_API}/tcb/invokecloudfunction?env=${CLOUD_ENV}&name=productApi`,
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "getStats" }),
-      },
-    );
-    const data = await r.json();
-    if (data.errcode || data.error_code) {
-      checks.cloudCall = { error: `${data.errcode || data.error_code} ${data.errmsg || data.error_message}`, type: data.error_type };
-    } else {
-      checks.cloudCall = { ok: true, keys: Object.keys(data) };
-    }
-  } catch (err) {
-    checks.cloudCall = { error: err.message };
-  }
-  res.json(checks);
+app.get("/health", (req, res) => {
+  res.json({ status: "ok", uptime: process.uptime() });
 });
 
 // ── Admin Authentication ─────────────────────────────────────────
@@ -131,18 +107,16 @@ async function callCloudFunction(fnName, body) {
   });
 
   const raw = await res.json();
-  console.log(`[CloudCall] ${fnName} keys:`, Object.keys(raw));
 
   if (raw.errcode && raw.errcode !== 0) {
     throw new Error(`Cloud function error: ${raw.errcode} ${raw.errmsg}`);
   }
   if (raw.error_code) {
-    throw new Error(`Cloud call error: ${raw.error_code} ${raw.error_message} (${raw.error_type})`);
+    throw new Error(`Cloud call error: ${raw.error_code} ${raw.error_message}`);
   }
 
   const payload = raw.resp_data ?? raw.result ?? raw.data;
-  if (payload === undefined || payload === null) {
-    console.error(`[CloudCall] ${fnName} full response:`, JSON.stringify(raw).slice(0, 1000));
+  if (payload == null) {
     throw new Error('Cloud function returned no data');
   }
 
