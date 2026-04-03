@@ -21,7 +21,7 @@ Page({
     activeTopId: 'all',
 
     sidebarItems: [],
-    activeSideId: 'new',
+    activeSideId: 'all_brands',
 
     filteredProducts: [],
     loadingData: true,
@@ -39,6 +39,7 @@ Page({
 
   _loadData: function () {
     var that = this;
+    var allItem = { id: 'all_brands', name: '全部', type: 'all' };
     var special = cloudData.specialCategories.map(function (c) {
       return { id: c.id, name: c.name, filterKey: c.filterKey, type: 'special' };
     });
@@ -64,7 +65,8 @@ Page({
         return { id: 'brand_' + b.id, name: b.name, brandValue: b.value, type: 'brand' };
       });
 
-      var sidebarItems = special.concat(
+      var sidebarItems = [allItem].concat(
+        special,
         brandItems.length > 0
           ? [{ id: '_divider', name: '', type: 'divider' }].concat(brandItems)
           : []
@@ -74,7 +76,7 @@ Page({
         topCategories: topCategories,
         sidebarItems: sidebarItems,
         activeTopId: 'all',
-        activeSideId: special[0] ? special[0].id : (brandItems[0] ? brandItems[0].id : ''),
+        activeSideId: 'all_brands',
         loadingData: false,
       });
 
@@ -100,6 +102,7 @@ Page({
     var that = this;
     var topId = that.data.activeTopId;
     var products = that._allProducts;
+    var allItem = { id: 'all_brands', name: '全部', type: 'all' };
 
     var filteredByCategory = products;
     if (topId !== 'all') {
@@ -120,14 +123,15 @@ Page({
         return { id: 'brand_' + b.id, name: b.name, brandValue: b.value, type: 'brand' };
       });
 
-    var sidebarItems = that._specialItems.concat(
+    var sidebarItems = [allItem].concat(
+      that._specialItems,
       brandItems.length > 0
         ? [{ id: '_divider', name: '', type: 'divider' }].concat(brandItems)
         : []
     );
 
     var currentExists = sidebarItems.some(function (s) { return s.id === that.data.activeSideId; });
-    var newSideId = currentExists ? that.data.activeSideId : (sidebarItems[0] ? sidebarItems[0].id : '');
+    var newSideId = currentExists ? that.data.activeSideId : 'all_brands';
 
     that.setData({ sidebarItems: sidebarItems, activeSideId: newSideId });
     that._filterProducts();
@@ -139,7 +143,10 @@ Page({
     var sideItem = that.data.sidebarItems.find(function (s) {
       return s.id === that.data.activeSideId;
     });
-    if (!sideItem) return;
+    if (!sideItem) {
+      that.setData({ filteredProducts: [] });
+      return;
+    }
 
     var options = {};
 
@@ -153,6 +160,7 @@ Page({
     } else if (sideItem.type === 'brand' && sideItem.brandValue) {
       options.brand = sideItem.brandValue;
     }
+    // type === 'all': no sidebar filter, only top category filter applies
 
     cloudData.getProductsFiltered(options).then(function (products) {
       var keyword = (that.data.searchKeyword || '').trim().toLowerCase();
@@ -170,7 +178,7 @@ Page({
   onTopCategoryTap: function (e) {
     var id = e.currentTarget.dataset.id;
     if (id === this.data.activeTopId) return;
-    this.setData({ activeTopId: id });
+    this.setData({ activeTopId: id, activeSideId: 'all_brands' });
     this._rebuildSidebar();
   },
 

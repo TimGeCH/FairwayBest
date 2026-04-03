@@ -41,18 +41,14 @@
     <!-- Product grid -->
     <scroll-view class="category__content" scroll-y enhanced show-scrollbar="{{false}}">
       <view class="category__grid">
-        <view
+        <product-card
           wx:for="{{filteredProducts}}"
           wx:key="id"
-          class="category__grid-item"
-        >
-          <product-card
-            product="{{item}}"
-            cardStyle="vertical"
-            bind:cardtap="onProductTap"
-            bind:addcart="onAddCart"
-          />
-        </view>
+          product="{{item}}"
+          cardStyle="vertical"
+          bind:cardtap="onProductTap"
+          bind:addcart="onAddCart"
+        />
       </view>
 
       <view wx:if="{{filteredProducts.length === 0 && !loadingData}}" class="category__empty">
