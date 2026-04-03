@@ -15,6 +15,9 @@
         <badge-tag wx:elif="{{product.isHot}}" text="热卖" type="hot" />
       </block>
     </view>
+    <view wx:if="{{product.stock !== undefined && product.stock <= 0}}" class="product-card__sold-out">
+      <text class="product-card__sold-out-text">已售罄</text>
+    </view>
   </view>
 
   <view class="product-card__info">

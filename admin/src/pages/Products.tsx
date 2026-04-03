@@ -126,6 +126,7 @@ export default function Products() {
                   <th className="p-4 font-bold">分类</th>
                   <th className="p-4 font-bold">标签</th>
                   <th className="p-4 font-bold">价格</th>
+                  <th className="p-4 font-bold">库存</th>
                   <th className="p-4 font-bold">首页轮播</th>
                   <th className="p-4 font-bold text-right">操作</th>
                 </tr>
@@ -161,6 +162,13 @@ export default function Products() {
                         </div>
                       ) : (
                         <span className="font-bold text-black">${product.price.toFixed(2)}</span>
+                      )}
+                    </td>
+                    <td className="p-4">
+                      {(product.stock ?? 0) > 0 ? (
+                        <span className="font-bold text-black">{product.stock}</span>
+                      ) : (
+                        <span className="font-bold text-red-600">售罄</span>
                       )}
                     </td>
                     <td className="p-4">

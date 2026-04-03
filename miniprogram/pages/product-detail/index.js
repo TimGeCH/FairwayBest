@@ -121,6 +121,11 @@ Page({
     var product = this.data.product;
     if (!product) return;
 
+    if ((product.stock || 0) <= 0) {
+      wx.showToast({ title: '该商品已售罄', icon: 'none' });
+      return;
+    }
+
     if (product.variants && product.variants.length > 0 && !this.data.selectedVariant) {
       wx.showToast({ title: '请选择规格', icon: 'none' });
       return;

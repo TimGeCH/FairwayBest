@@ -75,6 +75,7 @@ export default function ProductForm() {
   const [isNew, setIsNew] = useState(false);
   const [isHot, setIsHot] = useState(false);
   const [isFeatured, setIsFeatured] = useState(false);
+  const [stock, setStock] = useState('0');
   const [variants, setVariants] = useState<Variant[]>([]);
 
   // Multiple main images (replaces single mainImage)
@@ -107,6 +108,7 @@ export default function ProductForm() {
       setIsNew(p.isNew);
       setIsHot(p.isHot);
       setIsFeatured(p.isFeatured);
+      setStock(p.stock != null ? String(p.stock) : '0');
       setVariants(p.variants || []);
 
       // Build mainImages from images[] or fall back to image
@@ -264,6 +266,7 @@ export default function ProductForm() {
         isNew,
         isHot,
         isFeatured,
+        stock: Number(stock) || 0,
         variants,
       };
 
@@ -466,6 +469,24 @@ export default function ProductForm() {
                   折扣 {Math.round((1 - Number(salePrice) / Number(price)) * 100)}% OFF
                 </p>
               )}
+            </div>
+          </div>
+
+          {/* ── 库存 ── */}
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
+            <div className="space-y-2">
+              <label className="text-xs font-bold uppercase tracking-widest text-black">库存数量</label>
+              <input
+                type="number"
+                min="0"
+                step="1"
+                value={stock}
+                onChange={e => setStock(e.target.value)}
+                className="w-full p-3 border border-gray-200 text-sm focus:outline-none focus:border-black transition-colors"
+              />
+              <p className="text-[10px] text-gray-400 uppercase tracking-widest">
+                0 = 已售罄，购买成功时自动扣减
+              </p>
             </div>
           </div>
 

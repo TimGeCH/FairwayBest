@@ -19,6 +19,7 @@ export interface Product {
   isHot: boolean;
   isFeatured: boolean;
   variants: Variant[];
+  stock: number;
   createdAt: string;
   updatedAt: string;
 }
@@ -41,12 +42,14 @@ export interface Category {
   _id?: string;
   id: number | string;
   name: string;
+  sortOrder?: number;
 }
 
 export interface Brand {
   _id?: string;
   id: number | string;
   name: string;
+  sortOrder?: number;
 }
 
 export interface Announcement {
@@ -166,6 +169,14 @@ export async function deleteCategory(id: string): Promise<ApiResponse<{ removed:
   return request(`/api/categories/${id}`, { method: 'DELETE' });
 }
 
+export async function reorderCategories(items: { _id: string; sortOrder: number }[]): Promise<ApiResponse<{ updated: number }>> {
+  return request('/api/categories/reorder', {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ items }),
+  });
+}
+
 // ── Brands ──────────────────────────────────────────────────────
 
 export async function fetchBrands(): Promise<ApiResponse<Brand[]>> {
@@ -192,6 +203,14 @@ export async function deleteBrand(id: string): Promise<ApiResponse<{ removed: nu
   return request(`/api/brands/${id}`, { method: 'DELETE' });
 }
 
+export async function reorderBrands(items: { _id: string; sortOrder: number }[]): Promise<ApiResponse<{ updated: number }>> {
+  return request('/api/brands/reorder', {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ items }),
+  });
+}
+
 // ── Labels ──────────────────────────────────────────────────────
 
 export async function fetchLabels(): Promise<ApiResponse<Label[]>> {
@@ -216,6 +235,14 @@ export async function updateLabel(id: string, data: Partial<Omit<Label, '_id'>>)
 
 export async function deleteLabel(id: string): Promise<ApiResponse<{ removed: number }>> {
   return request(`/api/labels/${id}`, { method: 'DELETE' });
+}
+
+export async function reorderLabels(items: { _id: string; sortOrder: number }[]): Promise<ApiResponse<{ updated: number }>> {
+  return request('/api/labels/reorder', {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ items }),
+  });
 }
 
 // ── Announcements ────────────────────────────────────────────────

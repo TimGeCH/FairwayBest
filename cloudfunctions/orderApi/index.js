@@ -381,7 +381,37 @@ async function adminUpdateStatus(data) {
   if (data.adminNote !== undefined) updateFields.adminNote = data.adminNote;
 
   await db.collection(COLLECTION).doc(data._id).update({ data: updateFields });
+
+  if (data.status === STATUS.PAID) {
+    await deductStock(data._id);
+  }
+
   return ok({ updated: true });
+}
+
+// ── Stock Deduction ──────────────────────────────────────────────
+
+async function deductStock(orderId) {
+  try {
+    var orderRes = await db.collection(COLLECTION).doc(orderId).get();
+    var order = orderRes.data;
+    if (!order || !Array.isArray(order.items)) return;
+
+    for (var i = 0; i < order.items.length; i++) {
+      var item = order.items[i];
+      var qty = item.quantity || 1;
+      if (item.productId) {
+        var prodQuery = await db.collection('products').where({ id: item.productId }).get();
+        if (prodQuery.data.length > 0) {
+          var prod = prodQuery.data[0];
+          var newStock = Math.max(0, (prod.stock || 0) - qty);
+          await db.collection('products').doc(prod._id).update({ data: { stock: newStock } });
+        }
+      }
+    }
+  } catch (e) {
+    console.error('[orderApi] deductStock failed:', e);
+  }
 }
 
 // ══════════════════════════════════════════════════════════════════

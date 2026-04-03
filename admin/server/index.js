@@ -372,6 +372,20 @@ app.post("/api/categories", async (req, res) => {
   }
 });
 
+app.put("/api/categories/reorder", async (req, res) => {
+  try {
+    const result = await callCloudFunction("productApi", {
+      action: "reorderCategories",
+      data: req.body,
+    });
+    if (result.success) cacheInvalidate("categories:");
+    res.json(result);
+  } catch (err) {
+    console.error("[PUT /api/categories/reorder]", err.message);
+    res.status(500).json({ success: false, errMsg: err.message });
+  }
+});
+
 app.put("/api/categories/:id", async (req, res) => {
   try {
     const result = await callCloudFunction("productApi", {
@@ -431,6 +445,20 @@ app.post("/api/brands", async (req, res) => {
   }
 });
 
+app.put("/api/brands/reorder", async (req, res) => {
+  try {
+    const result = await callCloudFunction("productApi", {
+      action: "reorderBrands",
+      data: req.body,
+    });
+    if (result.success) cacheInvalidate("brands:");
+    res.json(result);
+  } catch (err) {
+    console.error("[PUT /api/brands/reorder]", err.message);
+    res.status(500).json({ success: false, errMsg: err.message });
+  }
+});
+
 app.put("/api/brands/:id", async (req, res) => {
   try {
     const result = await callCloudFunction("productApi", {
@@ -486,6 +514,20 @@ app.post("/api/labels", async (req, res) => {
     res.json(result);
   } catch (err) {
     console.error("[POST /api/labels]", err.message);
+    res.status(500).json({ success: false, errMsg: err.message });
+  }
+});
+
+app.put("/api/labels/reorder", async (req, res) => {
+  try {
+    const result = await callCloudFunction("productApi", {
+      action: "reorderLabels",
+      data: req.body,
+    });
+    if (result.success) cacheInvalidate("labels:");
+    res.json(result);
+  } catch (err) {
+    console.error("[PUT /api/labels/reorder]", err.message);
     res.status(500).json({ success: false, errMsg: err.message });
   }
 });

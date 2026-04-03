@@ -28,6 +28,8 @@ exports.main = async (event, context) => {
         return await updateCategory(data);
       case 'deleteCategory':
         return await deleteCategory(data);
+      case 'reorderCategories':
+        return await reorderCollection('categories', data);
       case 'getBrands':
         return await getBrands();
       case 'createBrand':
@@ -36,6 +38,8 @@ exports.main = async (event, context) => {
         return await updateBrand(data);
       case 'deleteBrand':
         return await deleteBrand(data);
+      case 'reorderBrands':
+        return await reorderCollection('brands', data);
       case 'getStats':
         return await getStats();
       case 'deleteFiles':
@@ -57,6 +61,8 @@ exports.main = async (event, context) => {
         return await updateLabel(data);
       case 'deleteLabel':
         return await deleteLabel(data);
+      case 'reorderLabels':
+        return await reorderCollection('labels', data);
       default:
         return fail('Unknown action: ' + action);
     }
@@ -152,6 +158,7 @@ async function createProduct(data) {
     isHot: Boolean(data.isHot),
     isFeatured: Boolean(data.isFeatured),
     variants: Array.isArray(data.variants) ? data.variants : [],
+    stock: (data.stock !== undefined && data.stock !== null && data.stock !== '') ? Number(data.stock) : 0,
     createdAt: now,
     updatedAt: now,
   };
@@ -188,6 +195,7 @@ async function updateProduct(data) {
   if (fields.isHot !== undefined) updateFields.isHot = Boolean(fields.isHot);
   if (fields.isFeatured !== undefined) updateFields.isFeatured = Boolean(fields.isFeatured);
   if (fields.variants !== undefined) updateFields.variants = Array.isArray(fields.variants) ? fields.variants : [];
+  if (fields.stock !== undefined) updateFields.stock = Number(fields.stock) || 0;
 
   if (Object.keys(updateFields).length === 0) return fail('No fields to update');
 
@@ -233,7 +241,7 @@ async function deleteProduct(data) {
 
 async function getCategories() {
   try {
-    const res = await db.collection('categories').limit(100).get();
+    const res = await db.collection('categories').orderBy('sortOrder', 'asc').orderBy('id', 'asc').limit(100).get();
     if (res.data && res.data.length > 0) {
       return ok(res.data);
     }
@@ -247,7 +255,7 @@ async function getCategories() {
     if (p.category) categorySet[p.category] = true;
   });
   const categories = Object.keys(categorySet).map(function (name, index) {
-    return { id: index + 1, name: name };
+    return { id: index + 1, name: name, sortOrder: index + 1 };
   });
   return ok(categories);
 }
@@ -264,17 +272,19 @@ async function createCategory(data) {
 
   const countRes = await db.collection('categories').count();
   const nextId = countRes.total + 1;
+  const sortOrder = typeof data.sortOrder === 'number' ? data.sortOrder : nextId;
   const now = db.serverDate();
 
   const res = await db.collection('categories').add({
     data: {
       id: nextId,
       name: name,
+      sortOrder: sortOrder,
       createdAt: now,
       updatedAt: now,
     },
   });
-  return ok({ _id: res._id, id: nextId, name: name });
+  return ok({ _id: res._id, id: nextId, name: name, sortOrder: sortOrder });
 }
 
 // ── Update Category ─────────────────────────────────────────────
@@ -319,7 +329,7 @@ async function deleteCategory(data) {
 // ── Brands ──────────────────────────────────────────────────────
 
 async function getBrands() {
-  var res = await db.collection('brands').orderBy('id', 'asc').limit(100).get();
+  var res = await db.collection('brands').orderBy('sortOrder', 'asc').orderBy('id', 'asc').limit(100).get();
   return ok(res.data || []);
 }
 
@@ -335,10 +345,11 @@ async function createBrand(data) {
   var nextId = countRes.total + 1;
   var now = db.serverDate();
 
+  var sortOrder = typeof data.sortOrder === 'number' ? data.sortOrder : nextId;
   var res = await db.collection('brands').add({
-    data: { id: nextId, name: name, createdAt: now, updatedAt: now },
+    data: { id: nextId, name: name, sortOrder: sortOrder, createdAt: now, updatedAt: now },
   });
-  return ok({ _id: res._id, id: nextId, name: name });
+  return ok({ _id: res._id, id: nextId, name: name, sortOrder: sortOrder });
 }
 
 async function updateBrand(data) {
@@ -508,6 +519,18 @@ async function deleteLabel(data) {
   if (!data || !data._id) return fail('Missing _id');
   var res = await db.collection('labels').doc(data._id).remove();
   return ok({ removed: res.stats.removed });
+}
+
+async function reorderCollection(collectionName, data) {
+  if (!data || !Array.isArray(data.items)) return fail('items array required');
+  var items = data.items;
+  var now = db.serverDate();
+  for (var i = 0; i < items.length; i++) {
+    await db.collection(collectionName).doc(items[i]._id).update({
+      data: { sortOrder: items[i].sortOrder, updatedAt: now },
+    });
+  }
+  return ok({ updated: items.length });
 }
 
 // ── Announcements ────────────────────────────────────────────────

@@ -16,9 +16,13 @@ Component({
     },
 
     onAddCart(e) {
-      // Prevent card tap from firing
       e.stopPropagation && e.stopPropagation()
-      this.triggerEvent('addcart', { product: this.data.product })
+      var product = this.data.product
+      if (product.stock !== undefined && product.stock <= 0) {
+        wx.showToast({ title: '该商品已售罄', icon: 'none' })
+        return
+      }
+      this.triggerEvent('addcart', { product: product })
     }
   }
 })
