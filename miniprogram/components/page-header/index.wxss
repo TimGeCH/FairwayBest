@@ -1,13 +1,20 @@
 .page-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 24rpx 32rpx;
   background-color: #ffffff;
   border-bottom: 2rpx solid #e5e7eb;
   position: sticky;
   top: 0;
   z-index: 20;
+}
+
+.page-header__status-bar {
+  width: 100%;
+}
+
+.page-header__bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 24rpx 32rpx;
 }
 
 .page-header__back {

@@ -12,7 +12,7 @@ Component({
 
   methods: {
     onTapCard() {
-      this.triggerEvent('tap', { product: this.data.product })
+      this.triggerEvent('cardtap', { product: this.data.product })
     },
 
     onAddCart(e) {

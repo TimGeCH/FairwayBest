@@ -86,9 +86,5 @@ Page({
   onViewMore: function (e) {
     var filterKey = e.currentTarget.dataset.filterkey;
     wx.switchTab({ url: '/pages/category/index' });
-  },
-
-  onSearchFocus: function () {
-    wx.switchTab({ url: '/pages/category/index' });
   }
 });

@@ -34,9 +34,11 @@
 .address-form__input {
   width: 100%;
   border-bottom: 2rpx solid var(--color-border);
-  padding: var(--spacing-4) 0;
+  padding: var(--spacing-6) 0;
   font-size: var(--font-size-sm);
   color: var(--color-text);
+  min-height: 72rpx;
+  line-height: 1.5;
   box-sizing: border-box;
 }
 
@@ -52,10 +54,11 @@
 .address-form__textarea {
   width: 100%;
   border-bottom: 2rpx solid var(--color-border);
-  padding: var(--spacing-4) 0;
+  padding: var(--spacing-6) 0;
   font-size: var(--font-size-sm);
   color: var(--color-text);
-  height: 120rpx;
+  min-height: 160rpx;
+  line-height: 1.5;
   box-sizing: border-box;
 }
 

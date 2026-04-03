@@ -246,15 +246,9 @@
   text-align: center;
 }
 
-.profile__btn--primary {
-  background-color: var(--color-black);
-  color: var(--color-text-inverse);
-  margin-top: var(--spacing-16);
-}
-
 .profile__btn--outline {
   background-color: var(--color-white);
   color: var(--color-text);
   border: 2rpx solid var(--color-black);
-  margin-top: var(--spacing-8);
+  margin-top: var(--spacing-16);
 }

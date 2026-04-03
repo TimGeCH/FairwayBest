@@ -14,6 +14,11 @@
     </view>
   </scroll-view>
 
+  <!-- Search bar -->
+  <view class="category__search">
+    <search-bar placeholder="搜索商品..." bind:search="onSearch" />
+  </view>
+
   <view class="category__body">
     <!-- Sidebar — special filters + brands -->
     <scroll-view class="category__sidebar" scroll-y enhanced show-scrollbar="{{false}}">
@@ -44,7 +49,7 @@
           <product-card
             product="{{item}}"
             cardStyle="vertical"
-            bind:tap="onProductTap"
+            bind:cardtap="onProductTap"
             bind:addcart="onAddCart"
           />
         </view>

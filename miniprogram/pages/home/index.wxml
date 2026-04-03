@@ -33,10 +33,6 @@
     </view>
   </view>
 
-  <view class="home__search">
-    <search-bar placeholder="搜索装备、服饰..." bind:focus="onSearchFocus" />
-  </view>
-
   <view
     wx:for="{{sections}}"
     wx:key="filterKey"
@@ -65,7 +61,7 @@
           <product-card
             product="{{product}}"
             cardStyle="vertical"
-            bind:tap="onProductTap"
+            bind:cardtap="onProductTap"
             bind:addcart="onAddCart"
           />
         </view>
