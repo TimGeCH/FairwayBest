@@ -1,9 +1,10 @@
 <view class="category">
-  <!-- Top nav bar — product types (品类) -->
-  <scroll-view class="category__top-nav" scroll-x enhanced show-scrollbar="{{false}}">
+  <!-- Top nav bar — fixed 4 items + "更多" -->
+  <view class="category__top-nav">
     <view class="category__top-nav-inner">
       <view
         wx:for="{{topCategories}}"
+        wx:if="{{index < 4}}"
         wx:key="id"
         class="category__top-nav-item {{activeTopId === item.id ? 'category__top-nav-item--active' : ''}}"
         data-id="{{item.id}}"
@@ -11,8 +12,37 @@
       >
         <text>{{item.name}}</text>
       </view>
+      <view
+        wx:if="{{topCategories.length > 4}}"
+        class="category__top-nav-item category__top-nav-item--more {{showMoreMenu ? 'category__top-nav-item--active' : ''}}"
+        bindtap="onToggleMoreMenu"
+      >
+        <text>更多</text>
+        <text class="category__top-nav-arrow {{showMoreMenu ? 'category__top-nav-arrow--up' : ''}}">▾</text>
+      </view>
     </view>
-  </scroll-view>
+  </view>
+
+  <!-- Dropdown overlay -->
+  <view wx:if="{{showMoreMenu}}" class="category__dropdown-mask" bindtap="onCloseMoreMenu"></view>
+  <view wx:if="{{showMoreMenu}}" class="category__dropdown">
+    <view class="category__dropdown-grid">
+      <view
+        wx:for="{{topCategories}}"
+        wx:key="id"
+        class="category__dropdown-item {{activeTopId === item.id ? 'category__dropdown-item--active' : ''}}"
+        data-id="{{item.id}}"
+        bindtap="onTopCategoryTap"
+      >
+        <text>{{item.name}}</text>
+      </view>
+    </view>
+    <view class="category__dropdown-divider"></view>
+    <view class="category__dropdown-close" bindtap="onCloseMoreMenu">
+      <text class="category__dropdown-close-text">收起</text>
+      <text class="category__dropdown-close-arrow">▴</text>
+    </view>
+  </view>
 
   <!-- Search bar -->
   <view class="category__search">
@@ -22,20 +52,18 @@
   <view class="category__body">
     <!-- Sidebar — special filters + brands -->
     <scroll-view class="category__sidebar" scroll-y enhanced show-scrollbar="{{false}}">
-      <block wx:for="{{sidebarItems}}" wx:key="id">
-        <view wx:if="{{item.type === 'divider'}}" class="category__sidebar-divider"></view>
-        <view
-          wx:else
-          class="category__sidebar-item {{activeSideId === item.id ? 'category__sidebar-item--active' : ''}}"
-          data-id="{{item.id}}"
-          bindtap="onSidebarTap"
-        >
-          <view wx:if="{{activeSideId === item.id}}" class="category__sidebar-bar"></view>
-          <text class="category__sidebar-text {{activeSideId === item.id ? 'category__sidebar-text--active' : ''}}">
-            {{item.name}}
-          </text>
-        </view>
-      </block>
+      <view
+        wx:for="{{sidebarItems}}"
+        wx:key="id"
+        class="category__sidebar-item {{activeSideId === item.id ? 'category__sidebar-item--active' : ''}}"
+        data-id="{{item.id}}"
+        bindtap="onSidebarTap"
+      >
+        <view wx:if="{{activeSideId === item.id}}" class="category__sidebar-bar"></view>
+        <text class="category__sidebar-text {{activeSideId === item.id ? 'category__sidebar-text--active' : ''}}">
+          {{item.name}}
+        </text>
+      </view>
     </scroll-view>
 
     <!-- Product grid -->

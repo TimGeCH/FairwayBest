@@ -26,10 +26,10 @@ Page({
     filteredProducts: [],
     loadingData: true,
     searchKeyword: '',
+    showMoreMenu: false,
   },
 
   _brands: [],
-  _specialItems: [],
   _labelMap: {},
   _allProducts: [],
 
@@ -40,10 +40,6 @@ Page({
   _loadData: function () {
     var that = this;
     var allItem = { id: 'all_brands', name: '全部', type: 'all' };
-    var special = cloudData.specialCategories.map(function (c) {
-      return { id: c.id, name: c.name, filterKey: c.filterKey, type: 'special' };
-    });
-    that._specialItems = special;
 
     Promise.all([
       cloudData.getCategories(),
@@ -65,12 +61,7 @@ Page({
         return { id: 'brand_' + b.id, name: b.name, brandValue: b.value, type: 'brand' };
       });
 
-      var sidebarItems = [allItem].concat(
-        special,
-        brandItems.length > 0
-          ? [{ id: '_divider', name: '', type: 'divider' }].concat(brandItems)
-          : []
-      );
+      var sidebarItems = [allItem].concat(brandItems);
 
       that.setData({
         topCategories: topCategories,
@@ -123,12 +114,7 @@ Page({
         return { id: 'brand_' + b.id, name: b.name, brandValue: b.value, type: 'brand' };
       });
 
-    var sidebarItems = [allItem].concat(
-      that._specialItems,
-      brandItems.length > 0
-        ? [{ id: '_divider', name: '', type: 'divider' }].concat(brandItems)
-        : []
-    );
+    var sidebarItems = [allItem].concat(brandItems);
 
     var currentExists = sidebarItems.some(function (s) { return s.id === that.data.activeSideId; });
     var newSideId = currentExists ? that.data.activeSideId : 'all_brands';
@@ -155,12 +141,9 @@ Page({
       if (topCat && topCat.value) options.category = topCat.value;
     }
 
-    if (sideItem.type === 'special' && sideItem.filterKey) {
-      options.filterKey = sideItem.filterKey;
-    } else if (sideItem.type === 'brand' && sideItem.brandValue) {
+    if (sideItem.type === 'brand' && sideItem.brandValue) {
       options.brand = sideItem.brandValue;
     }
-    // type === 'all': no sidebar filter, only top category filter applies
 
     cloudData.getProductsFiltered(options).then(function (products) {
       var keyword = (that.data.searchKeyword || '').trim().toLowerCase();
@@ -178,8 +161,16 @@ Page({
   onTopCategoryTap: function (e) {
     var id = e.currentTarget.dataset.id;
     if (id === this.data.activeTopId) return;
-    this.setData({ activeTopId: id, activeSideId: 'all_brands' });
+    this.setData({ activeTopId: id, activeSideId: 'all_brands', showMoreMenu: false });
     this._rebuildSidebar();
+  },
+
+  onToggleMoreMenu: function () {
+    this.setData({ showMoreMenu: !this.data.showMoreMenu });
+  },
+
+  onCloseMoreMenu: function () {
+    this.setData({ showMoreMenu: false });
   },
 
   onSidebarTap: function (e) {

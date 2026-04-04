@@ -281,6 +281,37 @@
   height: 44rpx;
 }
 
+/* Share button — top-right of main image */
+.product-detail__share-btn {
+  position: absolute;
+  top: var(--spacing-8);
+  right: var(--spacing-8);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 56rpx !important;
+  height: 56rpx !important;
+  min-height: 0 !important;
+  background-color: rgba(0, 0, 0, 0.4);
+  border: none;
+  border-radius: 0;
+  padding: 0 !important;
+  margin: 0;
+  line-height: 1;
+  box-sizing: border-box;
+  overflow: hidden;
+  z-index: 2;
+}
+
+.product-detail__share-btn::after {
+  display: none;
+}
+
+.product-detail__share-btn-icon {
+  width: 28rpx;
+  height: 28rpx;
+}
+
 /* Shared button base */
 .product-detail__btn {
   flex: 1;

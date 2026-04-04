@@ -150,6 +150,20 @@ Page({
     wx.switchTab({ url: '/pages/cart/index' });
   },
 
+  onShareAppMessage: function () {
+    var product = this.data.product;
+    if (!product) return {};
+    var imageUrl = '';
+    if (this.data.mainImages.length > 0) {
+      imageUrl = this.data.mainImages[0];
+    }
+    return {
+      title: product.name + ' - $' + this.data.displayPrice,
+      path: '/pages/product-detail/index?id=' + product.id,
+      imageUrl: imageUrl,
+    };
+  },
+
   onPreviewImage: function (e) {
     var current = e.currentTarget.dataset.src || (this.data.mainImages[0] || '');
     wx.previewImage({

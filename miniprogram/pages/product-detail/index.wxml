@@ -53,6 +53,11 @@
         <text class="product-detail__tag-text">新品</text>
       </view>
     </view>
+
+    <!-- Share button — top-right corner of main image -->
+    <button class="product-detail__share-btn" open-type="share">
+      <image class="product-detail__share-btn-icon" src="/assets/icons/share.svg" mode="aspectFit" />
+    </button>
   </view>
 
   <view class="product-detail__info">
@@ -109,7 +114,7 @@
   <view class="product-detail__spacer"></view>
 
   <view class="product-detail__action-bar">
-    <!-- 收藏 icon button -->
+    <!-- 收藏 -->
     <view class="product-detail__action-fav" bindtap="onToggleFavorite">
       <image
         class="product-detail__action-fav-icon"
@@ -118,10 +123,10 @@
       />
     </view>
 
-    <!-- 加入购物车 text button -->
+    <!-- 加入购物车 -->
     <button class="product-detail__btn product-detail__btn--cart {{product.stock <= 0 ? 'product-detail__btn--disabled' : ''}}" disabled="{{product.stock <= 0}}" bindtap="onAddToCart">加入购物车</button>
 
-    <!-- 立即购买 solid button -->
+    <!-- 立即购买 -->
     <button class="product-detail__btn product-detail__btn--primary {{product.stock <= 0 ? 'product-detail__btn--disabled' : ''}}" disabled="{{product.stock <= 0}}" bindtap="onBuyNow">{{product.stock <= 0 ? '已售罄' : '立即购买'}}</button>
   </view>
 
