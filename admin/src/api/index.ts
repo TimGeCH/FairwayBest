@@ -34,8 +34,11 @@ export interface Label {
 }
 
 export interface Variant {
+  id: string;
   name: string;
   price: number;
+  stock: number;
+  children: Variant[];
 }
 
 export interface Category {

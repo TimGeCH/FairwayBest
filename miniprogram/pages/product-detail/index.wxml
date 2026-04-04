@@ -70,28 +70,52 @@
       <text wx:if="{{product.salePrice && product.salePrice > 0}}" class="product-detail__price-original">${{product.price}}</text>
     </view>
 
-    <!-- Variants -->
-    <view wx:if="{{product.variants && product.variants.length > 0}}" class="product-detail__variants">
+    <!-- Nested cascading variants -->
+    <view wx:if="{{isNested && variantLevels.length > 0}}" class="product-detail__variants">
+      <block wx:for="{{variantLevels}}" wx:for-item="level" wx:for-index="levelIdx" wx:key="levelIdx">
+        <text class="product-detail__variants-title">{{levelIdx === 0 ? '规格' : '子规格'}}</text>
+        <view class="product-detail__variants-list">
+          <view wx:for="{{level}}" wx:for-item="opt" wx:key="id"
+            class="product-detail__variant {{selectedPath[levelIdx].id === opt.id ? 'product-detail__variant--active' : ''}}"
+            data-level="{{levelIdx}}" data-index="{{index}}"
+            bindtap="onSelectNestedVariant">
+            <text class="product-detail__variant-text {{selectedPath[levelIdx].id === opt.id ? 'product-detail__variant-text--active' : ''}}">{{opt.name}}</text>
+          </view>
+        </view>
+      </block>
+      <view wx:if="{{selectedPath.length > 0}}" class="product-detail__variant-path">
+        <text class="product-detail__variant-path-label">已选: </text>
+        <block wx:for="{{selectedPath}}" wx:key="id">
+          <text class="product-detail__variant-path-item">{{item.name}}</text>
+          <text wx:if="{{index < selectedPath.length - 1}}" class="product-detail__variant-path-sep"> / </text>
+        </block>
+      </view>
+    </view>
+
+    <!-- Legacy flat variants -->
+    <view wx:elif="{{product.variants && product.variants.length > 0 && !isNested}}" class="product-detail__variants">
       <text class="product-detail__variants-title">规格</text>
       <view class="product-detail__variants-list">
-        <view
-          wx:for="{{product.variants}}"
-          wx:key="name"
+        <view wx:for="{{product.variants}}" wx:key="name"
           class="product-detail__variant {{selectedVariant && selectedVariant.name === item.name ? 'product-detail__variant--active' : ''}}"
-          data-index="{{index}}"
-          bindtap="onSelectVariant"
-        >
+          data-index="{{index}}" bindtap="onSelectVariant">
           <text class="product-detail__variant-text {{selectedVariant && selectedVariant.name === item.name ? 'product-detail__variant-text--active' : ''}}">{{item.name}}</text>
         </view>
       </view>
     </view>
 
     <view class="product-detail__meta">
-      <view wx:if="{{product.stock > 0}}" class="product-detail__meta-tag">
-        <text class="product-detail__meta-text">库存 {{product.stock}}</text>
+      <view wx:if="{{currentStock > 0}}" class="product-detail__meta-tag">
+        <text class="product-detail__meta-text">库存 {{currentStock}}</text>
       </view>
-      <view wx:else class="product-detail__meta-tag product-detail__meta-tag--danger">
+      <view wx:elif="{{currentStock <= 0 && allowPreOrder}}" class="product-detail__meta-tag product-detail__meta-tag--preorder">
+        <text class="product-detail__meta-text product-detail__meta-text--preorder">可预定</text>
+      </view>
+      <view wx:elif="{{currentStock <= 0 && (isNested || product.stock <= 0)}}" class="product-detail__meta-tag product-detail__meta-tag--danger">
         <text class="product-detail__meta-text product-detail__meta-text--danger">已售罄</text>
+      </view>
+      <view wx:else class="product-detail__meta-tag">
+        <text class="product-detail__meta-text">库存 {{product.stock}}</text>
       </view>
       <view class="product-detail__meta-tag"><text class="product-detail__meta-text">免运费</text></view>
     </view>
@@ -124,10 +148,10 @@
     </view>
 
     <!-- 加入购物车 -->
-    <button class="product-detail__btn product-detail__btn--cart {{product.stock <= 0 ? 'product-detail__btn--disabled' : ''}}" disabled="{{product.stock <= 0}}" bindtap="onAddToCart">加入购物车</button>
+    <button class="product-detail__btn product-detail__btn--cart {{currentStock <= 0 && !allowPreOrder ? 'product-detail__btn--disabled' : ''}}" disabled="{{currentStock <= 0 && !allowPreOrder}}" bindtap="onAddToCart">加入购物车</button>
 
     <!-- 立即购买 -->
-    <button class="product-detail__btn product-detail__btn--primary {{product.stock <= 0 ? 'product-detail__btn--disabled' : ''}}" disabled="{{product.stock <= 0}}" bindtap="onBuyNow">{{product.stock <= 0 ? '已售罄' : '立即购买'}}</button>
+    <button class="product-detail__btn product-detail__btn--primary {{currentStock <= 0 && !allowPreOrder ? 'product-detail__btn--disabled' : ''}}" disabled="{{currentStock <= 0 && !allowPreOrder}}" bindtap="onBuyNow">{{currentStock <= 0 && !allowPreOrder ? '已售罄' : (currentStock <= 0 && allowPreOrder ? '预定' : '立即购买')}}</button>
   </view>
 
 </view>

@@ -1,6 +1,14 @@
 var cloudData = require('../../utils/cloud-data.js');
 var cart = require('../../utils/cart.js');
 
+function _checkPreOrder(labels) {
+  if (!Array.isArray(labels)) return false;
+  for (var i = 0; i < labels.length; i++) {
+    if (typeof labels[i] === 'string' && labels[i].indexOf('预定') !== -1) return true;
+  }
+  return false;
+}
+
 function _attachLabelDetails(products, labelMap) {
   return products.map(function (p) {
     var np = Object.assign({}, p);
@@ -11,6 +19,7 @@ function _attachLabelDetails(products, labelMap) {
     } else {
       np._labelDetails = [];
     }
+    np._allowPreOrder = _checkPreOrder(p.labels);
     return np;
   });
 }

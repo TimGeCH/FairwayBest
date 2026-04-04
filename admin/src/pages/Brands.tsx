@@ -1,5 +1,5 @@
 import { useState, useRef, type FormEvent } from 'react';
-import { Plus, Edit2, Trash2, Check, X, ChevronUp, ChevronDown, GripVertical } from 'lucide-react';
+import { Plus, Edit2, Trash2, Check, X, GripVertical, Save } from 'lucide-react';
 import {
   createBrand,
   updateBrand,
@@ -9,7 +9,7 @@ import {
 import { useBrands } from '../hooks/useSharedData';
 
 export default function Brands() {
-  const { brands, loading, invalidate: reloadBrands } = useBrands();
+  const { brands, loading, mutate, invalidate: reloadBrands } = useBrands();
   const [newName, setNewName] = useState('');
   const [adding, setAdding] = useState(false);
   const [showAddRow, setShowAddRow] = useState(false);
@@ -17,6 +17,8 @@ export default function Brands() {
   const [editingName, setEditingName] = useState('');
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [error, setError] = useState('');
+  const [orderChanged, setOrderChanged] = useState(false);
+  const [saving, setSaving] = useState(false);
   const dragIndexRef = useRef<number | null>(null);
   const [dragOverIndex, setDragOverIndex] = useState<number | null>(null);
 
@@ -59,7 +61,7 @@ export default function Brands() {
       const res = await updateBrand(id, name);
       if (!res.success) throw new Error(res.errMsg);
       setEditingId(null);
-      await reloadBrands();
+      mutate(brands.map(b => (String(b._id ?? b.id)) === id ? { ...b, name } : b));
     } catch (err) {
       setError(err instanceof Error ? err.message : '更新失败');
     }
@@ -73,7 +75,7 @@ export default function Brands() {
     try {
       const res = await deleteBrand(id);
       if (!res.success) throw new Error(res.errMsg);
-      await reloadBrands();
+      mutate(brands.filter(b => (String(b._id ?? b.id)) !== id));
     } catch (err) {
       setError(err instanceof Error ? err.message : '删除失败');
     } finally {
@@ -81,34 +83,25 @@ export default function Brands() {
     }
   }
 
-  async function saveOrder(newList: typeof brands) {
-    const items = newList.map((b, i) => ({ _id: String(b._id ?? b.id), sortOrder: i + 1 }));
+  async function handleSaveOrder() {
+    setSaving(true);
+    setError('');
+    const items = brands.map((b, i) => ({ _id: String(b._id ?? b.id), sortOrder: i + 1 }));
     try {
-      await reorderBrands(items);
-      await reloadBrands();
+      const res = await reorderBrands(items);
+      if (!res.success) throw new Error(res.errMsg);
+      setOrderChanged(false);
     } catch {
       setError('排序保存失败');
+    } finally {
+      setSaving(false);
     }
-  }
-
-  async function handleMoveUp(index: number) {
-    if (index <= 0) return;
-    const newList = [...brands];
-    [newList[index - 1], newList[index]] = [newList[index], newList[index - 1]];
-    await saveOrder(newList);
-  }
-
-  async function handleMoveDown(index: number) {
-    if (index >= brands.length - 1) return;
-    const newList = [...brands];
-    [newList[index], newList[index + 1]] = [newList[index + 1], newList[index]];
-    await saveOrder(newList);
   }
 
   function onDragStart(index: number) { dragIndexRef.current = index; }
   function onDragOver(e: React.DragEvent, index: number) { e.preventDefault(); setDragOverIndex(index); }
   function onDragLeave() { setDragOverIndex(null); }
-  async function onDrop(index: number) {
+  function onDrop(index: number) {
     setDragOverIndex(null);
     const from = dragIndexRef.current;
     if (from === null || from === index) return;
@@ -116,7 +109,8 @@ export default function Brands() {
     const [moved] = newList.splice(from, 1);
     newList.splice(index, 0, moved);
     dragIndexRef.current = null;
-    await saveOrder(newList);
+    mutate(newList);
+    setOrderChanged(true);
   }
   function onDragEnd() { dragIndexRef.current = null; setDragOverIndex(null); }
 
@@ -124,10 +118,19 @@ export default function Brands() {
     <div className="space-y-8 font-sans">
       <div className="flex justify-between items-center">
         <h1 className="text-xl font-bold text-black uppercase tracking-widest">品牌管理</h1>
-        <button onClick={() => { setShowAddRow(true); setError(''); }}
-          className="bg-black text-white py-2 px-6 text-xs uppercase tracking-widest font-bold hover:bg-gray-800 transition-colors flex items-center gap-2">
-          <Plus size={16} strokeWidth={1.5} /> 新增品牌
-        </button>
+        <div className="flex items-center gap-3">
+          {orderChanged && (
+            <button onClick={handleSaveOrder} disabled={saving}
+              className="bg-black text-white py-2 px-6 text-xs uppercase tracking-widest font-bold hover:bg-gray-800 transition-colors flex items-center gap-2 disabled:opacity-50 animate-pulse">
+              <Save size={16} strokeWidth={1.5} />
+              {saving ? '保存中...' : '保存排序'}
+            </button>
+          )}
+          <button onClick={() => { setShowAddRow(true); setError(''); }}
+            className="bg-black text-white py-2 px-6 text-xs uppercase tracking-widest font-bold hover:bg-gray-800 transition-colors flex items-center gap-2">
+            <Plus size={16} strokeWidth={1.5} /> 新增品牌
+          </button>
+        </div>
       </div>
 
       {error && (
@@ -141,7 +144,7 @@ export default function Brands() {
           <table className="w-full text-left border-collapse">
             <thead>
               <tr className="bg-gray-50 text-gray-500 text-[10px] uppercase tracking-widest border-b border-gray-200">
-                <th className="p-4 font-bold w-24">排序</th>
+                <th className="p-4 font-bold w-12"></th>
                 <th className="p-4 font-bold w-16">#</th>
                 <th className="p-4 font-bold">品牌名称</th>
                 <th className="p-4 font-bold text-right">操作</th>
@@ -181,15 +184,7 @@ export default function Brands() {
                     onDragLeave={onDragLeave} onDrop={() => onDrop(index)} onDragEnd={onDragEnd}
                     className={`transition-colors ${dragOverIndex === index ? 'bg-gray-100 border-t-2 border-black' : 'hover:bg-gray-50'}`}>
                     <td className="p-4">
-                      <div className="flex items-center gap-1">
-                        <button onClick={() => handleMoveUp(index)} disabled={index === 0} className="p-1 text-gray-400 hover:text-black disabled:opacity-20 transition-colors" title="上移">
-                          <ChevronUp size={16} strokeWidth={2} />
-                        </button>
-                        <button onClick={() => handleMoveDown(index)} disabled={index === brands.length - 1} className="p-1 text-gray-400 hover:text-black disabled:opacity-20 transition-colors" title="下移">
-                          <ChevronDown size={16} strokeWidth={2} />
-                        </button>
-                        <GripVertical size={16} className="text-gray-300 cursor-grab active:cursor-grabbing ml-1" />
-                      </div>
+                      <GripVertical size={16} className="text-gray-300 cursor-grab active:cursor-grabbing" />
                     </td>
                     <td className="p-4 text-gray-400 text-xs font-bold">{index + 1}</td>
                     <td className="p-4">
@@ -204,10 +199,12 @@ export default function Brands() {
                     <td className="p-4 text-right">
                       {isEditing ? (
                         <div className="flex justify-end gap-2">
-                          <button onClick={() => handleUpdate(id)} className="px-4 py-2 bg-black text-white text-[10px] font-bold uppercase tracking-widest hover:bg-gray-800 transition-colors flex items-center gap-1">
+                          <button onClick={() => handleUpdate(id)}
+                            className="px-4 py-2 bg-black text-white text-[10px] font-bold uppercase tracking-widest hover:bg-gray-800 transition-colors flex items-center gap-1">
                             <Check size={14} strokeWidth={2} /> 保存
                           </button>
-                          <button onClick={cancelEdit} className="px-4 py-2 border border-gray-300 text-gray-500 text-[10px] font-bold uppercase tracking-widest hover:border-black hover:text-black transition-colors flex items-center gap-1">
+                          <button onClick={cancelEdit}
+                            className="px-4 py-2 border border-gray-300 text-gray-500 text-[10px] font-bold uppercase tracking-widest hover:border-black hover:text-black transition-colors flex items-center gap-1">
                             <X size={14} strokeWidth={2} /> 取消
                           </button>
                         </div>
@@ -216,7 +213,8 @@ export default function Brands() {
                           <button onClick={() => startEdit(brand)} className="text-gray-500 hover:text-black transition-colors" title="编辑">
                             <Edit2 size={16} strokeWidth={1.5} />
                           </button>
-                          <button onClick={() => handleDelete(brand)} disabled={deletingId === id} className="text-gray-500 hover:text-red-600 transition-colors disabled:opacity-50" title="删除">
+                          <button onClick={() => handleDelete(brand)} disabled={deletingId === id}
+                            className="text-gray-500 hover:text-red-600 transition-colors disabled:opacity-50" title="删除">
                             <Trash2 size={16} strokeWidth={1.5} />
                           </button>
                         </div>
@@ -240,7 +238,7 @@ export default function Brands() {
 
       <div className="bg-gray-50 border border-gray-200 px-6 py-4">
         <p className="text-[10px] text-gray-500 uppercase tracking-widest font-bold">
-          提示：拖拽行或使用上下箭头可调整排序，排序会同步到小程序前端。如该品牌下有商品，则无法删除。
+          提示：拖拽行可调整排序，调整后点击「保存排序」同步到小程序前端。如该品牌下有商品，则无法删除。
         </p>
       </div>
     </div>

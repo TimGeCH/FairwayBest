@@ -98,7 +98,7 @@ async function createOrder(data, openid) {
   }
 
   var items = data.items.map(function (item) {
-    return {
+    var orderItem = {
       productId: item.productId || '',
       productNumId: item.productNumId || item.id || 0,
       name: String(item.name || ''),
@@ -107,6 +107,10 @@ async function createOrder(data, openid) {
       price: Number(item.price) || 0,
       quantity: Number(item.quantity) || 1,
     };
+    if (Array.isArray(item.variantPath) && item.variantPath.length > 0) {
+      orderItem.variantPath = item.variantPath;
+    }
+    return orderItem;
   });
 
   var subtotal = items.reduce(function (sum, i) {
@@ -267,7 +271,7 @@ async function adminCreateOrder(data) {
   }
 
   var items = data.items.map(function (item) {
-    return {
+    var orderItem = {
       productId: item.productId || '',
       productNumId: item.productNumId || item.id || 0,
       name: String(item.name || ''),
@@ -276,6 +280,10 @@ async function adminCreateOrder(data) {
       price: Number(item.price) || 0,
       quantity: Number(item.quantity) || 1,
     };
+    if (Array.isArray(item.variantPath) && item.variantPath.length > 0) {
+      orderItem.variantPath = item.variantPath;
+    }
+    return orderItem;
   });
 
   var subtotal = items.reduce(function (sum, i) {
@@ -391,6 +399,39 @@ async function adminUpdateStatus(data) {
 
 // ── Stock Deduction ──────────────────────────────────────────────
 
+function computeTotalVariantStock(variants) {
+  if (!Array.isArray(variants) || variants.length === 0) return 0;
+  var total = 0;
+  for (var i = 0; i < variants.length; i++) {
+    var v = variants[i];
+    if (Array.isArray(v.children) && v.children.length > 0) {
+      total += computeTotalVariantStock(v.children);
+    } else {
+      total += (v.stock || 0);
+    }
+  }
+  return total;
+}
+
+function deductVariantStock(variants, variantPath, qty) {
+  if (!Array.isArray(variantPath) || variantPath.length === 0) return variants;
+  var targetId = variantPath[0].id || variantPath[0];
+  var result = [];
+  for (var i = 0; i < variants.length; i++) {
+    var v = Object.assign({}, variants[i]);
+    if (v.children) v.children = v.children.slice();
+    if (v.id === targetId) {
+      if (variantPath.length === 1) {
+        v.stock = Math.max(0, (v.stock || 0) - qty);
+      } else if (Array.isArray(v.children)) {
+        v.children = deductVariantStock(v.children, variantPath.slice(1), qty);
+      }
+    }
+    result.push(v);
+  }
+  return result;
+}
+
 async function deductStock(orderId) {
   try {
     var orderRes = await db.collection(COLLECTION).doc(orderId).get();
@@ -400,13 +441,22 @@ async function deductStock(orderId) {
     for (var i = 0; i < order.items.length; i++) {
       var item = order.items[i];
       var qty = item.quantity || 1;
-      if (item.productId) {
-        var prodQuery = await db.collection('products').where({ id: item.productId }).get();
-        if (prodQuery.data.length > 0) {
-          var prod = prodQuery.data[0];
-          var newStock = Math.max(0, (prod.stock || 0) - qty);
-          await db.collection('products').doc(prod._id).update({ data: { stock: newStock } });
-        }
+      var numId = item.productNumId || item.productId;
+      if (!numId) continue;
+
+      var prodQuery = await db.collection('products').where({ id: numId }).get();
+      if (prodQuery.data.length === 0) continue;
+      var prod = prodQuery.data[0];
+
+      if (item.variantPath && Array.isArray(item.variantPath) && item.variantPath.length > 0) {
+        var updatedVariants = deductVariantStock(prod.variants || [], item.variantPath, qty);
+        var totalStock = computeTotalVariantStock(updatedVariants);
+        await db.collection('products').doc(prod._id).update({
+          data: { variants: updatedVariants, stock: totalStock },
+        });
+      } else {
+        var newStock = Math.max(0, (prod.stock || 0) - qty);
+        await db.collection('products').doc(prod._id).update({ data: { stock: newStock } });
       }
     }
   } catch (e) {

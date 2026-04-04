@@ -16,8 +16,12 @@ function _setCart(cart) {
 }
 
 function _generateCartItemId(product) {
+  if (product.variantPath && product.variantPath.length > 0) {
+    var pathIds = product.variantPath.map(function(v) { return v.id; });
+    return product.id + '-' + pathIds.join('-');
+  }
   if (product.selectedVariant) {
-    return product.id + '-' + product.selectedVariant.name;
+    return product.id + '-' + (product.selectedVariant.id || product.selectedVariant.name);
   }
   return String(product.id);
 }
@@ -34,9 +38,20 @@ function addToCart(product) {
     }
   }
 
-  var priceToUse = product.selectedVariant
-    ? product.selectedVariant.price
-    : product.price;
+  var priceToUse = product.price;
+  var variantPath = null;
+  var variantLabel = '';
+
+  if (product.variantPath && product.variantPath.length > 0) {
+    var leaf = product.variantPath[product.variantPath.length - 1];
+    priceToUse = leaf.price || product.price;
+    variantPath = product.variantPath;
+    variantLabel = product.variantPath.map(function(v) { return v.name; }).join(' / ');
+  } else if (product.selectedVariant) {
+    priceToUse = product.selectedVariant.price || product.price;
+    variantPath = [product.selectedVariant];
+    variantLabel = product.selectedVariant.name;
+  }
 
   if (existingIndex >= 0) {
     cart[existingIndex].quantity += 1;
@@ -47,7 +62,9 @@ function addToCart(product) {
       price: priceToUse,
       category: product.category,
       image: product.image,
-      variant: product.selectedVariant || null,
+      variant: product.selectedVariant || (variantPath ? variantPath[variantPath.length - 1] : null),
+      variantPath: variantPath,
+      variantLabel: variantLabel,
       cartItemId: cartItemId,
       quantity: 1,
     });

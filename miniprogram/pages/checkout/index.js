@@ -72,12 +72,19 @@ Page({
 
     var orderData = {
       items: that.data.cartItems.map(function (item) {
+        var variantLabel = '';
+        if (item.variantLabel) {
+          variantLabel = item.variantLabel;
+        } else if (item.variant) {
+          variantLabel = item.variant.name || '';
+        }
         return {
           productId: item._id || '',
           productNumId: item.id,
           name: item.name,
           image: item.image,
-          variant: item.variant ? item.variant.name : '',
+          variant: variantLabel,
+          variantPath: item.variantPath || null,
           price: item.price,
           quantity: item.quantity,
         };

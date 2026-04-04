@@ -1,5 +1,5 @@
 import { useState, useRef, type FormEvent } from 'react';
-import { Plus, Edit2, Trash2, Check, X, ChevronUp, ChevronDown, GripVertical } from 'lucide-react';
+import { Plus, Edit2, Trash2, Check, X, GripVertical, Save } from 'lucide-react';
 import {
   createCategory,
   updateCategory,
@@ -9,7 +9,7 @@ import {
 import { useCategories } from '../hooks/useSharedData';
 
 export default function Categories() {
-  const { categories, loading, invalidate: reloadCategories } = useCategories();
+  const { categories, loading, mutate, invalidate: reloadCategories } = useCategories();
   const [newName, setNewName] = useState('');
   const [adding, setAdding] = useState(false);
   const [showAddRow, setShowAddRow] = useState(false);
@@ -17,6 +17,8 @@ export default function Categories() {
   const [editingName, setEditingName] = useState('');
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [error, setError] = useState('');
+  const [orderChanged, setOrderChanged] = useState(false);
+  const [saving, setSaving] = useState(false);
   const dragIndexRef = useRef<number | null>(null);
   const [dragOverIndex, setDragOverIndex] = useState<number | null>(null);
 
@@ -59,7 +61,7 @@ export default function Categories() {
       const res = await updateCategory(id, name);
       if (!res.success) throw new Error(res.errMsg);
       setEditingId(null);
-      await reloadCategories();
+      mutate(categories.map(c => (String(c._id ?? c.id)) === id ? { ...c, name } : c));
     } catch (err) {
       setError(err instanceof Error ? err.message : '更新失败');
     }
@@ -73,7 +75,7 @@ export default function Categories() {
     try {
       const res = await deleteCategory(id);
       if (!res.success) throw new Error(res.errMsg);
-      await reloadCategories();
+      mutate(categories.filter(c => (String(c._id ?? c.id)) !== id));
     } catch (err) {
       setError(err instanceof Error ? err.message : '删除失败');
     } finally {
@@ -81,41 +83,25 @@ export default function Categories() {
     }
   }
 
-  async function saveOrder(newList: typeof categories) {
-    const items = newList.map((c, i) => ({ _id: String(c._id ?? c.id), sortOrder: i + 1 }));
+  async function handleSaveOrder() {
+    setSaving(true);
+    setError('');
+    const items = categories.map((c, i) => ({ _id: String(c._id ?? c.id), sortOrder: i + 1 }));
     try {
-      await reorderCategories(items);
-      await reloadCategories();
+      const res = await reorderCategories(items);
+      if (!res.success) throw new Error(res.errMsg);
+      setOrderChanged(false);
     } catch {
       setError('排序保存失败');
+    } finally {
+      setSaving(false);
     }
   }
 
-  async function handleMoveUp(index: number) {
-    if (index <= 0) return;
-    const newList = [...categories];
-    [newList[index - 1], newList[index]] = [newList[index], newList[index - 1]];
-    await saveOrder(newList);
-  }
-
-  async function handleMoveDown(index: number) {
-    if (index >= categories.length - 1) return;
-    const newList = [...categories];
-    [newList[index], newList[index + 1]] = [newList[index + 1], newList[index]];
-    await saveOrder(newList);
-  }
-
-  function onDragStart(index: number) {
-    dragIndexRef.current = index;
-  }
-  function onDragOver(e: React.DragEvent, index: number) {
-    e.preventDefault();
-    setDragOverIndex(index);
-  }
-  function onDragLeave() {
-    setDragOverIndex(null);
-  }
-  async function onDrop(index: number) {
+  function onDragStart(index: number) { dragIndexRef.current = index; }
+  function onDragOver(e: React.DragEvent, index: number) { e.preventDefault(); setDragOverIndex(index); }
+  function onDragLeave() { setDragOverIndex(null); }
+  function onDrop(index: number) {
     setDragOverIndex(null);
     const from = dragIndexRef.current;
     if (from === null || from === index) return;
@@ -123,30 +109,32 @@ export default function Categories() {
     const [moved] = newList.splice(from, 1);
     newList.splice(index, 0, moved);
     dragIndexRef.current = null;
-    await saveOrder(newList);
+    mutate(newList);
+    setOrderChanged(true);
   }
-  function onDragEnd() {
-    dragIndexRef.current = null;
-    setDragOverIndex(null);
-  }
+  function onDragEnd() { dragIndexRef.current = null; setDragOverIndex(null); }
 
   return (
     <div className="space-y-8 font-sans">
       <div className="flex justify-between items-center">
         <h1 className="text-xl font-bold text-black uppercase tracking-widest">品类管理</h1>
-        <button
-          onClick={() => { setShowAddRow(true); setError(''); }}
-          className="bg-black text-white py-2 px-6 text-xs uppercase tracking-widest font-bold hover:bg-gray-800 transition-colors flex items-center gap-2"
-        >
-          <Plus size={16} strokeWidth={1.5} />
-          新增品类
-        </button>
+        <div className="flex items-center gap-3">
+          {orderChanged && (
+            <button onClick={handleSaveOrder} disabled={saving}
+              className="bg-black text-white py-2 px-6 text-xs uppercase tracking-widest font-bold hover:bg-gray-800 transition-colors flex items-center gap-2 disabled:opacity-50 animate-pulse">
+              <Save size={16} strokeWidth={1.5} />
+              {saving ? '保存中...' : '保存排序'}
+            </button>
+          )}
+          <button onClick={() => { setShowAddRow(true); setError(''); }}
+            className="bg-black text-white py-2 px-6 text-xs uppercase tracking-widest font-bold hover:bg-gray-800 transition-colors flex items-center gap-2">
+            <Plus size={16} strokeWidth={1.5} /> 新增品类
+          </button>
+        </div>
       </div>
 
       {error && (
-        <div className="bg-red-50 border border-red-200 px-4 py-3 text-xs text-red-700 font-bold uppercase tracking-widest">
-          {error}
-        </div>
+        <div className="bg-red-50 border border-red-200 px-4 py-3 text-xs text-red-700 font-bold uppercase tracking-widest">{error}</div>
       )}
 
       <div className="bg-white border border-gray-200 overflow-hidden">
@@ -156,7 +144,7 @@ export default function Categories() {
           <table className="w-full text-left border-collapse">
             <thead>
               <tr className="bg-gray-50 text-gray-500 text-[10px] uppercase tracking-widest border-b border-gray-200">
-                <th className="p-4 font-bold w-24">排序</th>
+                <th className="p-4 font-bold w-12"></th>
                 <th className="p-4 font-bold w-16">#</th>
                 <th className="p-4 font-bold">品类名称</th>
                 <th className="p-4 font-bold text-right">操作</th>
@@ -191,29 +179,12 @@ export default function Categories() {
               {categories.map((cat, index) => {
                 const id = String(cat._id ?? cat.id);
                 const isEditing = editingId === id;
-
                 return (
-                  <tr key={id}
-                    draggable={!isEditing}
-                    onDragStart={() => onDragStart(index)}
-                    onDragOver={e => onDragOver(e, index)}
-                    onDragLeave={onDragLeave}
-                    onDrop={() => onDrop(index)}
-                    onDragEnd={onDragEnd}
-                    className={`transition-colors ${dragOverIndex === index ? 'bg-gray-100 border-t-2 border-black' : 'hover:bg-gray-50'}`}
-                  >
+                  <tr key={id} draggable={!isEditing} onDragStart={() => onDragStart(index)} onDragOver={e => onDragOver(e, index)}
+                    onDragLeave={onDragLeave} onDrop={() => onDrop(index)} onDragEnd={onDragEnd}
+                    className={`transition-colors ${dragOverIndex === index ? 'bg-gray-100 border-t-2 border-black' : 'hover:bg-gray-50'}`}>
                     <td className="p-4">
-                      <div className="flex items-center gap-1">
-                        <button onClick={() => handleMoveUp(index)} disabled={index === 0}
-                          className="p-1 text-gray-400 hover:text-black disabled:opacity-20 transition-colors" title="上移">
-                          <ChevronUp size={16} strokeWidth={2} />
-                        </button>
-                        <button onClick={() => handleMoveDown(index)} disabled={index === categories.length - 1}
-                          className="p-1 text-gray-400 hover:text-black disabled:opacity-20 transition-colors" title="下移">
-                          <ChevronDown size={16} strokeWidth={2} />
-                        </button>
-                        <GripVertical size={16} className="text-gray-300 cursor-grab active:cursor-grabbing ml-1" />
-                      </div>
+                      <GripVertical size={16} className="text-gray-300 cursor-grab active:cursor-grabbing" />
                     </td>
                     <td className="p-4 text-gray-400 text-xs font-bold">{index + 1}</td>
                     <td className="p-4">
@@ -267,7 +238,7 @@ export default function Categories() {
 
       <div className="bg-gray-50 border border-gray-200 px-6 py-4">
         <p className="text-[10px] text-gray-500 uppercase tracking-widest font-bold">
-          提示：拖拽行或使用上下箭头可调整排序，排序会同步到小程序前端。如该品类下有商品，则无法删除。
+          提示：拖拽行可调整排序，调整后点击「保存排序」同步到小程序前端。如该品类下有商品，则无法删除。
         </p>
       </div>
     </div>
