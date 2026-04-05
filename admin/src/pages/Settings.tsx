@@ -1,86 +1,82 @@
 import { useState, useEffect, useCallback } from 'react';
-import { Search, ShieldCheck, ShieldOff, UserCog, Loader2 } from 'lucide-react';
-import {
-  fetchUsers,
-  fetchAdmins,
-  setUserAdmin,
-  type UserProfile,
-  type AdminUser,
-} from '../api';
+import { UserCog, Plus, Trash2, Loader2, Copy, Check, AlertTriangle } from 'lucide-react';
+import { fetchAdminAccounts, createAdminAccount, deleteAdminAccount, type AdminAccount } from '../api';
 
 const th = 'px-4 py-3 text-left text-[10px] font-bold uppercase tracking-widest text-gray-400';
 const td = 'px-4 py-3 text-xs text-gray-600';
 
 export default function Settings() {
-  const [admins, setAdmins] = useState<AdminUser[]>([]);
-  const [users, setUsers] = useState<UserProfile[]>([]);
-  const [keyword, setKeyword] = useState('');
-  const [page, setPage] = useState(1);
-  const [total, setTotal] = useState(0);
-  const [loadingAdmins, setLoadingAdmins] = useState(true);
-  const [loadingUsers, setLoadingUsers] = useState(false);
-  const [toggling, setToggling] = useState<string | null>(null);
+  const [accounts, setAccounts] = useState<AdminAccount[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [newUsername, setNewUsername] = useState('');
+  const [creating, setCreating] = useState(false);
+  const [createError, setCreateError] = useState('');
+  const [generatedCreds, setGeneratedCreds] = useState<{ username: string; password: string } | null>(null);
+  const [copiedField, setCopiedField] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState<string | null>(null);
 
-  const PAGE_SIZE = 20;
-
-  const loadAdmins = useCallback(async () => {
-    setLoadingAdmins(true);
+  const loadAccounts = useCallback(async () => {
+    setLoading(true);
     try {
-      const res = await fetchAdmins();
-      if (res.success) setAdmins(res.data);
+      const res = await fetchAdminAccounts();
+      if (res.success) setAccounts(res.data);
     } catch (err) {
-      console.error('Failed to load admins:', err);
+      console.error('Failed to load admin accounts:', err);
     } finally {
-      setLoadingAdmins(false);
-    }
-  }, []);
-
-  const loadUsers = useCallback(async (p: number, kw: string) => {
-    setLoadingUsers(true);
-    try {
-      const res = await fetchUsers({ page: p, pageSize: PAGE_SIZE, keyword: kw });
-      if (res.success) {
-        setUsers(res.data.list);
-        setTotal(res.data.total);
-      }
-    } catch (err) {
-      console.error('Failed to load users:', err);
-    } finally {
-      setLoadingUsers(false);
+      setLoading(false);
     }
   }, []);
 
   useEffect(() => {
-    loadAdmins();
-  }, [loadAdmins]);
+    loadAccounts();
+  }, [loadAccounts]);
 
-  useEffect(() => {
-    loadUsers(page, keyword);
-  }, [page, keyword, loadUsers]);
-
-  async function handleToggleAdmin(userId: string, currentIsAdmin: boolean) {
-    setToggling(userId);
+  async function handleCreate() {
+    if (!newUsername.trim() || newUsername.trim().length < 3) {
+      setCreateError('用户名至少 3 个字符');
+      return;
+    }
+    setCreating(true);
+    setCreateError('');
     try {
-      const res = await setUserAdmin(userId, !currentIsAdmin);
+      const res = await createAdminAccount(newUsername.trim());
       if (res.success) {
-        setUsers(prev => prev.map(u =>
-          u._id === userId ? { ...u, isAdmin: !currentIsAdmin } : u
-        ));
-        await loadAdmins();
+        setGeneratedCreds({
+          username: res.data.username,
+          password: res.data.generatedPassword!,
+        });
+        setNewUsername('');
+        await loadAccounts();
+      } else {
+        setCreateError(res.errMsg || 'Create failed');
       }
-    } catch (err) {
-      console.error('Failed to toggle admin:', err);
+    } catch (err: any) {
+      setCreateError(err.message || 'Create failed');
     } finally {
-      setToggling(null);
+      setCreating(false);
     }
   }
 
-  function handleSearch(val: string) {
-    setKeyword(val);
-    setPage(1);
+  async function handleDelete(id: string) {
+    if (!confirm('确定删除此管理员账号？')) return;
+    setDeleting(id);
+    try {
+      const res = await deleteAdminAccount(id);
+      if (res.success) {
+        setAccounts(prev => prev.filter(a => a._id !== id));
+      }
+    } catch (err) {
+      console.error('Delete failed:', err);
+    } finally {
+      setDeleting(null);
+    }
   }
 
-  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  function copyToClipboard(text: string, field: string) {
+    navigator.clipboard.writeText(text);
+    setCopiedField(field);
+    setTimeout(() => setCopiedField(null), 2000);
+  }
 
   return (
     <div className="space-y-8 font-sans">
@@ -88,195 +84,185 @@ export default function Settings() {
         <h1 className="text-xl font-bold text-black uppercase tracking-widest">设置</h1>
       </div>
 
-      {/* Current Admins */}
+      {/* Generated credentials modal */}
+      {generatedCreds && (
+        <div className="bg-yellow-50 border-2 border-yellow-200 p-6 space-y-4">
+          <div className="flex items-start gap-3">
+            <AlertTriangle size={18} className="text-yellow-600 flex-shrink-0 mt-0.5" />
+            <div>
+              <h3 className="text-xs font-bold uppercase tracking-widest text-black mb-1">
+                管理员账号创建成功
+              </h3>
+              <p className="text-[10px] text-gray-500 leading-relaxed">
+                请立即复制以下凭据并安全发送给该管理员。密码仅显示一次，关闭后无法再次查看。
+                首次登录后系统将强制修改密码。
+              </p>
+            </div>
+          </div>
+
+          <div className="bg-white border border-gray-200 divide-y divide-gray-100">
+            <div className="flex items-center justify-between px-4 py-3">
+              <div>
+                <div className="text-[10px] text-gray-400 uppercase tracking-widest mb-1">Username</div>
+                <div className="text-sm font-bold text-black font-mono">{generatedCreds.username}</div>
+              </div>
+              <button
+                onClick={() => copyToClipboard(generatedCreds.username, 'username')}
+                className="p-2 text-gray-400 hover:text-black transition-colors"
+              >
+                {copiedField === 'username' ? <Check size={14} className="text-green-500" /> : <Copy size={14} />}
+              </button>
+            </div>
+            <div className="flex items-center justify-between px-4 py-3">
+              <div>
+                <div className="text-[10px] text-gray-400 uppercase tracking-widest mb-1">Password</div>
+                <div className="text-sm font-bold text-black font-mono break-all">{generatedCreds.password}</div>
+              </div>
+              <button
+                onClick={() => copyToClipboard(generatedCreds.password, 'password')}
+                className="p-2 text-gray-400 hover:text-black transition-colors"
+              >
+                {copiedField === 'password' ? <Check size={14} className="text-green-500" /> : <Copy size={14} />}
+              </button>
+            </div>
+          </div>
+
+          <button
+            onClick={() => setGeneratedCreds(null)}
+            className="w-full py-2.5 bg-black text-white text-[10px] font-bold uppercase tracking-widest hover:bg-gray-900 transition-colors"
+          >
+            我已保存，关闭
+          </button>
+        </div>
+      )}
+
+      {/* Create admin */}
+      <div className="bg-white border border-gray-200">
+        <div className="px-6 py-4 border-b border-gray-100 flex items-center gap-2">
+          <Plus size={14} strokeWidth={1.5} />
+          <h2 className="text-xs font-bold uppercase tracking-widest text-black">
+            创建管理员账号
+          </h2>
+        </div>
+        <div className="p-6">
+          <div className="flex gap-3">
+            <input
+              type="text"
+              placeholder="输入用户名（至少 3 个字符）"
+              value={newUsername}
+              onChange={e => { setNewUsername(e.target.value); setCreateError(''); }}
+              onKeyDown={e => e.key === 'Enter' && handleCreate()}
+              className="flex-1 px-4 py-2.5 border border-gray-200 text-xs placeholder-gray-300 focus:outline-none focus:border-black transition-colors"
+            />
+            <button
+              onClick={handleCreate}
+              disabled={creating || !newUsername.trim()}
+              className="px-6 py-2.5 bg-black text-white text-[10px] font-bold uppercase tracking-widest hover:bg-gray-900 disabled:bg-gray-300 disabled:cursor-not-allowed transition-colors flex items-center gap-2"
+            >
+              {creating ? <Loader2 size={12} className="animate-spin" /> : <Plus size={12} />}
+              创建
+            </button>
+          </div>
+          {createError && (
+            <p className="text-[10px] text-red-500 mt-2">{createError}</p>
+          )}
+          <p className="text-[10px] text-gray-300 mt-2">
+            系统将自动生成 16 位复杂密码。首次登录后强制修改。
+          </p>
+        </div>
+      </div>
+
+      {/* Admin list */}
       <div className="bg-white border border-gray-200">
         <div className="px-6 py-4 border-b border-gray-100 flex items-center gap-2">
           <UserCog size={14} strokeWidth={1.5} />
           <h2 className="text-xs font-bold uppercase tracking-widest text-black">
-            当前管理员
+            管理员列表
           </h2>
           <span className="ml-auto text-[10px] text-gray-400 tabular-nums">
-            {admins.length} 位管理员
+            {accounts.length} 个账号
           </span>
         </div>
 
-        {loadingAdmins ? (
+        {loading ? (
           <div className="flex items-center justify-center py-12">
             <Loader2 size={16} className="animate-spin text-gray-300" />
           </div>
-        ) : admins.length === 0 ? (
+        ) : accounts.length === 0 ? (
           <div className="py-12 text-center text-xs text-gray-400 uppercase tracking-widest">
-            暂无管理员，请在下方用户列表中设置
+            暂无管理员账号
           </div>
         ) : (
-          <div className="divide-y divide-gray-100">
-            {admins.map(admin => (
-              <div key={admin._id} className="flex items-center gap-4 px-6 py-3">
-                <div className="w-8 h-8 rounded-full bg-gray-100 overflow-hidden flex-shrink-0">
-                  {admin.avatarTempUrl || admin.avatarUrl ? (
-                    <img
-                      src={admin.avatarTempUrl || admin.avatarUrl}
-                      alt=""
-                      className="w-full h-full object-cover"
-                    />
-                  ) : (
-                    <div className="w-full h-full flex items-center justify-center text-[10px] font-bold text-gray-400">
-                      {(admin.nickname || '?')[0]}
-                    </div>
-                  )}
-                </div>
-                <div className="flex-1 min-w-0">
-                  <div className="text-xs font-bold text-black truncate">
-                    {admin.nickname || 'Unknown'}
-                  </div>
-                  <div className="text-[10px] text-gray-400 font-mono truncate">
-                    {admin._openid}
-                  </div>
-                </div>
-                <span className="inline-flex items-center gap-1 px-2 py-1 bg-black text-white text-[10px] font-bold uppercase tracking-widest">
-                  <ShieldCheck size={10} />
-                  Admin
-                </span>
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
-
-      {/* User List for Admin Assignment */}
-      <div className="bg-white border border-gray-200">
-        <div className="px-6 py-4 border-b border-gray-100">
-          <h2 className="text-xs font-bold uppercase tracking-widest text-black mb-3">
-            用户列表
-          </h2>
-          <div className="relative">
-            <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-300" />
-            <input
-              type="text"
-              placeholder="搜索 OpenID 或昵称..."
-              value={keyword}
-              onChange={e => handleSearch(e.target.value)}
-              className="w-full pl-9 pr-4 py-2.5 border border-gray-200 text-xs placeholder-gray-300 focus:outline-none focus:border-black transition-colors"
-            />
-          </div>
-        </div>
-
-        {loadingUsers ? (
-          <div className="flex items-center justify-center py-12">
-            <Loader2 size={16} className="animate-spin text-gray-300" />
-          </div>
-        ) : users.length === 0 ? (
-          <div className="py-12 text-center text-xs text-gray-400 uppercase tracking-widest">
-            未找到用户
-          </div>
-        ) : (
-          <>
-            <table className="w-full">
-              <thead>
-                <tr className="bg-gray-50">
-                  <th className={th}>用户</th>
-                  <th className={th}>OpenID</th>
-                  <th className={`${th} text-center w-24`}>状态</th>
-                  <th className={`${th} text-center w-28`}>操作</th>
+          <table className="w-full">
+            <thead>
+              <tr className="bg-gray-50">
+                <th className={th}>用户名</th>
+                <th className={`${th} text-center w-28`}>状态</th>
+                <th className={`${th} w-40`}>创建时间</th>
+                <th className={`${th} w-40`}>最近登录</th>
+                <th className={`${th} text-center w-24`}>操作</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-gray-100">
+              {accounts.map(account => (
+                <tr key={account._id} className="hover:bg-gray-50 transition-colors">
+                  <td className={td}>
+                    <span className="font-bold text-black">{account.username}</span>
+                  </td>
+                  <td className={`${td} text-center`}>
+                    {account.mustChangePassword ? (
+                      <span className="inline-flex items-center gap-1 text-[10px] font-bold text-yellow-600 uppercase tracking-widest">
+                        <AlertTriangle size={10} />
+                        待改密
+                      </span>
+                    ) : (
+                      <span className="text-[10px] font-bold text-green-600 uppercase tracking-widest">
+                        正常
+                      </span>
+                    )}
+                  </td>
+                  <td className={`${td} text-gray-400 tabular-nums`}>
+                    {formatDate(account.createdAt)}
+                  </td>
+                  <td className={`${td} text-gray-400 tabular-nums`}>
+                    {account.lastLoginAt ? formatDate(account.lastLoginAt) : '—'}
+                  </td>
+                  <td className={`${td} text-center`}>
+                    <button
+                      onClick={() => handleDelete(account._id)}
+                      disabled={deleting === account._id}
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 text-[10px] font-bold uppercase tracking-widest text-red-500 border border-red-200 hover:bg-red-50 transition-colors disabled:opacity-50"
+                    >
+                      {deleting === account._id ? (
+                        <Loader2 size={10} className="animate-spin" />
+                      ) : (
+                        <Trash2 size={10} />
+                      )}
+                      删除
+                    </button>
+                  </td>
                 </tr>
-              </thead>
-              <tbody className="divide-y divide-gray-100">
-                {users.map(user => {
-                  const isAdmin = !!user.isAdmin;
-                  const isToggling = toggling === user._id;
-                  return (
-                    <tr key={user._id} className="hover:bg-gray-50 transition-colors">
-                      <td className={td}>
-                        <div className="flex items-center gap-3">
-                          <div className="w-7 h-7 rounded-full bg-gray-100 overflow-hidden flex-shrink-0">
-                            {user.avatarTempUrl || user.avatarUrl ? (
-                              <img
-                                src={user.avatarTempUrl || user.avatarUrl}
-                                alt=""
-                                className="w-full h-full object-cover"
-                              />
-                            ) : (
-                              <div className="w-full h-full flex items-center justify-center text-[10px] font-bold text-gray-400">
-                                {(user.nickname || '?')[0]}
-                              </div>
-                            )}
-                          </div>
-                          <span className="font-medium text-black truncate max-w-[160px]">
-                            {user.nickname || '—'}
-                          </span>
-                        </div>
-                      </td>
-                      <td className={`${td} font-mono text-[10px] text-gray-400 max-w-[200px] truncate`}>
-                        {user._openid}
-                      </td>
-                      <td className={`${td} text-center`}>
-                        {isAdmin ? (
-                          <span className="inline-flex items-center gap-1 text-[10px] font-bold text-black uppercase tracking-widest">
-                            <ShieldCheck size={10} />
-                            管理员
-                          </span>
-                        ) : (
-                          <span className="text-[10px] text-gray-300 uppercase tracking-widest">
-                            普通用户
-                          </span>
-                        )}
-                      </td>
-                      <td className={`${td} text-center`}>
-                        <button
-                          disabled={isToggling}
-                          onClick={() => handleToggleAdmin(user._id, isAdmin)}
-                          className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-[10px] font-bold uppercase tracking-widest border transition-colors ${
-                            isAdmin
-                              ? 'border-red-200 text-red-500 hover:bg-red-50'
-                              : 'border-gray-200 text-gray-600 hover:bg-black hover:text-white hover:border-black'
-                          } ${isToggling ? 'opacity-50 cursor-not-allowed' : ''}`}
-                        >
-                          {isToggling ? (
-                            <Loader2 size={10} className="animate-spin" />
-                          ) : isAdmin ? (
-                            <ShieldOff size={10} />
-                          ) : (
-                            <ShieldCheck size={10} />
-                          )}
-                          {isAdmin ? '移除管理员' : '设为管理员'}
-                        </button>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-
-            {/* Pagination */}
-            {totalPages > 1 && (
-              <div className="flex items-center justify-between px-6 py-3 border-t border-gray-100">
-                <span className="text-[10px] text-gray-400 uppercase tracking-widest">
-                  共 {total} 位用户
-                </span>
-                <div className="flex items-center gap-2">
-                  <button
-                    disabled={page <= 1}
-                    onClick={() => setPage(p => p - 1)}
-                    className="px-3 py-1.5 text-[10px] font-bold uppercase tracking-widest border border-gray-200 hover:bg-black hover:text-white hover:border-black transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
-                  >
-                    上一页
-                  </button>
-                  <span className="text-[10px] tabular-nums text-gray-500">
-                    {page} / {totalPages}
-                  </span>
-                  <button
-                    disabled={page >= totalPages}
-                    onClick={() => setPage(p => p + 1)}
-                    className="px-3 py-1.5 text-[10px] font-bold uppercase tracking-widest border border-gray-200 hover:bg-black hover:text-white hover:border-black transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
-                  >
-                    下一页
-                  </button>
-                </div>
-              </div>
-            )}
-          </>
+              ))}
+            </tbody>
+          </table>
         )}
       </div>
     </div>
   );
+}
+
+function formatDate(dateStr: string): string {
+  try {
+    const d = new Date(dateStr);
+    if (isNaN(d.getTime())) return '—';
+    return d.toLocaleDateString('zh-CN', {
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+    });
+  } catch {
+    return '—';
+  }
 }

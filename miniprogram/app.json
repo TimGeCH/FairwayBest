@@ -17,8 +17,7 @@
     "pages/return-form/index",
     "pages/review-form/index",
     "pages/payment/index",
-    "pages/cancel-order/index",
-    "pages/scan-login/index"
+    "pages/cancel-order/index"
   ],
   "window": {
     "backgroundColor": "#FFFFFF",

@@ -16,10 +16,14 @@ import Inventory from './pages/Inventory';
 import InventoryDetail from './pages/InventoryDetail';
 
 function ProtectedRoutes() {
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, mustChangePassword } = useAuth();
 
   if (!isAuthenticated) {
     return <Navigate to="/login" replace />;
+  }
+
+  if (mustChangePassword) {
+    return <Login />;
   }
 
   return (
@@ -44,9 +48,9 @@ function ProtectedRoutes() {
 }
 
 function LoginRoute() {
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, mustChangePassword } = useAuth();
 
-  if (isAuthenticated) {
+  if (isAuthenticated && !mustChangePassword) {
     return <Navigate to="/" replace />;
   }
 

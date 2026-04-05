@@ -394,8 +394,6 @@ export interface UserProfile {
   avatarTempUrl?: string;
   points: number;
   balance: number;
-  isAdmin?: boolean;
-  adminSetAt?: string;
   createdAt: string;
   lastLoginAt?: string;
 }
@@ -454,53 +452,31 @@ export async function resolveFileUrls(fileIds: string[]): Promise<ApiResponse<Re
   });
 }
 
-// ── Admin User Management ────────────────────────────────────────
+// ── Admin Accounts ──────────────────────────────────────────────
 
-export interface AdminUser {
+export interface AdminAccount {
   _id: string;
-  _openid: string;
-  nickname?: string;
-  avatarUrl?: string;
-  avatarTempUrl?: string;
-  isAdmin?: boolean;
-  adminSetAt?: string;
+  username: string;
+  mustChangePassword: boolean;
+  createdAt: string;
+  lastLoginAt: string | null;
+  generatedPassword?: string;
 }
 
-export async function fetchAdmins(): Promise<ApiResponse<AdminUser[]>> {
-  return request('/api/admins');
+export async function fetchAdminAccounts(): Promise<ApiResponse<AdminAccount[]>> {
+  return request('/api/admin-accounts');
 }
 
-export async function setUserAdmin(userId: string, isAdmin: boolean): Promise<ApiResponse<{ updated: boolean }>> {
-  return request(`/api/users/${userId}/admin`, {
-    method: 'PUT',
+export async function createAdminAccount(username: string): Promise<ApiResponse<AdminAccount>> {
+  return request('/api/admin-accounts', {
+    method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ isAdmin }),
+    body: JSON.stringify({ username }),
   });
 }
 
-// ── Scan Login (no auth required, use raw fetch) ─────────────────
-
-export async function createScanLogin(): Promise<{ success: boolean; data?: { token: string; expiresAt: string }; errMsg?: string }> {
-  const res = await fetch('/api/auth/scan-login/create', { method: 'POST' });
-  return res.json();
-}
-
-export async function checkScanLogin(token: string): Promise<{
-  success: boolean;
-  data?: { status: string; jwtToken?: string; nickname?: string; openid?: string };
-  errMsg?: string;
-}> {
-  const res = await fetch(`/api/auth/scan-login/check?token=${encodeURIComponent(token)}`);
-  return res.json();
-}
-
-export async function getScanLoginQRCode(token: string): Promise<{
-  success: boolean;
-  data?: { qrcode: string };
-  errMsg?: string;
-}> {
-  const res = await fetch(`/api/auth/scan-login/qrcode?token=${encodeURIComponent(token)}`);
-  return res.json();
+export async function deleteAdminAccount(id: string): Promise<ApiResponse<{ deleted: boolean }>> {
+  return request(`/api/admin-accounts/${id}`, { method: 'DELETE' });
 }
 
 // ── Helpers ─────────────────────────────────────────────────────

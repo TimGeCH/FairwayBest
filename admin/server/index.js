@@ -42,7 +42,7 @@ app.get("/health", (req, res) => {
 // ── Admin Authentication ─────────────────────────────────────────
 
 function authMiddleware(req, res, next) {
-  const publicPaths = ["/auth/login", "/auth/scan-login/create", "/auth/scan-login/check", "/auth/scan-login/qrcode"];
+  const publicPaths = ["/auth/login"];
   if (publicPaths.includes(req.path)) return next();
 
   const header = req.headers.authorization;
@@ -73,129 +73,194 @@ app.post("/api/auth/login", async (req, res) => {
         .json({ success: false, errMsg: "Missing credentials" });
     }
 
-    if (username !== ADMIN_USERNAME) {
-      return res
-        .status(401)
-        .json({ success: false, errMsg: "Invalid credentials" });
+    // 1. Try env-based login (legacy fallback)
+    if (
+      ADMIN_USERNAME &&
+      ADMIN_PASSWORD_HASH &&
+      username === ADMIN_USERNAME
+    ) {
+      const valid = await bcrypt.compare(password, ADMIN_PASSWORD_HASH);
+      if (valid) {
+        const token = jwt.sign(
+          { username, role: "admin", source: "env" },
+          JWT_SECRET,
+          { expiresIn: "7d" }
+        );
+        return res.json({
+          success: true,
+          data: { token, username, mustChangePassword: false },
+        });
+      }
     }
 
-    const valid = await bcrypt.compare(password, ADMIN_PASSWORD_HASH);
-    if (!valid) {
-      return res
-        .status(401)
-        .json({ success: false, errMsg: "Invalid credentials" });
-    }
-
-    const token = jwt.sign({ username, role: "admin" }, JWT_SECRET, {
-      expiresIn: "7d",
+    // 2. Try database admin account
+    const dbResult = await callOrderApi({
+      action: "adminAccountGetByUsername",
+      data: { username },
     });
-    res.json({ success: true, data: { token, username } });
+
+    if (dbResult.success && dbResult.data) {
+      const account = dbResult.data;
+      const valid = await bcrypt.compare(password, account.passwordHash);
+      if (valid) {
+        const token = jwt.sign(
+          {
+            username: account.username,
+            role: "admin",
+            source: "db",
+            accountId: account._id,
+          },
+          JWT_SECRET,
+          { expiresIn: "7d" }
+        );
+        return res.json({
+          success: true,
+          data: {
+            token,
+            username: account.username,
+            mustChangePassword: !!account.mustChangePassword,
+            accountId: account._id,
+          },
+        });
+      }
+    }
+
+    return res
+      .status(401)
+      .json({ success: false, errMsg: "Invalid credentials" });
   } catch (err) {
     console.error("[POST /api/auth/login]", err.message);
     res.status(500).json({ success: false, errMsg: "Server error" });
   }
 });
 
-// ── Scan-to-Login (public, no auth needed) ──────────────────────
+// ── Change Password ─────────────────────────────────────────────
 
-app.post("/api/auth/scan-login/create", async (req, res) => {
+app.post("/api/auth/change-password", async (req, res) => {
   try {
-    const result = await callOrderApi({ action: "scanLoginCreate", data: {} });
-    res.json(result);
-  } catch (err) {
-    console.error("[POST /api/auth/scan-login/create]", err.message);
-    res.status(500).json({ success: false, errMsg: err.message });
-  }
-});
-
-app.get("/api/auth/scan-login/check", async (req, res) => {
-  try {
-    const { token } = req.query;
-    if (!token) {
-      return res.status(400).json({ success: false, errMsg: "Missing token" });
+    const { accountId, newPassword } = req.body;
+    if (!accountId || !newPassword) {
+      return res
+        .status(400)
+        .json({ success: false, errMsg: "Missing accountId or newPassword" });
     }
-    const result = await callOrderApi({
-      action: "scanLoginCheck",
-      data: { token },
+
+    if (newPassword.length < 8) {
+      return res
+        .status(400)
+        .json({ success: false, errMsg: "Password must be at least 8 characters" });
+    }
+
+    const dbResult = await callOrderApi({
+      action: "adminAccountGetByUsername",
+      data: { username: req.admin?.username || "" },
     });
 
-    if (
-      result.success &&
-      result.data &&
-      result.data.status === "confirmed"
-    ) {
-      const jwtToken = jwt.sign(
-        {
-          username: result.data.nickname || result.data.openid,
-          role: "admin",
-          openid: result.data.openid,
-          loginType: "wechat_scan",
-        },
-        JWT_SECRET,
-        { expiresIn: "7d" }
-      );
-      result.data.jwtToken = jwtToken;
-    }
-
-    res.json(result);
-  } catch (err) {
-    console.error("[GET /api/auth/scan-login/check]", err.message);
-    res.status(500).json({ success: false, errMsg: err.message });
-  }
-});
-
-app.get("/api/auth/scan-login/qrcode", async (req, res) => {
-  try {
-    const { token } = req.query;
-    if (!token) {
-      return res.status(400).json({ success: false, errMsg: "Missing token" });
-    }
-    const result = await callOrderApi({
-      action: "scanLoginQRCode",
-      data: { token },
-    });
-    res.json(result);
-  } catch (err) {
-    console.error("[GET /api/auth/scan-login/qrcode]", err.message);
-    res.status(500).json({ success: false, errMsg: err.message });
-  }
-});
-
-// ── Admin User Management ──────────────────────────────────────
-
-app.get("/api/admins", async (req, res) => {
-  try {
-    const result = await callOrderApi({ action: "adminGetAdmins", data: {} });
-    if (result.success && Array.isArray(result.data)) {
-      const avatarIds = [];
-      result.data.forEach((u) => {
-        if (u.avatarUrl && u.avatarUrl.startsWith("cloud://"))
-          avatarIds.push(u.avatarUrl);
-      });
-      if (avatarIds.length > 0) {
-        const urlMap = await getTempFileURLs(avatarIds);
-        result.data.forEach((u) => {
-          if (u.avatarUrl && urlMap[u.avatarUrl])
-            u.avatarTempUrl = urlMap[u.avatarUrl];
-        });
+    if (dbResult.success && dbResult.data) {
+      const prevPasswords = dbResult.data.previousPasswords || [];
+      for (const prev of prevPasswords) {
+        const reused = await bcrypt.compare(newPassword, prev);
+        if (reused) {
+          return res.status(400).json({
+            success: false,
+            errMsg: "Cannot reuse a previous password",
+          });
+        }
       }
     }
+
+    const newHash = await bcrypt.hash(newPassword, 10);
+    const updateRes = await callOrderApi({
+      action: "adminAccountUpdatePassword",
+      data: { _id: accountId, newPasswordHash: newHash },
+    });
+
+    if (!updateRes.success) {
+      return res
+        .status(500)
+        .json({ success: false, errMsg: updateRes.errMsg || "Update failed" });
+    }
+
+    const token = jwt.sign(
+      {
+        username: req.admin.username,
+        role: "admin",
+        source: "db",
+        accountId,
+      },
+      JWT_SECRET,
+      { expiresIn: "7d" }
+    );
+
+    res.json({ success: true, data: { token, username: req.admin.username } });
+  } catch (err) {
+    console.error("[POST /api/auth/change-password]", err.message);
+    res.status(500).json({ success: false, errMsg: "Server error" });
+  }
+});
+
+// ── Admin Account CRUD ──────────────────────────────────────────
+
+app.get("/api/admin-accounts", async (req, res) => {
+  try {
+    const result = await callOrderApi({ action: "adminAccountList", data: {} });
     res.json(result);
   } catch (err) {
-    console.error("[GET /api/admins]", err.message);
+    console.error("[GET /api/admin-accounts]", err.message);
     res.status(500).json({ success: false, errMsg: err.message });
   }
 });
 
-app.put("/api/users/:id/admin", async (req, res) => {
+app.post("/api/admin-accounts", async (req, res) => {
   try {
-    const { id } = req.params;
-    const { isAdmin } = req.body;
-    const action = isAdmin ? "adminSetAdmin" : "adminRemoveAdmin";
-    const result = await callOrderApi({ action, data: { _id: id } });
+    const { username } = req.body;
+    if (!username || username.length < 3) {
+      return res
+        .status(400)
+        .json({ success: false, errMsg: "Username must be at least 3 characters" });
+    }
+
+    const chars =
+      "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789!@#$%&*";
+    let rawPassword = "";
+    for (let i = 0; i < 16; i++) {
+      rawPassword += chars.charAt(Math.floor(Math.random() * chars.length));
+    }
+
+    const passwordHash = await bcrypt.hash(rawPassword, 10);
+    const result = await callOrderApi({
+      action: "adminAccountCreate",
+      data: { username, passwordHash },
+    });
+
+    if (!result.success) {
+      return res
+        .status(400)
+        .json({ success: false, errMsg: result.errMsg });
+    }
+
+    res.json({
+      success: true,
+      data: {
+        ...result.data,
+        generatedPassword: rawPassword,
+      },
+    });
+  } catch (err) {
+    console.error("[POST /api/admin-accounts]", err.message);
+    res.status(500).json({ success: false, errMsg: err.message });
+  }
+});
+
+app.delete("/api/admin-accounts/:id", async (req, res) => {
+  try {
+    const result = await callOrderApi({
+      action: "adminAccountDelete",
+      data: { _id: req.params.id },
+    });
     res.json(result);
   } catch (err) {
-    console.error("[PUT /api/users/:id/admin]", err.message);
+    console.error("[DELETE /api/admin-accounts/:id]", err.message);
     res.status(500).json({ success: false, errMsg: err.message });
   }
 });

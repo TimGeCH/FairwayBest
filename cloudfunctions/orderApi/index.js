@@ -60,22 +60,18 @@ exports.main = async (event, context) => {
         return await adminUpdateStatus(data);
       case 'adminGetUsers':
         return await adminGetUsers(data);
-      case 'adminSetAdmin':
-        return await adminSetAdmin(data);
-      case 'adminRemoveAdmin':
-        return await adminRemoveAdmin(data);
-      case 'adminGetAdmins':
-        return await adminGetAdmins();
 
-      // ── Scan-to-login actions ────────────────────────────────────
-      case 'scanLoginCreate':
-        return await scanLoginCreate(data);
-      case 'scanLoginConfirm':
-        return await scanLoginConfirm(data, wxContext.OPENID);
-      case 'scanLoginCheck':
-        return await scanLoginCheck(data);
-      case 'scanLoginQRCode':
-        return await scanLoginQRCode(data);
+      // ── Admin account management ────────────────────────────────
+      case 'adminAccountCreate':
+        return await adminAccountCreate(data);
+      case 'adminAccountList':
+        return await adminAccountList();
+      case 'adminAccountDelete':
+        return await adminAccountDelete(data);
+      case 'adminAccountGetByUsername':
+        return await adminAccountGetByUsername(data);
+      case 'adminAccountUpdatePassword':
+        return await adminAccountUpdatePassword(data);
 
       default:
         return fail('Unknown action: ' + action);
@@ -519,145 +515,96 @@ async function adminGetUsers(data) {
   });
 }
 
-// ── Admin User Management ────────────────────────────────────────
+// ── Admin Account Management (adminusers collection) ─────────────
 
-async function adminSetAdmin(data) {
-  if (!data || !data._id) return fail('Missing user _id');
-  await db.collection('users').doc(data._id).update({
-    data: { isAdmin: true, adminSetAt: db.serverDate() },
-  });
-  return ok({ updated: true });
+var ADMIN_COLLECTION = 'adminusers';
+var _adminCollectionReady = false;
+
+async function ensureAdminCollection() {
+  if (_adminCollectionReady) return;
+  try {
+    await db.createCollection(ADMIN_COLLECTION);
+  } catch (e) {
+    if (e.errCode !== -502003 && !/already exist/i.test(e.message || '')) {
+      console.warn('[ensureAdminCollection]', e.errCode, e.message);
+    }
+  }
+  _adminCollectionReady = true;
 }
 
-async function adminRemoveAdmin(data) {
-  if (!data || !data._id) return fail('Missing user _id');
-  await db.collection('users').doc(data._id).update({
-    data: { isAdmin: false },
+async function adminAccountCreate(data) {
+  if (!data || !data.username || !data.passwordHash) {
+    return fail('Missing username or passwordHash');
+  }
+  await ensureAdminCollection();
+
+  var existing = await db.collection(ADMIN_COLLECTION)
+    .where({ username: data.username })
+    .limit(1)
+    .get();
+  if (existing.data.length > 0) return fail('Username already exists');
+
+  var addRes = await db.collection(ADMIN_COLLECTION).add({
+    data: {
+      username: data.username,
+      passwordHash: data.passwordHash,
+      mustChangePassword: true,
+      previousPasswords: [data.passwordHash],
+      createdAt: db.serverDate(),
+      lastLoginAt: null,
+    },
   });
-  return ok({ updated: true });
+  return ok({ _id: addRes._id, username: data.username });
 }
 
-async function adminGetAdmins() {
-  var res = await db.collection('users')
-    .where({ isAdmin: true })
-    .orderBy('adminSetAt', 'desc')
+async function adminAccountList() {
+  await ensureAdminCollection();
+  var res = await db.collection(ADMIN_COLLECTION)
+    .field({ _id: true, username: true, mustChangePassword: true, createdAt: true, lastLoginAt: true })
+    .orderBy('createdAt', 'desc')
     .limit(100)
     .get();
   return ok(res.data || []);
 }
 
-// ── Scan-to-Login ────────────────────────────────────────────────
+async function adminAccountDelete(data) {
+  if (!data || !data._id) return fail('Missing _id');
+  await db.collection(ADMIN_COLLECTION).doc(data._id).remove();
+  return ok({ deleted: true });
+}
 
-var SCAN_LOGIN_COLLECTION = 'scan_login_tokens';
+async function adminAccountGetByUsername(data) {
+  if (!data || !data.username) return fail('Missing username');
+  await ensureAdminCollection();
+  var res = await db.collection(ADMIN_COLLECTION)
+    .where({ username: data.username })
+    .limit(1)
+    .get();
+  if (res.data.length === 0) return ok(null);
 
-async function scanLoginCreate(data) {
-  var token = 'SL' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
-  var expiresAt = new Date(Date.now() + 5 * 60 * 1000);
-  await db.collection(SCAN_LOGIN_COLLECTION).add({
+  var account = res.data[0];
+  await db.collection(ADMIN_COLLECTION).doc(account._id).update({
+    data: { lastLoginAt: db.serverDate() },
+  });
+  return ok(account);
+}
+
+async function adminAccountUpdatePassword(data) {
+  if (!data || !data._id || !data.newPasswordHash) return fail('Missing _id or newPasswordHash');
+  await ensureAdminCollection();
+
+  var res = await db.collection(ADMIN_COLLECTION).doc(data._id).get();
+  var account = res.data;
+  var prev = account.previousPasswords || [];
+
+  await db.collection(ADMIN_COLLECTION).doc(data._id).update({
     data: {
-      token: token,
-      status: 'pending',
-      openid: null,
-      nickname: null,
-      avatarUrl: null,
-      createdAt: db.serverDate(),
-      expiresAt: expiresAt,
+      passwordHash: data.newPasswordHash,
+      mustChangePassword: false,
+      previousPasswords: _.push(data.newPasswordHash),
     },
   });
-  return ok({ token: token, expiresAt: expiresAt.toISOString() });
-}
-
-async function scanLoginConfirm(data, openid) {
-  if (!data || !data.token) return fail('Missing token');
-  if (!openid) return fail('Cannot identify user');
-
-  var tokenRes = await db.collection(SCAN_LOGIN_COLLECTION)
-    .where({ token: data.token, status: 'pending' })
-    .limit(1)
-    .get();
-
-  if (tokenRes.data.length === 0) return fail('Token invalid or expired');
-
-  var tokenDoc = tokenRes.data[0];
-  if (new Date(tokenDoc.expiresAt) < new Date()) {
-    await db.collection(SCAN_LOGIN_COLLECTION).doc(tokenDoc._id).update({ data: { status: 'expired' } });
-    return fail('Token expired');
-  }
-
-  var userRes = await db.collection('users')
-    .where({ _openid: openid })
-    .limit(1)
-    .get();
-
-  if (userRes.data.length === 0) return fail('User not found');
-  var user = userRes.data[0];
-
-  if (!user.isAdmin) return fail('NOT_ADMIN');
-
-  await db.collection(SCAN_LOGIN_COLLECTION).doc(tokenDoc._id).update({
-    data: {
-      status: 'confirmed',
-      openid: openid,
-      nickname: user.nickname || '',
-      avatarUrl: user.avatarUrl || '',
-      confirmedAt: db.serverDate(),
-    },
-  });
-  return ok({ confirmed: true });
-}
-
-async function scanLoginCheck(data) {
-  if (!data || !data.token) return fail('Missing token');
-
-  var res = await db.collection(SCAN_LOGIN_COLLECTION)
-    .where({ token: data.token })
-    .limit(1)
-    .get();
-
-  if (res.data.length === 0) return ok({ status: 'not_found' });
-
-  var doc = res.data[0];
-  if (doc.status === 'confirmed') {
-    await db.collection(SCAN_LOGIN_COLLECTION).doc(doc._id).remove();
-    return ok({
-      status: 'confirmed',
-      openid: doc.openid,
-      nickname: doc.nickname,
-      avatarUrl: doc.avatarUrl,
-    });
-  }
-
-  if (new Date(doc.expiresAt) < new Date()) {
-    await db.collection(SCAN_LOGIN_COLLECTION).doc(doc._id).remove();
-    return ok({ status: 'expired' });
-  }
-
-  return ok({ status: 'pending' });
-}
-
-async function scanLoginQRCode(data) {
-  if (!data || !data.token) return fail('Missing token');
-
-  try {
-    var result = await cloud.openapi.wxacode.getUnlimited({
-      scene: data.token,
-      page: 'pages/scan-login/index',
-      width: 280,
-      autoColor: false,
-      lineColor: { r: 0, g: 0, b: 0 },
-      isHyaline: false,
-    });
-
-    if (result.errCode !== 0 && result.errCode !== undefined) {
-      return fail('QR code generation failed: ' + (result.errMsg || result.errCode));
-    }
-
-    var base64 = result.buffer.toString('base64');
-    return ok({ qrcode: 'data:image/png;base64,' + base64 });
-  } catch (err) {
-    console.error('[scanLoginQRCode]', err);
-    return fail('QR code generation error: ' + (err.message || String(err)));
-  }
+  return ok({ updated: true, previousCount: prev.length });
 }
 
 // ── Helpers ─────────────────────────────────────────────────────

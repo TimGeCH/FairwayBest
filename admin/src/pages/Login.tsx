@@ -1,72 +1,23 @@
-import { useState, useEffect, useRef, useCallback, type FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
 import { useAuth } from '../contexts/AuthContext';
-import { createScanLogin, checkScanLogin, getScanLoginQRCode } from '../api';
-import { Loader2, RefreshCw, Smartphone } from 'lucide-react';
-
-type LoginTab = 'password' | 'wechat';
+import { AlertTriangle, Eye, EyeOff } from 'lucide-react';
 
 export default function Login() {
-  const { login, loginWithToken } = useAuth();
-  const [tab, setTab] = useState<LoginTab>('password');
+  const { login, changePassword, mustChangePassword, isAuthenticated } = useAuth();
 
-  return (
-    <div className="min-h-screen bg-white flex items-center justify-center p-4">
-      <div className="w-full max-w-sm">
-        <div className="flex flex-col items-center mb-10">
-          <div className="w-14 h-14 bg-black flex items-center justify-center text-white text-xl font-bold uppercase tracking-widest mb-6">
-            FB
-          </div>
-          <h1 className="text-xs font-bold uppercase tracking-[0.3em] text-black">
-            Fairway Beast
-          </h1>
-          <p className="text-[10px] font-bold uppercase tracking-widest text-gray-400 mt-2">
-            Admin Console
-          </p>
-        </div>
+  if (isAuthenticated && mustChangePassword) {
+    return <ForceChangePassword changePassword={changePassword} />;
+  }
 
-        {/* Tab switcher */}
-        <div className="flex border border-gray-200 mb-8">
-          <button
-            onClick={() => setTab('password')}
-            className={`flex-1 py-2.5 text-[10px] font-bold uppercase tracking-widest transition-colors ${
-              tab === 'password'
-                ? 'bg-black text-white'
-                : 'bg-white text-gray-400 hover:text-gray-600'
-            }`}
-          >
-            账号密码
-          </button>
-          <button
-            onClick={() => setTab('wechat')}
-            className={`flex-1 py-2.5 text-[10px] font-bold uppercase tracking-widest transition-colors ${
-              tab === 'wechat'
-                ? 'bg-black text-white'
-                : 'bg-white text-gray-400 hover:text-gray-600'
-            }`}
-          >
-            微信扫码
-          </button>
-        </div>
-
-        {tab === 'password' ? (
-          <PasswordLogin login={login} />
-        ) : (
-          <WeChatScanLogin loginWithToken={loginWithToken} />
-        )}
-
-        <p className="text-center text-[10px] text-gray-300 uppercase tracking-widest mt-12">
-          Fairway Beast Admin v1.0
-        </p>
-      </div>
-    </div>
-  );
+  return <LoginForm login={login} />;
 }
 
-function PasswordLogin({ login }: { login: (u: string, p: string) => Promise<void> }) {
+function LoginForm({ login }: { login: (u: string, p: string) => Promise<void> }) {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const [showPwd, setShowPwd] = useState(false);
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
@@ -82,187 +33,194 @@ function PasswordLogin({ login }: { login: (u: string, p: string) => Promise<voi
   }
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-5">
-      <div className="space-y-2">
-        <label className="text-[10px] font-bold uppercase tracking-widest text-gray-500">
-          Username
-        </label>
-        <input
-          type="text"
-          value={username}
-          onChange={e => setUsername(e.target.value)}
-          className="w-full px-4 py-3 border border-gray-200 text-sm font-medium text-black placeholder-gray-300 outline-none focus:border-black transition-colors"
-          placeholder="Enter username"
-          autoComplete="username"
-          required
-        />
-      </div>
-
-      <div className="space-y-2">
-        <label className="text-[10px] font-bold uppercase tracking-widest text-gray-500">
-          Password
-        </label>
-        <input
-          type="password"
-          value={password}
-          onChange={e => setPassword(e.target.value)}
-          className="w-full px-4 py-3 border border-gray-200 text-sm font-medium text-black placeholder-gray-300 outline-none focus:border-black transition-colors"
-          placeholder="Enter password"
-          autoComplete="current-password"
-          required
-        />
-      </div>
-
-      {error && (
-        <div className="px-4 py-3 bg-black text-white text-xs font-bold uppercase tracking-widest">
-          {error}
+    <div className="min-h-screen bg-white flex items-center justify-center p-4">
+      <div className="w-full max-w-sm">
+        <div className="flex flex-col items-center mb-12">
+          <div className="w-14 h-14 bg-black flex items-center justify-center text-white text-xl font-bold uppercase tracking-widest mb-6">
+            FB
+          </div>
+          <h1 className="text-xs font-bold uppercase tracking-[0.3em] text-black">
+            Fairway Beast
+          </h1>
+          <p className="text-[10px] font-bold uppercase tracking-widest text-gray-400 mt-2">
+            Admin Console
+          </p>
         </div>
-      )}
 
-      <button
-        type="submit"
-        disabled={loading}
-        className="w-full py-3.5 bg-black text-white text-xs font-bold uppercase tracking-widest hover:bg-gray-900 disabled:bg-gray-300 disabled:cursor-not-allowed transition-colors"
-      >
-        {loading ? 'Authenticating...' : 'Sign In'}
-      </button>
-    </form>
+        <form onSubmit={handleSubmit} className="space-y-5">
+          <div className="space-y-2">
+            <label className="text-[10px] font-bold uppercase tracking-widest text-gray-500">
+              Username
+            </label>
+            <input
+              type="text"
+              value={username}
+              onChange={e => setUsername(e.target.value)}
+              className="w-full px-4 py-3 border border-gray-200 text-sm font-medium text-black placeholder-gray-300 outline-none focus:border-black transition-colors"
+              placeholder="Enter username"
+              autoComplete="username"
+              required
+            />
+          </div>
+
+          <div className="space-y-2">
+            <label className="text-[10px] font-bold uppercase tracking-widest text-gray-500">
+              Password
+            </label>
+            <div className="relative">
+              <input
+                type={showPwd ? 'text' : 'password'}
+                value={password}
+                onChange={e => setPassword(e.target.value)}
+                className="w-full px-4 py-3 pr-12 border border-gray-200 text-sm font-medium text-black placeholder-gray-300 outline-none focus:border-black transition-colors"
+                placeholder="Enter password"
+                autoComplete="current-password"
+                required
+              />
+              <button
+                type="button"
+                onClick={() => setShowPwd(v => !v)}
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-300 hover:text-gray-600 transition-colors"
+                tabIndex={-1}
+              >
+                {showPwd ? <EyeOff size={16} /> : <Eye size={16} />}
+              </button>
+            </div>
+          </div>
+
+          {error && (
+            <div className="px-4 py-3 bg-black text-white text-xs font-bold uppercase tracking-widest">
+              {error}
+            </div>
+          )}
+
+          <button
+            type="submit"
+            disabled={loading}
+            className="w-full py-3.5 bg-black text-white text-xs font-bold uppercase tracking-widest hover:bg-gray-900 disabled:bg-gray-300 disabled:cursor-not-allowed transition-colors"
+          >
+            {loading ? 'Authenticating...' : 'Sign In'}
+          </button>
+        </form>
+
+        <p className="text-center text-[10px] text-gray-300 uppercase tracking-widest mt-12">
+          Fairway Beast Admin v1.0
+        </p>
+      </div>
+    </div>
   );
 }
 
-function WeChatScanLogin({ loginWithToken }: { loginWithToken: (token: string, username: string) => void }) {
-  const [qrcode, setQrcode] = useState('');
-  const [scanToken, setScanToken] = useState('');
-  const [status, setStatus] = useState<'loading' | 'ready' | 'scanned' | 'expired' | 'error'>('loading');
+function ForceChangePassword({ changePassword }: { changePassword: (p: string) => Promise<void> }) {
+  const { logout } = useAuth();
+  const [newPwd, setNewPwd] = useState('');
+  const [confirmPwd, setConfirmPwd] = useState('');
   const [error, setError] = useState('');
-  const pollingRef = useRef<ReturnType<typeof setInterval> | null>(null);
-  const mountedRef = useRef(true);
+  const [loading, setLoading] = useState(false);
+  const [showPwd, setShowPwd] = useState(false);
 
-  const stopPolling = useCallback(() => {
-    if (pollingRef.current) {
-      clearInterval(pollingRef.current);
-      pollingRef.current = null;
-    }
-  }, []);
+  const isValid = newPwd.length >= 8 && newPwd === confirmPwd;
 
-  const startSession = useCallback(async () => {
-    stopPolling();
-    setStatus('loading');
+  async function handleSubmit(e: FormEvent) {
+    e.preventDefault();
+    if (!isValid) return;
     setError('');
-    setQrcode('');
-
+    setLoading(true);
     try {
-      const createRes = await createScanLogin();
-      if (!createRes.success || !createRes.data) {
-        throw new Error(createRes.errMsg || 'Failed to create login session');
-      }
-
-      const token = createRes.data.token;
-      setScanToken(token);
-
-      const qrRes = await getScanLoginQRCode(token);
-      if (!qrRes.success || !qrRes.data) {
-        throw new Error(qrRes.errMsg || 'Failed to generate QR code');
-      }
-
-      if (!mountedRef.current) return;
-      setQrcode(qrRes.data.qrcode);
-      setStatus('ready');
-
-      pollingRef.current = setInterval(async () => {
-        try {
-          const checkRes = await checkScanLogin(token);
-          if (!mountedRef.current) return;
-
-          if (checkRes.success && checkRes.data) {
-            if (checkRes.data.status === 'confirmed' && checkRes.data.jwtToken) {
-              stopPolling();
-              setStatus('scanned');
-              loginWithToken(checkRes.data.jwtToken, checkRes.data.nickname || 'Admin');
-            } else if (checkRes.data.status === 'expired' || checkRes.data.status === 'not_found') {
-              stopPolling();
-              setStatus('expired');
-            }
-          }
-        } catch {
-          // polling error, ignore and retry
-        }
-      }, 2000);
+      await changePassword(newPwd);
     } catch (err: any) {
-      if (!mountedRef.current) return;
-      setStatus('error');
-      setError(err.message || 'Unknown error');
+      setError(err.message || 'Password change failed');
+    } finally {
+      setLoading(false);
     }
-  }, [stopPolling, loginWithToken]);
-
-  useEffect(() => {
-    mountedRef.current = true;
-    startSession();
-    return () => {
-      mountedRef.current = false;
-      stopPolling();
-    };
-  }, [startSession, stopPolling]);
+  }
 
   return (
-    <div className="flex flex-col items-center space-y-6">
-      <div className="w-[240px] h-[240px] border border-gray-200 flex items-center justify-center bg-gray-50 relative">
-        {status === 'loading' && (
-          <Loader2 size={24} className="animate-spin text-gray-300" />
-        )}
-
-        {status === 'ready' && qrcode && (
-          <img src={qrcode} alt="Scan QR Code" className="w-full h-full object-contain" />
-        )}
-
-        {status === 'scanned' && (
-          <div className="flex flex-col items-center gap-2">
-            <div className="w-10 h-10 bg-black rounded-full flex items-center justify-center">
-              <svg className="w-5 h-5 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={3}>
-                <polyline points="20 6 9 17 4 12" />
-              </svg>
-            </div>
-            <span className="text-xs font-bold text-black uppercase tracking-widest">登录成功</span>
+    <div className="min-h-screen bg-white flex items-center justify-center p-4">
+      <div className="w-full max-w-sm">
+        <div className="flex flex-col items-center mb-8">
+          <div className="w-12 h-12 bg-black flex items-center justify-center mb-4">
+            <AlertTriangle size={20} className="text-white" />
           </div>
-        )}
-
-        {status === 'expired' && (
-          <div className="flex flex-col items-center gap-3">
-            <span className="text-xs text-gray-400">二维码已过期</span>
-            <button
-              onClick={startSession}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[10px] font-bold uppercase tracking-widest border border-gray-200 hover:bg-black hover:text-white hover:border-black transition-colors"
-            >
-              <RefreshCw size={10} />
-              刷新
-            </button>
-          </div>
-        )}
-
-        {status === 'error' && (
-          <div className="flex flex-col items-center gap-3 px-4">
-            <span className="text-xs text-red-500 text-center">{error}</span>
-            <button
-              onClick={startSession}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[10px] font-bold uppercase tracking-widest border border-gray-200 hover:bg-black hover:text-white hover:border-black transition-colors"
-            >
-              <RefreshCw size={10} />
-              重试
-            </button>
-          </div>
-        )}
-      </div>
-
-      <div className="flex flex-col items-center gap-2">
-        <div className="flex items-center gap-2 text-gray-400">
-          <Smartphone size={14} />
-          <span className="text-xs font-bold uppercase tracking-widest">
-            使用微信扫码登录
-          </span>
+          <h1 className="text-xs font-bold uppercase tracking-[0.2em] text-black">
+            修改密码
+          </h1>
+          <p className="text-[10px] text-gray-400 mt-2 text-center leading-relaxed max-w-[280px]">
+            首次登录必须修改密码。新密码至少 8 位，且不能与系统生成的初始密码相同。
+          </p>
         </div>
-        <p className="text-[10px] text-gray-300 text-center leading-relaxed max-w-[260px]">
-          打开微信扫一扫，扫描上方二维码确认登录。仅已授权的管理员账号可登录。
-        </p>
+
+        <form onSubmit={handleSubmit} className="space-y-5">
+          <div className="space-y-2">
+            <label className="text-[10px] font-bold uppercase tracking-widest text-gray-500">
+              New Password
+            </label>
+            <div className="relative">
+              <input
+                type={showPwd ? 'text' : 'password'}
+                value={newPwd}
+                onChange={e => setNewPwd(e.target.value)}
+                className="w-full px-4 py-3 pr-12 border border-gray-200 text-sm font-medium text-black placeholder-gray-300 outline-none focus:border-black transition-colors"
+                placeholder="At least 8 characters"
+                autoComplete="new-password"
+                required
+                minLength={8}
+              />
+              <button
+                type="button"
+                onClick={() => setShowPwd(v => !v)}
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-300 hover:text-gray-600 transition-colors"
+                tabIndex={-1}
+              >
+                {showPwd ? <EyeOff size={16} /> : <Eye size={16} />}
+              </button>
+            </div>
+          </div>
+
+          <div className="space-y-2">
+            <label className="text-[10px] font-bold uppercase tracking-widest text-gray-500">
+              Confirm Password
+            </label>
+            <input
+              type="password"
+              value={confirmPwd}
+              onChange={e => setConfirmPwd(e.target.value)}
+              className={`w-full px-4 py-3 border text-sm font-medium text-black placeholder-gray-300 outline-none transition-colors ${
+                confirmPwd && confirmPwd !== newPwd
+                  ? 'border-red-300 focus:border-red-500'
+                  : 'border-gray-200 focus:border-black'
+              }`}
+              placeholder="Re-enter new password"
+              autoComplete="new-password"
+              required
+            />
+            {confirmPwd && confirmPwd !== newPwd && (
+              <p className="text-[10px] text-red-500">Passwords do not match</p>
+            )}
+          </div>
+
+          {error && (
+            <div className="px-4 py-3 bg-black text-white text-xs font-bold uppercase tracking-widest">
+              {error}
+            </div>
+          )}
+
+          <button
+            type="submit"
+            disabled={loading || !isValid}
+            className="w-full py-3.5 bg-black text-white text-xs font-bold uppercase tracking-widest hover:bg-gray-900 disabled:bg-gray-300 disabled:cursor-not-allowed transition-colors"
+          >
+            {loading ? 'Saving...' : 'Change Password'}
+          </button>
+
+          <button
+            type="button"
+            onClick={logout}
+            className="w-full py-2.5 text-[10px] font-bold uppercase tracking-widest text-gray-400 hover:text-black transition-colors"
+          >
+            Cancel &amp; Logout
+          </button>
+        </form>
       </div>
     </div>
   );

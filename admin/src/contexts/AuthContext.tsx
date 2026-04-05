@@ -3,27 +3,29 @@ import { createContext, useContext, useState, useEffect, useCallback, type React
 interface AuthState {
   token: string | null;
   username: string | null;
-  loginType: 'env' | 'wechat_scan' | null;
+  mustChangePassword: boolean;
+  accountId: string | null;
 }
 
 interface AuthContextValue extends AuthState {
   login: (username: string, password: string) => Promise<void>;
-  loginWithToken: (token: string, username: string) => void;
+  changePassword: (newPassword: string) => Promise<void>;
   logout: () => void;
   isAuthenticated: boolean;
 }
 
 const STORAGE_KEY = 'fb_admin_auth';
+const EMPTY: AuthState = { token: null, username: null, mustChangePassword: false, accountId: null };
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
 function loadAuth(): AuthState {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return { token: null, username: null, loginType: null };
-    return JSON.parse(raw);
+    if (!raw) return EMPTY;
+    return { ...EMPTY, ...JSON.parse(raw) };
   } catch {
-    return { token: null, username: null, loginType: null };
+    return EMPTY;
   }
 }
 
@@ -54,19 +56,51 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       throw new Error(data.errMsg || 'Login failed');
     }
 
-    setAuth({ token: data.data.token, username: data.data.username, loginType: 'env' });
+    setAuth({
+      token: data.data.token,
+      username: data.data.username,
+      mustChangePassword: !!data.data.mustChangePassword,
+      accountId: data.data.accountId || null,
+    });
   }, []);
 
-  const loginWithToken = useCallback((token: string, username: string) => {
-    setAuth({ token, username, loginType: 'wechat_scan' });
-  }, []);
+  const changePassword = useCallback(async (newPassword: string) => {
+    const res = await fetch('/api/auth/change-password', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${auth.token}`,
+      },
+      body: JSON.stringify({ accountId: auth.accountId, newPassword }),
+    });
+
+    const data = await res.json();
+    if (!res.ok || !data.success) {
+      throw new Error(data.errMsg || 'Password change failed');
+    }
+
+    setAuth({
+      token: data.data.token,
+      username: data.data.username,
+      mustChangePassword: false,
+      accountId: auth.accountId,
+    });
+  }, [auth.token, auth.accountId]);
 
   const logout = useCallback(() => {
-    setAuth({ token: null, username: null, loginType: null });
+    setAuth(EMPTY);
   }, []);
 
   return (
-    <AuthContext.Provider value={{ ...auth, login, loginWithToken, logout, isAuthenticated: !!auth.token }}>
+    <AuthContext.Provider
+      value={{
+        ...auth,
+        login,
+        changePassword,
+        logout,
+        isAuthenticated: !!auth.token,
+      }}
+    >
       {children}
     </AuthContext.Provider>
   );
