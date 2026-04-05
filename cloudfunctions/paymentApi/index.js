@@ -5,6 +5,7 @@ const url = require('url');
 
 cloud.init({ env: cloud.DYNAMIC_CURRENT_ENV });
 const db = cloud.database();
+const dbCmd = db.command;
 
 // OmiPay configuration — set via cloud environment variables
 // In production, set these in WeChat Cloud Console → Cloud Functions → paymentApi → Environment Variables
@@ -167,10 +168,12 @@ async function createPayment(data, openid) {
     return fail('Payment creation failed: ' + (result.error_msg || result.error_code || 'Unknown'));
   }
 
-  // Save OmiPay order number to our order (use full object — omipay is null initially)
+  // Save OmiPay order number to our order
+  // Must use dbCmd.set() — cloud DB update() merges nested objects by default,
+  // which fails when omipay is null (can't create fields inside null)
   await db.collection('orders').doc(data.orderId).update({
     data: {
-      omipay: {
+      omipay: dbCmd.set({
         orderNo: result.order_no,
         outOrderNo: outOrderNo,
         paymentStatus: 'READY',
@@ -184,7 +187,7 @@ async function createPayment(data, openid) {
         refundNo: '',
         refundStatus: '',
         refundAmount: 0,
-      },
+      }),
     },
   });
 
@@ -212,7 +215,7 @@ async function createMockPayment(orderId, order, amountCents) {
 
   await db.collection('orders').doc(orderId).update({
     data: {
-      omipay: {
+      omipay: dbCmd.set({
         orderNo: mockOrderNo,
         outOrderNo: order.orderNo,
         paymentStatus: 'READY',
@@ -226,7 +229,7 @@ async function createMockPayment(orderId, order, amountCents) {
         refundNo: '',
         refundStatus: '',
         refundAmount: 0,
-      },
+      }),
     },
   });
 
@@ -566,16 +569,16 @@ async function queryRefundStatus(data) {
 
 // ── Helpers ─────────────────────────────────────────────────────
 
-// Safely update omipay sub-fields: when omipay is null, dot notation fails
-// in WeChat Cloud DB. This helper merges into the existing omipay object
-// or creates a new one if null.
+// Safely update omipay sub-fields: cloud DB update() merges nested objects,
+// which fails when omipay is null. This helper reads current value, merges,
+// then uses dbCmd.set() to force-replace the entire omipay field.
 async function updateOmipayFields(orderId, fields) {
   var order = (await db.collection('orders').doc(orderId).get()).data;
   var current = (order && order.omipay) || {};
   if (current === null) current = {};
   var merged = Object.assign({}, current, fields);
   return db.collection('orders').doc(orderId).update({
-    data: { omipay: merged },
+    data: { omipay: dbCmd.set(merged) },
   });
 }
 

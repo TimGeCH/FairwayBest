@@ -83,21 +83,37 @@ function _resolveProductImages(products) {
   }
 
   console.log('[cloud-data] fetching ' + unique.length + ' new temp URL(s)');
-  return new Promise(function (resolve) {
-    wx.cloud.getTempFileURL({
-      fileList: unique,
-      success: function (res) {
-        (res.fileList || []).forEach(function (item) {
-          if (item.tempFileURL) _urlCache[item.fileID] = item.tempFileURL;
-        });
-        resolve(_applyUrlCache(products));
-      },
-      fail: function (err) {
-        console.warn('[cloud-data] getTempFileURL failed:', err);
-        resolve(_applyUrlCache(products));
-      },
+
+  // getTempFileURL has a max of 50 files per call — batch if needed
+  var BATCH_SIZE = 50;
+  var batches = [];
+  for (var i = 0; i < unique.length; i += BATCH_SIZE) {
+    batches.push(unique.slice(i, i + BATCH_SIZE));
+  }
+
+  function fetchBatch(fileList) {
+    return new Promise(function (resolve) {
+      wx.cloud.getTempFileURL({
+        fileList: fileList,
+        success: function (res) {
+          (res.fileList || []).forEach(function (item) {
+            if (item.tempFileURL) _urlCache[item.fileID] = item.tempFileURL;
+          });
+          resolve();
+        },
+        fail: function (err) {
+          console.warn('[cloud-data] getTempFileURL batch failed:', err);
+          resolve();
+        },
+      });
     });
+  }
+
+  var chain = Promise.resolve();
+  batches.forEach(function (batch) {
+    chain = chain.then(function () { return fetchBatch(batch); });
   });
+  return chain.then(function () { return _applyUrlCache(products); });
 }
 
 // ── READ (direct database, 1 read per cache miss) ───────────────
