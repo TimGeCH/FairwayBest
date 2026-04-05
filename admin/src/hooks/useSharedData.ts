@@ -8,7 +8,7 @@
  *   - Create/update/delete: call mutate* to update cache immediately
  */
 import { useCallback } from 'react';
-import { useSWR, mutateCache, invalidateCache } from '../utils/cache';
+import { useSWR, invalidateCache } from '../utils/cache';
 import {
   fetchCategories,
   fetchBrands,
@@ -18,7 +18,6 @@ import {
   type Label,
 } from '../api';
 
-// Unwrap ApiResponse → T
 async function unwrap<T>(promise: Promise<{ success: boolean; data: T; errMsg?: string }>): Promise<T> {
   const res = await promise;
   if (!res.success) throw new Error(res.errMsg || 'Request failed');
@@ -31,10 +30,10 @@ const CAT_KEY = 'categories';
 const catFetcher = () => unwrap(fetchCategories());
 
 export function useCategories() {
-  const { data, loading, refresh } = useSWR<Category[]>(CAT_KEY, catFetcher);
-  const mutate = useCallback((list: Category[]) => mutateCache(CAT_KEY, list), []);
+  const { data, loading, refresh, softRefresh, mutate } = useSWR<Category[]>(CAT_KEY, catFetcher);
+  const setData = useCallback((list: Category[]) => mutate(list), [mutate]);
   const invalidate = useCallback(() => { invalidateCache(CAT_KEY); refresh(); }, [refresh]);
-  return { categories: data ?? [], loading, refresh, mutate, invalidate };
+  return { categories: data ?? [], loading, refresh, softRefresh, mutate: setData, invalidate };
 }
 
 // ── Brands ─────────────────────────────────────────────────────
@@ -43,10 +42,10 @@ const BRAND_KEY = 'brands';
 const brandFetcher = () => unwrap(fetchBrands());
 
 export function useBrands() {
-  const { data, loading, refresh } = useSWR<Brand[]>(BRAND_KEY, brandFetcher);
-  const mutate = useCallback((list: Brand[]) => mutateCache(BRAND_KEY, list), []);
+  const { data, loading, refresh, softRefresh, mutate } = useSWR<Brand[]>(BRAND_KEY, brandFetcher);
+  const setData = useCallback((list: Brand[]) => mutate(list), [mutate]);
   const invalidate = useCallback(() => { invalidateCache(BRAND_KEY); refresh(); }, [refresh]);
-  return { brands: data ?? [], loading, refresh, mutate, invalidate };
+  return { brands: data ?? [], loading, refresh, softRefresh, mutate: setData, invalidate };
 }
 
 // ── Labels ─────────────────────────────────────────────────────
@@ -55,8 +54,8 @@ const LABEL_KEY = 'labels';
 const labelFetcher = () => unwrap(fetchLabels());
 
 export function useLabels() {
-  const { data, loading, refresh } = useSWR<Label[]>(LABEL_KEY, labelFetcher);
-  const mutate = useCallback((list: Label[]) => mutateCache(LABEL_KEY, list), []);
+  const { data, loading, refresh, softRefresh, mutate } = useSWR<Label[]>(LABEL_KEY, labelFetcher);
+  const setData = useCallback((list: Label[]) => mutate(list), [mutate]);
   const invalidate = useCallback(() => { invalidateCache(LABEL_KEY); refresh(); }, [refresh]);
-  return { labels: data ?? [], loading, refresh, mutate, invalidate };
+  return { labels: data ?? [], loading, refresh, softRefresh, mutate: setData, invalidate };
 }

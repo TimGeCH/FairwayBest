@@ -15,12 +15,12 @@ function notify(key: string) {
 }
 
 /**
- * Stale-While-Revalidate hook.
+ * Stale-While-Revalidate hook with optimistic mutation support.
  *
- * - Returns cached data instantly on mount / page switch (zero flash)
- * - Revalidates in background if stale (default 60 s)
- * - Deduplicates concurrent fetches for the same key
- * - Shared across all components using the same key
+ * - `data` / `loading` / `error` — reactive state
+ * - `refresh()` — force refetch WITH loading spinner (initial load only)
+ * - `softRefresh()` — background revalidate WITHOUT loading (for post-mutation sync)
+ * - `mutate(updater)` — optimistically update cached data, then silently revalidate
  */
 export function useSWR<T>(
   key: string,
@@ -107,7 +107,19 @@ export function useSWR<T>(
     return revalidate();
   }, [revalidate]);
 
-  return { data, loading, error, refresh };
+  const softRefresh = useCallback(() => {
+    return revalidate();
+  }, [revalidate]);
+
+  const mutate = useCallback((updater: T | ((prev: T | undefined) => T)) => {
+    const prev = (store.get(key) as CacheEntry<T> | undefined)?.data;
+    const next = typeof updater === 'function' ? (updater as (p: T | undefined) => T)(prev) : updater;
+    store.set(key, { data: next, ts: Date.now() });
+    notify(key);
+    if (mountedRef.current) setData(next);
+  }, [key]);
+
+  return { data, loading, error, refresh, softRefresh, mutate };
 }
 
 /** Mutate (set) the cache for a key directly */

@@ -7,9 +7,10 @@ import {
   reorderBrands,
 } from '../api';
 import { useBrands } from '../hooks/useSharedData';
+import { showToast } from '../utils/toast';
 
 export default function Brands() {
-  const { brands, loading, mutate, invalidate: reloadBrands } = useBrands();
+  const { brands, loading, mutate, softRefresh } = useBrands();
   const [newName, setNewName] = useState('');
   const [adding, setAdding] = useState(false);
   const [showAddRow, setShowAddRow] = useState(false);
@@ -33,7 +34,8 @@ export default function Brands() {
       if (!res.success) throw new Error(res.errMsg);
       setNewName('');
       setShowAddRow(false);
-      await reloadBrands();
+      showToast('品牌已添加');
+      softRefresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : '添加失败');
     } finally {
@@ -57,13 +59,15 @@ export default function Brands() {
     const name = editingName.trim();
     if (!name) return;
     setError('');
+    mutate(brands.map(b => (String(b._id ?? b.id)) === id ? { ...b, name } : b));
+    setEditingId(null);
     try {
       const res = await updateBrand(id, name);
       if (!res.success) throw new Error(res.errMsg);
-      setEditingId(null);
-      mutate(brands.map(b => (String(b._id ?? b.id)) === id ? { ...b, name } : b));
+      showToast('品牌已更新');
     } catch (err) {
       setError(err instanceof Error ? err.message : '更新失败');
+      softRefresh();
     }
   }
 
@@ -72,12 +76,14 @@ export default function Brands() {
     if (!window.confirm(`确定删除品牌「${brand.name}」吗？若有商品使用该品牌则无法删除。`)) return;
     setDeletingId(id);
     setError('');
+    mutate(brands.filter(b => (String(b._id ?? b.id)) !== id));
     try {
       const res = await deleteBrand(id);
       if (!res.success) throw new Error(res.errMsg);
-      mutate(brands.filter(b => (String(b._id ?? b.id)) !== id));
+      showToast('品牌已删除');
     } catch (err) {
       setError(err instanceof Error ? err.message : '删除失败');
+      softRefresh();
     } finally {
       setDeletingId(null);
     }
@@ -91,6 +97,7 @@ export default function Brands() {
       const res = await reorderBrands(items);
       if (!res.success) throw new Error(res.errMsg);
       setOrderChanged(false);
+      showToast('排序已保存');
     } catch {
       setError('排序保存失败');
     } finally {

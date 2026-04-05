@@ -9,6 +9,7 @@ import {
 } from '../api';
 import { useCategories } from '../hooks/useSharedData';
 import { useSWR, invalidateByPrefix } from '../utils/cache';
+import { showToast } from '../utils/toast';
 
 const PAGE_SIZE = 20;
 
@@ -28,7 +29,7 @@ export default function Products() {
   }, [searchTerm]);
 
   const swrKey = `products:${page}:${debouncedSearch}:${filterCategory}:${filterListed}`;
-  const { data: productData, loading, refresh: refreshProducts } = useSWR<{ list: Product[]; total: number }>(
+  const { data: productData, loading, mutate, softRefresh } = useSWR<{ list: Product[]; total: number }>(
     swrKey,
     async () => {
       const params: Record<string, any> = { page, pageSize: PAGE_SIZE, keyword: debouncedSearch, category: filterCategory };
@@ -43,38 +44,48 @@ export default function Products() {
   const totalPages = Math.ceil(total / PAGE_SIZE);
 
   async function handleToggleListed(product: Product) {
+    const newVal = !product.isListed;
+    mutate(prev => prev ? { ...prev, list: prev.list.map(p => p._id === product._id ? { ...p, isListed: newVal } : p) } : prev!);
     try {
-      await updateProduct(product._id, { isListed: !product.isListed } as Partial<Product>);
+      await updateProduct(product._id, { isListed: newVal } as Partial<Product>);
+      showToast(newVal ? '已上架' : '已下架');
       invalidateByPrefix('products:');
-      refreshProducts();
+      softRefresh();
     } catch (err) {
-      console.error('Failed to toggle listed:', err);
+      mutate(prev => prev ? { ...prev, list: prev.list.map(p => p._id === product._id ? { ...p, isListed: !newVal } : p) } : prev!);
+      showToast('操作失败', 'error');
     }
   }
 
   async function handleToggleCarousel(product: Product) {
+    const newVal = !product.inCarousel;
+    mutate(prev => prev ? { ...prev, list: prev.list.map(p => p._id === product._id ? { ...p, inCarousel: newVal } : p) } : prev!);
     try {
-      await updateProduct(product._id, { inCarousel: !product.inCarousel } as Partial<Product>);
+      await updateProduct(product._id, { inCarousel: newVal } as Partial<Product>);
+      showToast(newVal ? '已加入轮播' : '已移出轮播');
       invalidateByPrefix('products:');
-      refreshProducts();
+      softRefresh();
     } catch (err) {
-      console.error('Failed to toggle carousel:', err);
+      mutate(prev => prev ? { ...prev, list: prev.list.map(p => p._id === product._id ? { ...p, inCarousel: !newVal } : p) } : prev!);
+      showToast('操作失败', 'error');
     }
   }
 
   async function handleDelete(product: Product) {
     if (!window.confirm(`确定要删除商品「${product.name}」吗？此操作不可撤销。`)) return;
     setDeleting(product._id);
+    mutate(prev => prev ? { ...prev, list: prev.list.filter(p => p._id !== product._id), total: prev.total - 1 } : prev!);
     try {
       const res = await deleteProduct(product._id);
       if (res.success) {
+        showToast(`"${product.name}" 已删除`);
         invalidateByPrefix('products:');
         invalidateByPrefix('inventory:');
-        refreshProducts();
+        softRefresh();
       }
     } catch (err) {
-      console.error('Failed to delete product:', err);
-      alert('删除失败，请重试');
+      showToast('删除失败', 'error');
+      softRefresh();
     } finally {
       setDeleting(null);
     }

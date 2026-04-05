@@ -8,9 +8,10 @@ import {
   type Label,
 } from '../api';
 import { useLabels } from '../hooks/useSharedData';
+import { showToast } from '../utils/toast';
 
 export default function Labels() {
-  const { labels, loading, mutate, invalidate: reloadLabels } = useLabels();
+  const { labels, loading, mutate, softRefresh } = useLabels();
   const [error, setError] = useState('');
   const [showAddForm, setShowAddForm] = useState(false);
   const [adding, setAdding] = useState(false);
@@ -34,7 +35,8 @@ export default function Labels() {
       const res = await createLabel({ name: newName.trim(), color: newColor, textColor: newTextColor, sortOrder: labels.length + 1, isActive: true });
       if (!res.success) throw new Error(res.errMsg);
       resetAddForm();
-      await reloadLabels();
+      showToast('标签已添加');
+      softRefresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : '添加失败');
     } finally {
@@ -57,13 +59,15 @@ export default function Labels() {
 
   async function handleUpdate(id: string) {
     setError('');
+    mutate(labels.map(l => String(l._id) === id ? { ...l, ...editData } as Label : l));
+    setEditingId(null);
     try {
       const res = await updateLabel(id, editData);
       if (!res.success) throw new Error(res.errMsg);
-      setEditingId(null);
-      mutate(labels.map(l => String(l._id) === id ? { ...l, ...editData } as Label : l));
+      showToast('标签已更新');
     } catch (err) {
       setError(err instanceof Error ? err.message : '更新失败');
+      softRefresh();
     }
   }
 
@@ -72,12 +76,14 @@ export default function Labels() {
     if (!window.confirm(`确定删除标签「${label.name}」吗？`)) return;
     setDeletingId(id);
     setError('');
+    mutate(labels.filter(l => String(l._id) !== id));
     try {
       const res = await deleteLabel(id);
       if (!res.success) throw new Error(res.errMsg);
-      mutate(labels.filter(l => String(l._id) !== id));
+      showToast('标签已删除');
     } catch (err) {
       setError(err instanceof Error ? err.message : '删除失败');
+      softRefresh();
     } finally {
       setDeletingId(null);
     }
@@ -91,6 +97,7 @@ export default function Labels() {
       const res = await reorderLabels(items);
       if (!res.success) throw new Error(res.errMsg);
       setOrderChanged(false);
+      showToast('排序已保存');
     } catch {
       setError('排序保存失败');
     } finally {

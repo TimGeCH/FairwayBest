@@ -3,6 +3,7 @@ import { UserCog, Plus, Trash2, Loader2, Copy, Check, AlertTriangle, ShieldAlert
 import { fetchAdminAccounts, createAdminAccount, deleteAdminAccount, type AdminAccount } from '../api';
 import { useAuth } from '../contexts/AuthContext';
 import { useSWR } from '../utils/cache';
+import { showToast } from '../utils/toast';
 
 const th = 'px-4 py-3 text-left text-[10px] font-bold uppercase tracking-widest text-gray-400';
 const td = 'px-4 py-3 text-xs text-gray-600';
@@ -12,7 +13,7 @@ const ROLE_LABELS: Record<string, string> = { owner: '老板', admin: '管理员
 export default function Settings() {
   const { isOwner } = useAuth();
 
-  const { data: accounts = [], loading, refresh: refreshAccounts } = useSWR<AdminAccount[]>(
+  const { data: accounts = [], loading, mutate, softRefresh } = useSWR<AdminAccount[]>(
     'admin-accounts',
     async () => {
       const res = await fetchAdminAccounts();
@@ -45,7 +46,8 @@ export default function Settings() {
         });
         setNewUsername('');
         setNewRole('admin');
-        await refreshAccounts();
+        showToast('管理员已创建');
+        softRefresh();
       } else {
         setCreateError(res.errMsg || 'Create failed');
       }
@@ -58,14 +60,21 @@ export default function Settings() {
 
   async function handleDelete(id: string) {
     if (!confirm('确定删除此管理员账号？')) return;
+    const deleted = accounts.find(a => a._id === id);
     setDeleting(id);
+    mutate(prev => (prev ?? []).filter(a => a._id !== id));
     try {
       const res = await deleteAdminAccount(id);
       if (res.success) {
-        refreshAccounts();
+        showToast('管理员已删除');
+        softRefresh();
+      } else {
+        if (deleted) mutate(prev => [...(prev ?? []), deleted]);
+        showToast('删除失败', 'error');
       }
     } catch (err) {
-      console.error('Delete failed:', err);
+      if (deleted) mutate(prev => [...(prev ?? []), deleted]);
+      showToast('删除失败', 'error');
     } finally {
       setDeleting(null);
     }

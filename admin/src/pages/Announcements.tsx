@@ -7,12 +7,13 @@ import {
   deleteAnnouncement,
   type Announcement,
 } from '../api';
-import { useSWR, mutateCache } from '../utils/cache';
+import { useSWR } from '../utils/cache';
+import { showToast } from '../utils/toast';
 
 const ANN_KEY = 'announcements';
 
 export default function Announcements() {
-  const { data: announcements = [], loading, refresh } = useSWR<Announcement[]>(
+  const { data: announcements = [], loading, mutate, softRefresh } = useSWR<Announcement[]>(
     ANN_KEY,
     async () => {
       const res = await fetchAnnouncements();
@@ -21,8 +22,10 @@ export default function Announcements() {
     },
   );
   const setAnnouncements = (updater: Announcement[] | ((prev: Announcement[]) => Announcement[])) => {
-    const next = typeof updater === 'function' ? updater(announcements) : updater;
-    mutateCache(ANN_KEY, next);
+    mutate(prev => {
+      const current = prev ?? [];
+      return typeof updater === 'function' ? updater(current) : updater;
+    });
   };
 
   const [showAddRow, setShowAddRow] = useState(false);
@@ -52,15 +55,19 @@ export default function Announcements() {
 
   async function saveReorder() {
     setSavingOrder(true);
+    setAnnouncements(reordered.map((ann, idx) => ({ ...ann, order: idx + 1 })));
+    setReorderMode(false);
+    setReordered([]);
     try {
       await Promise.all(
         reordered.map((ann, idx) =>
           ann._id ? updateAnnouncement(ann._id, { order: idx + 1 }) : Promise.resolve(),
         ),
       );
-      setAnnouncements(reordered.map((ann, idx) => ({ ...ann, order: idx + 1 })));
-      setReorderMode(false);
-      setReordered([]);
+      showToast('排序已保存');
+    } catch {
+      showToast('排序保存失败', 'error');
+      softRefresh();
     } finally {
       setSavingOrder(false);
     }
@@ -87,32 +94,57 @@ export default function Announcements() {
   async function handleAdd() {
     const text = newText.trim();
     if (!text) return;
-    const res = await createAnnouncement({ text, active: true, order: announcements.length + 1 });
-    if (res.success) {
-      setNewText('');
-      setShowAddRow(false);
-      refresh();
+    setNewText('');
+    setShowAddRow(false);
+    try {
+      const res = await createAnnouncement({ text, active: true, order: announcements.length + 1 });
+      if (res.success) {
+        showToast('公告已创建');
+        softRefresh();
+      }
+    } catch {
+      showToast('创建失败', 'error');
     }
   }
 
   async function handleSaveEdit(id: string) {
     const text = editingText.trim();
     if (!text) return;
-    await updateAnnouncement(id, { text });
+    setAnnouncements(prev => prev.map(a => a._id === id ? { ...a, text } : a));
     setEditingId(null);
-    refresh();
+    try {
+      await updateAnnouncement(id, { text });
+      showToast('公告已更新');
+      softRefresh();
+    } catch {
+      showToast('更新失败', 'error');
+      softRefresh();
+    }
   }
 
   async function handleToggleActive(ann: Announcement) {
     if (!ann._id) return;
-    await updateAnnouncement(ann._id, { active: !ann.active });
-    setAnnouncements(prev => prev.map(a => a._id === ann._id ? { ...a, active: !a.active } : a));
+    const newActive = !ann.active;
+    setAnnouncements(prev => prev.map(a => a._id === ann._id ? { ...a, active: newActive } : a));
+    try {
+      await updateAnnouncement(ann._id, { active: newActive });
+      showToast(newActive ? '公告已启用' : '公告已隐藏');
+    } catch {
+      setAnnouncements(prev => prev.map(a => a._id === ann._id ? { ...a, active: !newActive } : a));
+      showToast('操作失败', 'error');
+    }
   }
 
   async function handleDelete(id: string) {
     if (!window.confirm('确定要删除该公告吗？')) return;
-    await deleteAnnouncement(id);
     setAnnouncements(prev => prev.filter(a => a._id !== id));
+    try {
+      await deleteAnnouncement(id);
+      showToast('公告已删除');
+    } catch {
+      showToast('删除失败', 'error');
+      softRefresh();
+    }
   }
 
   function startEdit(ann: Announcement) {

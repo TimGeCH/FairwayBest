@@ -73,7 +73,7 @@ export default function Orders() {
   const [detailLoading, setDetailLoading] = useState(false);
 
   const orderKey = `orders:${page}:${statusFilter}:${searchTerm}`;
-  const { data: orderData, loading, refresh: refreshOrders } = useSWR<{ list: Order[]; total: number }>(
+  const { data: orderData, loading, mutate, softRefresh } = useSWR<{ list: Order[]; total: number }>(
     orderKey,
     async () => {
       const res = await fetchOrders({ page, pageSize: 20, status: statusFilter, keyword: searchTerm });
@@ -102,35 +102,39 @@ export default function Orders() {
       setShippingOrderId(orderId);
       return;
     }
+    mutate(prev => prev ? { ...prev, list: prev.list.map(o => o._id === orderId ? { ...o, status: newStatus } : o) } : prev!);
     try {
       const res = await updateOrderStatus(orderId, { status: newStatus });
       if (!res.success) throw new Error(res.errMsg);
       showToast('状态已更新');
-      refreshOrders();
+      softRefresh();
       if (detailOrder && detailOrder._id === orderId) openDetail(orderId);
     } catch (err) {
       showToast(err instanceof Error ? err.message : '更新失败', 'error');
+      softRefresh();
     }
   }
 
   async function handleShipSubmit() {
     if (!shippingOrderId) return;
+    const shipId = shippingOrderId;
+    mutate(prev => prev ? { ...prev, list: prev.list.map(o => o._id === shipId ? { ...o, status: 'shipped' } : o) } : prev!);
+    setShippingOrderId(null);
+    setTrackingCompany('');
+    setTrackingNumber('');
     try {
-      const res = await updateOrderStatus(shippingOrderId, {
+      const res = await updateOrderStatus(shipId, {
         status: 'shipped',
         trackingCompany,
         trackingNumber,
       });
       if (!res.success) throw new Error(res.errMsg);
       showToast('已发货');
-      const refreshId = shippingOrderId;
-      setShippingOrderId(null);
-      setTrackingCompany('');
-      setTrackingNumber('');
-      refreshOrders();
-      if (detailOrder && detailOrder._id === refreshId) openDetail(refreshId);
+      softRefresh();
+      if (detailOrder && detailOrder._id === shipId) openDetail(shipId);
     } catch (err) {
       showToast(err instanceof Error ? err.message : '操作失败', 'error');
+      softRefresh();
     }
   }
 

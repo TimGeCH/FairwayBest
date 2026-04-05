@@ -7,9 +7,10 @@ import {
   reorderCategories,
 } from '../api';
 import { useCategories } from '../hooks/useSharedData';
+import { showToast } from '../utils/toast';
 
 export default function Categories() {
-  const { categories, loading, mutate, invalidate: reloadCategories } = useCategories();
+  const { categories, loading, mutate, softRefresh } = useCategories();
   const [newName, setNewName] = useState('');
   const [adding, setAdding] = useState(false);
   const [showAddRow, setShowAddRow] = useState(false);
@@ -33,7 +34,8 @@ export default function Categories() {
       if (!res.success) throw new Error(res.errMsg);
       setNewName('');
       setShowAddRow(false);
-      await reloadCategories();
+      showToast('品类已添加');
+      softRefresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : '添加失败');
     } finally {
@@ -57,13 +59,15 @@ export default function Categories() {
     const name = editingName.trim();
     if (!name) return;
     setError('');
+    mutate(categories.map(c => (String(c._id ?? c.id)) === id ? { ...c, name } : c));
+    setEditingId(null);
     try {
       const res = await updateCategory(id, name);
       if (!res.success) throw new Error(res.errMsg);
-      setEditingId(null);
-      mutate(categories.map(c => (String(c._id ?? c.id)) === id ? { ...c, name } : c));
+      showToast('品类已更新');
     } catch (err) {
       setError(err instanceof Error ? err.message : '更新失败');
+      softRefresh();
     }
   }
 
@@ -72,12 +76,14 @@ export default function Categories() {
     if (!window.confirm(`确定删除品类「${cat.name}」吗？若有商品使用该品类则无法删除。`)) return;
     setDeletingId(id);
     setError('');
+    mutate(categories.filter(c => (String(c._id ?? c.id)) !== id));
     try {
       const res = await deleteCategory(id);
       if (!res.success) throw new Error(res.errMsg);
-      mutate(categories.filter(c => (String(c._id ?? c.id)) !== id));
+      showToast('品类已删除');
     } catch (err) {
       setError(err instanceof Error ? err.message : '删除失败');
+      softRefresh();
     } finally {
       setDeletingId(null);
     }
@@ -91,6 +97,7 @@ export default function Categories() {
       const res = await reorderCategories(items);
       if (!res.success) throw new Error(res.errMsg);
       setOrderChanged(false);
+      showToast('排序已保存');
     } catch {
       setError('排序保存失败');
     } finally {
