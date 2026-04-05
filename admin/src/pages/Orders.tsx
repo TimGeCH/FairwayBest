@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState } from 'react';
 import {
   Search,
   Truck,
@@ -21,6 +21,7 @@ import {
   type Order,
 } from '../api';
 import { showToast } from '../utils/toast';
+import { useSWR } from '../utils/cache';
 
 const STATUS_OPTIONS = [
   { value: 'all', label: '全部状态' },
@@ -59,10 +60,7 @@ function formatDate(dateStr: string) {
 }
 
 export default function Orders() {
-  const [orders, setOrders] = useState<Order[]>([]);
-  const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
-  const [loading, setLoading] = useState(true);
   const [statusFilter, setStatusFilter] = useState('all');
   const [keyword, setKeyword] = useState('');
   const [searchTerm, setSearchTerm] = useState('');
@@ -74,27 +72,17 @@ export default function Orders() {
   const [detailOrder, setDetailOrder] = useState<Order | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
 
-  const loadOrders = useCallback(async () => {
-    setLoading(true);
-    try {
-      const res = await fetchOrders({
-        page,
-        pageSize: 20,
-        status: statusFilter,
-        keyword: searchTerm,
-      });
-      if (res.success) {
-        setOrders(res.data.list);
-        setTotal(res.data.total);
-      }
-    } catch (err) {
-      console.error('Failed to load orders:', err);
-    } finally {
-      setLoading(false);
-    }
-  }, [page, statusFilter, searchTerm]);
-
-  useEffect(() => { loadOrders(); }, [loadOrders]);
+  const orderKey = `orders:${page}:${statusFilter}:${searchTerm}`;
+  const { data: orderData, loading, refresh: refreshOrders } = useSWR<{ list: Order[]; total: number }>(
+    orderKey,
+    async () => {
+      const res = await fetchOrders({ page, pageSize: 20, status: statusFilter, keyword: searchTerm });
+      if (!res.success) throw new Error('Failed');
+      return res.data;
+    },
+  );
+  const orders = orderData?.list ?? [];
+  const total = orderData?.total ?? 0;
 
   async function openDetail(orderId: string) {
     setDetailLoading(true);
@@ -118,7 +106,7 @@ export default function Orders() {
       const res = await updateOrderStatus(orderId, { status: newStatus });
       if (!res.success) throw new Error(res.errMsg);
       showToast('状态已更新');
-      loadOrders();
+      refreshOrders();
       if (detailOrder && detailOrder._id === orderId) openDetail(orderId);
     } catch (err) {
       showToast(err instanceof Error ? err.message : '更新失败', 'error');
@@ -139,7 +127,7 @@ export default function Orders() {
       setShippingOrderId(null);
       setTrackingCompany('');
       setTrackingNumber('');
-      loadOrders();
+      refreshOrders();
       if (detailOrder && detailOrder._id === refreshId) openDetail(refreshId);
     } catch (err) {
       showToast(err instanceof Error ? err.message : '操作失败', 'error');

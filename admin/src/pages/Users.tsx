@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, type FormEvent } from 'react';
+import { useState, useEffect, type FormEvent } from 'react';
 import {
   Search,
   ShoppingCart,
@@ -21,6 +21,7 @@ import {
   type Category,
 } from '../api';
 import { showToast } from '../utils/toast';
+import { useSWR } from '../utils/cache';
 
 interface OrderLineItem {
   productId: string;
@@ -33,10 +34,7 @@ interface OrderLineItem {
 }
 
 export default function Users() {
-  const [users, setUsers] = useState<UserProfile[]>([]);
-  const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
-  const [loading, setLoading] = useState(true);
   const [keyword, setKeyword] = useState('');
   const [searchTerm, setSearchTerm] = useState('');
 
@@ -44,24 +42,19 @@ export default function Users() {
   const [selectedUser, setSelectedUser] = useState<UserProfile | null>(null);
 
   const pageSize = 20;
-  const totalPages = Math.ceil(total / pageSize);
 
-  const loadUsers = useCallback(async () => {
-    setLoading(true);
-    try {
+  const userKey = `users:${page}:${searchTerm}`;
+  const { data: userData, loading } = useSWR<{ list: UserProfile[]; total: number }>(
+    userKey,
+    async () => {
       const res = await fetchUsers({ page, pageSize, keyword: searchTerm });
-      if (res.success && res.data) {
-        setUsers(res.data.list);
-        setTotal(res.data.total);
-      }
-    } catch (err) {
-      console.error('Failed to load users:', err);
-    } finally {
-      setLoading(false);
-    }
-  }, [page, searchTerm]);
-
-  useEffect(() => { loadUsers(); }, [loadUsers]);
+      if (!res.success || !res.data) throw new Error('Failed');
+      return res.data;
+    },
+  );
+  const users = userData?.list ?? [];
+  const total = userData?.total ?? 0;
+  const totalPages = Math.ceil(total / pageSize);
 
   function handleSearch(e: FormEvent) {
     e.preventDefault();

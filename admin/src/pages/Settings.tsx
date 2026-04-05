@@ -1,7 +1,8 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState } from 'react';
 import { UserCog, Plus, Trash2, Loader2, Copy, Check, AlertTriangle, ShieldAlert } from 'lucide-react';
 import { fetchAdminAccounts, createAdminAccount, deleteAdminAccount, type AdminAccount } from '../api';
 import { useAuth } from '../contexts/AuthContext';
+import { useSWR } from '../utils/cache';
 
 const th = 'px-4 py-3 text-left text-[10px] font-bold uppercase tracking-widest text-gray-400';
 const td = 'px-4 py-3 text-xs text-gray-600';
@@ -10,8 +11,16 @@ const ROLE_LABELS: Record<string, string> = { owner: '老板', admin: '管理员
 
 export default function Settings() {
   const { isOwner } = useAuth();
-  const [accounts, setAccounts] = useState<AdminAccount[]>([]);
-  const [loading, setLoading] = useState(true);
+
+  const { data: accounts = [], loading, refresh: refreshAccounts } = useSWR<AdminAccount[]>(
+    'admin-accounts',
+    async () => {
+      const res = await fetchAdminAccounts();
+      if (!res.success) throw new Error('Failed');
+      return res.data;
+    },
+  );
+
   const [newUsername, setNewUsername] = useState('');
   const [newRole, setNewRole] = useState<'owner' | 'admin'>('admin');
   const [creating, setCreating] = useState(false);
@@ -19,22 +28,6 @@ export default function Settings() {
   const [generatedCreds, setGeneratedCreds] = useState<{ username: string; password: string } | null>(null);
   const [copiedField, setCopiedField] = useState<string | null>(null);
   const [deleting, setDeleting] = useState<string | null>(null);
-
-  const loadAccounts = useCallback(async () => {
-    setLoading(true);
-    try {
-      const res = await fetchAdminAccounts();
-      if (res.success) setAccounts(res.data);
-    } catch (err) {
-      console.error('Failed to load admin accounts:', err);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    loadAccounts();
-  }, [loadAccounts]);
 
   async function handleCreate() {
     if (!newUsername.trim() || newUsername.trim().length < 3) {
@@ -52,7 +45,7 @@ export default function Settings() {
         });
         setNewUsername('');
         setNewRole('admin');
-        await loadAccounts();
+        await refreshAccounts();
       } else {
         setCreateError(res.errMsg || 'Create failed');
       }
@@ -69,7 +62,7 @@ export default function Settings() {
     try {
       const res = await deleteAdminAccount(id);
       if (res.success) {
-        setAccounts(prev => prev.filter(a => a._id !== id));
+        refreshAccounts();
       }
     } catch (err) {
       console.error('Delete failed:', err);

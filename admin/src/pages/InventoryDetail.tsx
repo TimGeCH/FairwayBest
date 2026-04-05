@@ -3,6 +3,7 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { ArrowLeft, Save, Package } from 'lucide-react';
 import { fetchProduct, updateProduct, type Product, type Variant } from '../api';
 import { showToast } from '../utils/toast';
+import { useSWR, invalidateByPrefix } from '../utils/cache';
 
 interface LeafRow {
   id: string;
@@ -58,34 +59,41 @@ function calcMargin(selling: number, cost: number, gstPct: number): string {
 export default function InventoryDetail() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
-  const [product, setProduct] = useState<Product | null>(null);
-  const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [dirty, setDirty] = useState(false);
+  const [inited, setInited] = useState(false);
 
   const [costPrice, setCostPrice] = useState(0);
   const [gst, setGst] = useState(10);
   const [stock, setStock] = useState(0);
   const [variants, setVariants] = useState<Variant[]>([]);
 
+  const detailKey = `inventory-detail:${id}`;
+  const { data: product, loading } = useSWR<Product | null>(
+    detailKey,
+    async () => {
+      if (!id) return null;
+      const res = await fetchProduct(id);
+      if (!res.success || !res.data) return null;
+      return res.data;
+    },
+    { enabled: !!id },
+  );
+
   useEffect(() => {
-    if (!id) return;
-    setLoading(true);
-    fetchProduct(id).then(res => {
-      if (res.success && res.data) {
-        setProduct(res.data);
-        setCostPrice(res.data.costPrice ?? 0);
-        setGst(res.data.gst ?? 10);
-        setStock(res.data.stock ?? 0);
-        setVariants(res.data.variants || []);
-      } else {
-        showToast('商品不存在', 'error');
-        navigate('/inventory');
-      }
-    }).catch(err => {
-      showToast('加载失败: ' + err.message, 'error');
-    }).finally(() => setLoading(false));
-  }, [id, navigate]);
+    if (product && !inited) {
+      setCostPrice(product.costPrice ?? 0);
+      setGst(product.gst ?? 10);
+      setStock(product.stock ?? 0);
+      setVariants(product.variants || []);
+      setInited(true);
+      setDirty(false);
+    }
+    if (!loading && !product && id) {
+      showToast('商品不存在', 'error');
+      navigate('/inventory');
+    }
+  }, [product, loading, id, navigate, inited]);
 
   if (loading) {
     return (
@@ -143,7 +151,8 @@ export default function InventoryDetail() {
         payload.stock = stock;
       }
       await updateProduct(product._id, payload);
-      setProduct(prev => prev ? { ...prev, stock: payload.stock } : prev);
+      invalidateByPrefix('inventory:');
+      invalidateByPrefix('products:');
       setDirty(false);
       showToast('保存成功', 'success');
     } catch (err: any) {

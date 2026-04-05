@@ -1,32 +1,26 @@
-import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { DollarSign, ShoppingBag, Users, TrendingUp } from 'lucide-react';
 import { fetchStats, fetchProducts, type Product, type StatsData } from '../api';
+import { useSWR } from '../utils/cache';
 
 export default function Dashboard() {
   const navigate = useNavigate();
-  const [stats, setStats] = useState<StatsData | null>(null);
-  const [topProducts, setTopProducts] = useState<Product[]>([]);
-  const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
-    loadData();
-  }, []);
-
-  async function loadData() {
-    try {
+  const { data: dashData, loading } = useSWR<{ stats: StatsData | null; topProducts: Product[] }>(
+    'dashboard',
+    async () => {
       const [statsRes, productsRes] = await Promise.all([
         fetchStats(),
         fetchProducts({ page: 1, pageSize: 4 }),
       ]);
-      if (statsRes.success) setStats(statsRes.data);
-      if (productsRes.success) setTopProducts(productsRes.data.list);
-    } catch (err) {
-      console.error('Failed to load dashboard data:', err);
-    } finally {
-      setLoading(false);
-    }
-  }
+      return {
+        stats: statsRes.success ? statsRes.data : null,
+        topProducts: productsRes.success ? productsRes.data.list : [],
+      };
+    },
+  );
+  const stats = dashData?.stats ?? null;
+  const topProducts = dashData?.topProducts ?? [];
 
   const statCards = [
     { label: '总收入', value: stats ? `$${stats.totalRevenue.toLocaleString('zh-CN', { minimumFractionDigits: 2 })}` : '—', icon: <DollarSign size={20} strokeWidth={1.5} /> },

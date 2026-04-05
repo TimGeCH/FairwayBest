@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Plus, Edit2, Trash2, Search } from 'lucide-react';
 import {
@@ -8,14 +8,13 @@ import {
   type Product,
 } from '../api';
 import { useCategories } from '../hooks/useSharedData';
+import { useSWR, invalidateByPrefix } from '../utils/cache';
 
 export default function Products() {
   const navigate = useNavigate();
-  const [products, setProducts] = useState<Product[]>([]);
   const { categories } = useCategories();
   const [searchTerm, setSearchTerm] = useState('');
   const [filterCategory, setFilterCategory] = useState('');
-  const [loading, setLoading] = useState(true);
   const [deleting, setDeleting] = useState<string | null>(null);
 
   const [debouncedSearch, setDebouncedSearch] = useState('');
@@ -24,33 +23,21 @@ export default function Products() {
     return () => clearTimeout(t);
   }, [searchTerm]);
 
-  const loadProducts = useCallback(async () => {
-    setLoading(true);
-    try {
-      const res = await fetchProducts({
-        page: 1,
-        pageSize: 100,
-        keyword: debouncedSearch,
-        category: filterCategory,
-      });
-      if (res.success) setProducts(res.data.list);
-    } catch (err) {
-      console.error('Failed to load products:', err);
-    } finally {
-      setLoading(false);
-    }
-  }, [debouncedSearch, filterCategory]);
-
-  useEffect(() => {
-    loadProducts();
-  }, [loadProducts]);
+  const swrKey = `products:${debouncedSearch}:${filterCategory}`;
+  const { data: products = [], loading, refresh: refreshProducts } = useSWR<Product[]>(
+    swrKey,
+    async () => {
+      const res = await fetchProducts({ page: 1, pageSize: 100, keyword: debouncedSearch, category: filterCategory });
+      if (!res.success) throw new Error('Failed');
+      return res.data.list;
+    },
+  );
 
   async function handleToggleCarousel(product: Product) {
     try {
       await updateProduct(product._id, { inCarousel: !product.inCarousel } as Partial<Product>);
-      setProducts(prev =>
-        prev.map(p => (p._id === product._id ? { ...p, inCarousel: !p.inCarousel } : p)),
-      );
+      invalidateByPrefix('products:');
+      refreshProducts();
     } catch (err) {
       console.error('Failed to toggle carousel:', err);
     }
@@ -63,7 +50,9 @@ export default function Products() {
     try {
       const res = await deleteProduct(product._id);
       if (res.success) {
-        setProducts(prev => prev.filter(p => p._id !== product._id));
+        invalidateByPrefix('products:');
+        invalidateByPrefix('inventory:');
+        refreshProducts();
       }
     } catch (err) {
       console.error('Failed to delete product:', err);

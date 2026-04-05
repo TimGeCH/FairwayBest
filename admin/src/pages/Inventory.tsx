@@ -1,8 +1,10 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Download, Search, Settings2 } from 'lucide-react';
-import { fetchInventory, fetchCategories, type Product, type Variant, type Category } from '../api';
+import { fetchInventory, type Product, type Variant, type Category } from '../api';
 import { showToast } from '../utils/toast';
+import { useSWR } from '../utils/cache';
+import { useCategories } from '../hooks/useSharedData';
 import * as XLSX from 'xlsx';
 
 interface LeafVariant {
@@ -34,28 +36,20 @@ function calcMargin(selling: number, cost: number, gstPct: number): string {
 
 export default function Inventory() {
   const navigate = useNavigate();
-  const [products, setProducts] = useState<Product[]>([]);
-  const [categories, setCategories] = useState<Category[]>([]);
-  const [loading, setLoading] = useState(true);
   const [searchKeyword, setSearchKeyword] = useState('');
   const [filterCategory, setFilterCategory] = useState('');
 
-  const loadData = useCallback(async () => {
-    try {
-      setLoading(true);
-      const res = await fetchInventory({ page: 1, pageSize: 200, category: filterCategory });
-      if (res.success) setProducts(res.data.list);
-    } catch (err: any) {
-      showToast('加载库存失败: ' + err.message, 'error');
-    } finally {
-      setLoading(false);
-    }
-  }, [filterCategory]);
+  const { categories } = useCategories();
 
-  useEffect(() => { loadData(); }, [loadData]);
-  useEffect(() => {
-    fetchCategories().then(r => { if (r.success) setCategories(r.data); });
-  }, []);
+  const invKey = `inventory:${filterCategory}`;
+  const { data: products = [], loading } = useSWR<Product[]>(
+    invKey,
+    async () => {
+      const res = await fetchInventory({ page: 1, pageSize: 200, category: filterCategory });
+      if (!res.success) throw new Error('Failed');
+      return res.data.list;
+    },
+  );
 
   const filteredProducts = products.filter(p => {
     if (!searchKeyword.trim()) return true;

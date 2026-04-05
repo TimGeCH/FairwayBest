@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { Plus, Trash2, Edit2, Check, X, GripVertical, Eye, EyeOff, ArrowUpDown } from 'lucide-react';
 import {
   fetchAnnouncements,
@@ -7,32 +7,33 @@ import {
   deleteAnnouncement,
   type Announcement,
 } from '../api';
+import { useSWR, mutateCache } from '../utils/cache';
+
+const ANN_KEY = 'announcements';
 
 export default function Announcements() {
-  const [announcements, setAnnouncements] = useState<Announcement[]>([]);
-  const [loading, setLoading] = useState(true);
+  const { data: announcements = [], loading, refresh } = useSWR<Announcement[]>(
+    ANN_KEY,
+    async () => {
+      const res = await fetchAnnouncements();
+      if (!res.success) throw new Error('Failed');
+      return res.data;
+    },
+  );
+  const setAnnouncements = (updater: Announcement[] | ((prev: Announcement[]) => Announcement[])) => {
+    const next = typeof updater === 'function' ? updater(announcements) : updater;
+    mutateCache(ANN_KEY, next);
+  };
+
   const [showAddRow, setShowAddRow] = useState(false);
   const [newText, setNewText] = useState('');
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editingText, setEditingText] = useState('');
 
-  // Reorder mode
   const [reorderMode, setReorderMode] = useState(false);
-  const [reordered, setReordered] = useState<Announcement[]>([]);  // working copy while reordering
+  const [reordered, setReordered] = useState<Announcement[]>([]);
   const [dragIndex, setDragIndex] = useState<number | null>(null);
   const [savingOrder, setSavingOrder] = useState(false);
-
-  useEffect(() => { load(); }, []);
-
-  async function load() {
-    setLoading(true);
-    try {
-      const res = await fetchAnnouncements();
-      if (res.success) setAnnouncements(res.data);
-    } finally {
-      setLoading(false);
-    }
-  }
 
   // ── Reorder ──────────────────────────────────────────────────────
 
@@ -90,7 +91,7 @@ export default function Announcements() {
     if (res.success) {
       setNewText('');
       setShowAddRow(false);
-      load();
+      refresh();
     }
   }
 
@@ -99,7 +100,7 @@ export default function Announcements() {
     if (!text) return;
     await updateAnnouncement(id, { text });
     setEditingId(null);
-    load();
+    refresh();
   }
 
   async function handleToggleActive(ann: Announcement) {
