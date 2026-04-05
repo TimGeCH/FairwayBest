@@ -167,15 +167,24 @@ async function createPayment(data, openid) {
     return fail('Payment creation failed: ' + (result.error_msg || result.error_code || 'Unknown'));
   }
 
-  // Save OmiPay order number to our order
+  // Save OmiPay order number to our order (use full object — omipay is null initially)
   await db.collection('orders').doc(data.orderId).update({
     data: {
-      'omipay.orderNo': result.order_no,
-      'omipay.outOrderNo': outOrderNo,
-      'omipay.paymentStatus': 'READY',
-      'omipay.platform': 'WECHATPAY',
-      'omipay.amountAUD': amountCents,
-      'omipay.createdAt': db.serverDate(),
+      omipay: {
+        orderNo: result.order_no,
+        outOrderNo: outOrderNo,
+        paymentStatus: 'READY',
+        platform: 'WECHATPAY',
+        amountAUD: amountCents,
+        amountCNY: 0,
+        payCurrency: '',
+        exchangeRate: 0,
+        orderTime: '',
+        payTime: '',
+        refundNo: '',
+        refundStatus: '',
+        refundAmount: 0,
+      },
     },
   });
 
@@ -249,18 +258,20 @@ async function simulateMockPaymentSuccess(orderId) {
     String(now.getMinutes()).padStart(2, '0') +
     String(now.getSeconds()).padStart(2, '0');
 
+  await updateOmipayFields(orderId, {
+    paymentStatus: 'PAID',
+    amountCNY: cnyCents,
+    payCurrency: 'CNY',
+    exchangeRate: Math.round(mockRate * 100000000),
+    payTime: timeStr,
+    orderTime: timeStr,
+  });
   await db.collection('orders').doc(orderId).update({
     data: {
       status: 'paid',
       statusLabel: '已付款',
       paidAt: db.serverDate(),
       paymentMethod: 'wechat',
-      'omipay.paymentStatus': 'PAID',
-      'omipay.amountCNY': cnyCents,
-      'omipay.payCurrency': 'CNY',
-      'omipay.exchangeRate': Math.round(mockRate * 100000000),
-      'omipay.payTime': timeStr,
-      'omipay.orderTime': timeStr,
     },
   });
 
@@ -300,18 +311,20 @@ async function queryPaymentStatus(data, openid) {
     var result = await httpGet(apiUrl);
 
     if (result.return_code === 'SUCCESS' && result.result_code === 'PAID') {
+      await updateOmipayFields(data.orderId, {
+        paymentStatus: 'PAID',
+        amountCNY: result.pay_amount || 0,
+        payCurrency: result.pay_currency || 'CNY',
+        exchangeRate: result.exchange_rate || 0,
+        payTime: result.pay_time || '',
+        orderTime: result.order_time || '',
+      });
       await db.collection('orders').doc(data.orderId).update({
         data: {
           status: 'paid',
           statusLabel: '已付款',
           paidAt: db.serverDate(),
           paymentMethod: 'wechat',
-          'omipay.paymentStatus': 'PAID',
-          'omipay.amountCNY': result.pay_amount || 0,
-          'omipay.payCurrency': result.pay_currency || 'CNY',
-          'omipay.exchangeRate': result.exchange_rate || 0,
-          'omipay.payTime': result.pay_time || '',
-          'omipay.orderTime': result.order_time || '',
         },
       });
       return ok({ status: 'paid', omipay: order.omipay });
@@ -391,18 +404,20 @@ async function handleWebhook(data) {
     return { return_code: 'SUCCESS' };
   }
 
+  await updateOmipayFields(order._id, {
+    paymentStatus: 'PAID',
+    amountCNY: data.pay_amount || 0,
+    payCurrency: data.pay_currency || 'CNY',
+    exchangeRate: data.exchange_rate || 0,
+    payTime: data.pay_time || '',
+    orderTime: data.order_time || '',
+  });
   await db.collection('orders').doc(order._id).update({
     data: {
       status: 'paid',
       statusLabel: '已付款',
       paidAt: db.serverDate(),
       paymentMethod: 'wechat',
-      'omipay.paymentStatus': 'PAID',
-      'omipay.amountCNY': data.pay_amount || 0,
-      'omipay.payCurrency': data.pay_currency || 'CNY',
-      'omipay.exchangeRate': data.exchange_rate || 0,
-      'omipay.payTime': data.pay_time || '',
-      'omipay.orderTime': data.order_time || '',
     },
   });
 
@@ -458,12 +473,10 @@ async function adminRefund(data) {
   var outRefundNo = 'RF' + Date.now() + Math.floor(Math.random() * 1000);
 
   if (IS_MOCK) {
-    await db.collection('orders').doc(data.orderId).update({
-      data: {
-        'omipay.refundNo': outRefundNo,
-        'omipay.refundStatus': 'Applied',
-        'omipay.refundAmount': refundAmount,
-      },
+    await updateOmipayFields(data.orderId, {
+      refundNo: outRefundNo,
+      refundStatus: 'Applied',
+      refundAmount: refundAmount,
     });
     return ok({ refunded: true, mock: true, refundNo: outRefundNo });
   }
@@ -486,12 +499,10 @@ async function adminRefund(data) {
     return fail('Refund failed: ' + (result.error_msg || result.error_code || 'Unknown'));
   }
 
-  await db.collection('orders').doc(data.orderId).update({
-    data: {
-      'omipay.refundNo': result.refund_no || outRefundNo,
-      'omipay.refundStatus': 'Applied',
-      'omipay.refundAmount': result.amount || refundAmount,
-    },
+  await updateOmipayFields(data.orderId, {
+    refundNo: result.refund_no || outRefundNo,
+    refundStatus: 'Applied',
+    refundAmount: result.amount || refundAmount,
   });
 
   return ok({
@@ -542,11 +553,7 @@ async function queryRefundStatus(data) {
   var newStatus = result.refund_status || order.omipay.refundStatus;
 
   if (newStatus !== order.omipay.refundStatus) {
-    await db.collection('orders').doc(data.orderId).update({
-      data: {
-        'omipay.refundStatus': newStatus,
-      },
-    });
+    await updateOmipayFields(data.orderId, { refundStatus: newStatus });
   }
 
   return ok({
@@ -558,6 +565,19 @@ async function queryRefundStatus(data) {
 }
 
 // ── Helpers ─────────────────────────────────────────────────────
+
+// Safely update omipay sub-fields: when omipay is null, dot notation fails
+// in WeChat Cloud DB. This helper merges into the existing omipay object
+// or creates a new one if null.
+async function updateOmipayFields(orderId, fields) {
+  var order = (await db.collection('orders').doc(orderId).get()).data;
+  var current = (order && order.omipay) || {};
+  if (current === null) current = {};
+  var merged = Object.assign({}, current, fields);
+  return db.collection('orders').doc(orderId).update({
+    data: { omipay: merged },
+  });
+}
 
 function ok(data) {
   return { success: true, data: data };
