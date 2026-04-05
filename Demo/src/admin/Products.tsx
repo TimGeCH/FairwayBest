@@ -76,7 +76,7 @@ export default function Products() {
                   <td className="p-4 text-gray-500">
                     <span className="border border-gray-300 px-2 py-1 text-[9px] uppercase tracking-widest">{product.category}</span>
                   </td>
-                  <td className="p-4 font-bold text-black">¥{product.price.toFixed(2)}</td>
+                  <td className="p-4 font-bold text-black">${product.price.toFixed(2)}</td>
                   <td className="p-4">
                     <button 
                       onClick={() => toggleCarousel(product.id)}

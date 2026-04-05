@@ -1,3 +1,11 @@
+function checkPreOrder(labels) {
+  if (!Array.isArray(labels)) return false;
+  for (var i = 0; i < labels.length; i++) {
+    if (typeof labels[i] === 'string' && labels[i].indexOf('预定') !== -1) return true;
+  }
+  return false;
+}
+
 Component({
   properties: {
     product: {
@@ -12,13 +20,18 @@ Component({
 
   methods: {
     onTapCard() {
-      this.triggerEvent('tap', { product: this.data.product })
+      this.triggerEvent('cardtap', { product: this.data.product })
     },
 
     onAddCart(e) {
-      // Prevent card tap from firing
       e.stopPropagation && e.stopPropagation()
-      this.triggerEvent('addcart', { product: this.data.product })
+      var product = this.data.product
+      var canPreOrder = checkPreOrder(product.labels)
+      if (!canPreOrder && product.stock !== undefined && product.stock <= 0) {
+        wx.showToast({ title: '该商品已售罄', icon: 'none' })
+        return
+      }
+      this.triggerEvent('addcart', { product: product })
     }
   }
 })

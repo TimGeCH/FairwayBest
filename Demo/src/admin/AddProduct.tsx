@@ -78,7 +78,7 @@ export default function AddProduct() {
               />
             </div>
             <div className="space-y-2">
-              <label className="text-xs font-bold uppercase tracking-widest text-black">默认价格 (¥)</label>
+              <label className="text-xs font-bold uppercase tracking-widest text-black">默认价格 ($)</label>
               <input 
                 type="number" 
                 required
@@ -170,7 +170,7 @@ export default function AddProduct() {
                   />
                 </div>
                 <div className="flex-1 space-y-2">
-                  <label className="text-[10px] font-bold uppercase tracking-widest text-gray-500">价格 (¥)</label>
+                  <label className="text-[10px] font-bold uppercase tracking-widest text-gray-500">价格 ($)</label>
                   <input 
                     type="number" 
                     required

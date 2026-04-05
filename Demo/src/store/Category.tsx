@@ -72,7 +72,7 @@ export default function Category() {
               <div className="flex flex-col flex-1">
                 <h4 className="text-xs font-medium text-black line-clamp-2 leading-snug mb-2 flex-1">{product.name}</h4>
                 <div className="flex justify-between items-center mt-auto">
-                  <span className="text-black font-semibold text-sm">¥{product.price.toFixed(2)}</span>
+                  <span className="text-black font-semibold text-sm">${product.price.toFixed(2)}</span>
                   <button 
                     onClick={(e) => {
                       e.stopPropagation();

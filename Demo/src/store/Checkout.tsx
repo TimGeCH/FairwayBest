@@ -86,7 +86,7 @@ export default function Checkout() {
                     <span className="text-gray-500 text-[10px] uppercase tracking-widest">数量: {item.quantity}</span>
                   </div>
                 </div>
-                <span className="font-bold text-black text-xs pt-1 ml-4">¥{(item.price * item.quantity).toFixed(2)}</span>
+                <span className="font-bold text-black text-xs pt-1 ml-4">${(item.price * item.quantity).toFixed(2)}</span>
               </div>
             ))}
           </div>
@@ -94,15 +94,15 @@ export default function Checkout() {
           <div className="border-t border-gray-200 pt-6 space-y-4 text-xs uppercase tracking-widest">
             <div className="flex justify-between text-gray-500">
               <span>小计</span>
-              <span className="text-black font-medium">¥{totalPrice.toFixed(2)}</span>
+              <span className="text-black font-medium">${totalPrice.toFixed(2)}</span>
             </div>
             <div className="flex justify-between text-gray-500">
               <span>运费</span>
-              <span className="text-black font-medium">¥15.00</span>
+              <span className="text-black font-medium">$15.00</span>
             </div>
             <div className="flex justify-between font-bold text-sm text-black pt-4 border-t border-gray-200 mt-4">
               <span>总计</span>
-              <span>¥{(totalPrice + 15).toFixed(2)}</span>
+              <span>${(totalPrice + 15).toFixed(2)}</span>
             </div>
           </div>
         </div>
@@ -153,7 +153,7 @@ export default function Checkout() {
             onClick={handlePayment}
             className="w-full bg-black text-white py-4 font-bold text-xs uppercase tracking-widest hover:bg-gray-800 transition-colors flex justify-center items-center gap-2"
           >
-            微信支付 ¥{totalCNY.toFixed(2)}
+            微信支付 ${totalCNY.toFixed(2)}
           </button>
         ) : (
           <button 

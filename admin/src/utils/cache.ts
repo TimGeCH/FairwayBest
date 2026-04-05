@@ -8,7 +8,6 @@ interface CacheEntry<T> {
 const store = new Map<string, CacheEntry<unknown>>();
 const inflight = new Map<string, Promise<unknown>>();
 
-// Subscribers per key — so multiple mounted components sharing a key all update
 const subs = new Map<string, Set<() => void>>();
 
 function notify(key: string) {
@@ -16,15 +15,12 @@ function notify(key: string) {
 }
 
 /**
- * Stale-While-Revalidate hook for admin data.
+ * Stale-While-Revalidate hook with optimistic mutation support.
  *
- * - Returns cached data instantly (zero flash) on mount / page switch
- * - Revalidates in background if stale (default 60 s)
- * - Deduplicates concurrent fetches for the same key
- * - Shared across all components: navigate away & back = instant
- *
- * Usage:
- *   const { data, loading, refresh } = useSWR('categories', fetchCategories, { staleTTL: 120_000 });
+ * - `data` / `loading` / `error` — reactive state
+ * - `refresh()` — force refetch WITH loading spinner (initial load only)
+ * - `softRefresh()` — background revalidate WITHOUT loading (for post-mutation sync)
+ * - `mutate(updater)` — optimistically update cached data, then silently revalidate
  */
 export function useSWR<T>(
   key: string,
@@ -33,6 +29,9 @@ export function useSWR<T>(
 ) {
   const staleTTL = options?.staleTTL ?? 60_000;
   const enabled = options?.enabled ?? true;
+
+  const fetcherRef = useRef(fetcher);
+  fetcherRef.current = fetcher;
 
   const cached = store.get(key) as CacheEntry<T> | undefined;
   const [data, setData] = useState<T | undefined>(cached?.data);
@@ -51,7 +50,7 @@ export function useSWR<T>(
       return;
     }
 
-    const promise = fetcher();
+    const promise = fetcherRef.current();
     inflight.set(key, promise);
 
     try {
@@ -71,9 +70,8 @@ export function useSWR<T>(
     } finally {
       inflight.delete(key);
     }
-  }, [key, fetcher]);
+  }, [key]);
 
-  // Subscribe so if another component revalidates the same key, we update too
   useEffect(() => {
     mountedRef.current = true;
     if (!subs.has(key)) subs.set(key, new Set());
@@ -95,7 +93,6 @@ export function useSWR<T>(
     if (entry) {
       setData(entry.data);
       setLoading(false);
-      // Background revalidate if stale
       if (Date.now() - entry.ts > staleTTL) {
         revalidate();
       }
@@ -110,10 +107,22 @@ export function useSWR<T>(
     return revalidate();
   }, [revalidate]);
 
-  return { data, loading, error, refresh };
+  const softRefresh = useCallback(() => {
+    return revalidate();
+  }, [revalidate]);
+
+  const mutate = useCallback((updater: T | ((prev: T | undefined) => T)) => {
+    const prev = (store.get(key) as CacheEntry<T> | undefined)?.data;
+    const next = typeof updater === 'function' ? (updater as (p: T | undefined) => T)(prev) : updater;
+    store.set(key, { data: next, ts: Date.now() });
+    notify(key);
+    if (mountedRef.current) setData(next);
+  }, [key]);
+
+  return { data, loading, error, refresh, softRefresh, mutate };
 }
 
-/** Mutate (set) the cache for a key directly — useful after create/update/delete */
+/** Mutate (set) the cache for a key directly */
 export function mutateCache<T>(key: string, data: T) {
   store.set(key, { data, ts: Date.now() });
   notify(key);
@@ -122,4 +131,11 @@ export function mutateCache<T>(key: string, data: T) {
 /** Invalidate a cache key so next mount triggers a fresh fetch */
 export function invalidateCache(key: string) {
   store.delete(key);
+}
+
+/** Invalidate all cache keys matching a prefix */
+export function invalidateByPrefix(prefix: string) {
+  for (const k of store.keys()) {
+    if (k.startsWith(prefix)) store.delete(k);
+  }
 }

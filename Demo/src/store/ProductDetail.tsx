@@ -67,7 +67,7 @@ export default function ProductDetail() {
           </div>
           <h1 className="text-2xl font-bold text-black leading-tight mb-4 tracking-wide">{product.name}</h1>
           <div className="flex items-center justify-between mb-6">
-            <span className="text-black font-bold text-xl">¥{selectedVariant ? selectedVariant.price.toFixed(2) : product.price.toFixed(2)}</span>
+            <span className="text-black font-bold text-xl">${selectedVariant ? selectedVariant.price.toFixed(2) : product.price.toFixed(2)}</span>
           </div>
 
           {product.variants && product.variants.length > 0 && (

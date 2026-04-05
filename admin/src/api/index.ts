@@ -4,6 +4,7 @@ export interface Product {
   name: string;
   price: number;
   salePrice: number | null;
+  unit: string;
   category: string;
   brand: string;
   labels: string[];
@@ -15,10 +16,14 @@ export interface Product {
   detailImageUrls?: string[];
   description: string;
   inCarousel: boolean;
+  isListed: boolean;
   isNew: boolean;
   isHot: boolean;
   isFeatured: boolean;
   variants: Variant[];
+  stock: number;
+  costPrice?: number;
+  gst?: number;
   createdAt: string;
   updatedAt: string;
 }
@@ -33,20 +38,26 @@ export interface Label {
 }
 
 export interface Variant {
+  id: string;
   name: string;
   price: number;
+  stock: number;
+  costPrice?: number;
+  children: Variant[];
 }
 
 export interface Category {
   _id?: string;
   id: number | string;
   name: string;
+  sortOrder?: number;
 }
 
 export interface Brand {
   _id?: string;
   id: number | string;
   name: string;
+  sortOrder?: number;
 }
 
 export interface Announcement {
@@ -76,7 +87,22 @@ export interface StatsData {
 }
 
 async function request<T>(url: string, options?: RequestInit): Promise<ApiResponse<T>> {
-  const res = await fetch(url, options);
+  const { getAuthToken } = await import('../contexts/AuthContext');
+  const token = getAuthToken();
+
+  const headers = new Headers(options?.headers);
+  if (token) {
+    headers.set('Authorization', `Bearer ${token}`);
+  }
+
+  const res = await fetch(url, { ...options, headers });
+
+  if (res.status === 401) {
+    localStorage.removeItem('fb_admin_auth');
+    window.location.href = '/login';
+    throw new Error('Session expired');
+  }
+
   if (!res.ok) {
     const err = await res.json().catch(() => ({ errMsg: res.statusText }));
     throw new Error(err.errMsg || `HTTP ${res.status}`);
@@ -91,12 +117,15 @@ export async function fetchProducts(params?: {
   pageSize?: number;
   keyword?: string;
   category?: string;
+  isListed?: string;
 }): Promise<ApiResponse<ProductListData>> {
   const query = new URLSearchParams();
   if (params?.page) query.set('page', String(params.page));
   if (params?.pageSize) query.set('pageSize', String(params.pageSize));
   if (params?.keyword) query.set('keyword', params.keyword);
   if (params?.category) query.set('category', params.category);
+  if (params?.isListed) query.set('isListed', params.isListed);
+  query.set('withCount', 'true');
   const qs = query.toString();
   return request(`/api/products${qs ? '?' + qs : ''}`);
 }
@@ -125,6 +154,21 @@ export async function deleteProduct(id: string): Promise<ApiResponse<{ removed: 
   return request(`/api/products/${id}`, { method: 'DELETE' });
 }
 
+// ── Inventory ───────────────────────────────────────────────────
+
+export async function fetchInventory(params?: {
+  page?: number;
+  pageSize?: number;
+  category?: string;
+}): Promise<ApiResponse<ProductListData>> {
+  const query = new URLSearchParams();
+  if (params?.page) query.set('page', String(params.page));
+  if (params?.pageSize) query.set('pageSize', String(params.pageSize));
+  if (params?.category) query.set('category', params.category);
+  const qs = query.toString();
+  return request(`/api/inventory${qs ? '?' + qs : ''}`);
+}
+
 // ── Categories ──────────────────────────────────────────────────
 
 export async function fetchCategories(): Promise<ApiResponse<Category[]>> {
@@ -149,6 +193,14 @@ export async function updateCategory(id: string, name: string): Promise<ApiRespo
 
 export async function deleteCategory(id: string): Promise<ApiResponse<{ removed: number }>> {
   return request(`/api/categories/${id}`, { method: 'DELETE' });
+}
+
+export async function reorderCategories(items: { _id: string; sortOrder: number }[]): Promise<ApiResponse<{ updated: number }>> {
+  return request('/api/categories/reorder', {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ items }),
+  });
 }
 
 // ── Brands ──────────────────────────────────────────────────────
@@ -177,6 +229,14 @@ export async function deleteBrand(id: string): Promise<ApiResponse<{ removed: nu
   return request(`/api/brands/${id}`, { method: 'DELETE' });
 }
 
+export async function reorderBrands(items: { _id: string; sortOrder: number }[]): Promise<ApiResponse<{ updated: number }>> {
+  return request('/api/brands/reorder', {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ items }),
+  });
+}
+
 // ── Labels ──────────────────────────────────────────────────────
 
 export async function fetchLabels(): Promise<ApiResponse<Label[]>> {
@@ -201,6 +261,14 @@ export async function updateLabel(id: string, data: Partial<Omit<Label, '_id'>>)
 
 export async function deleteLabel(id: string): Promise<ApiResponse<{ removed: number }>> {
   return request(`/api/labels/${id}`, { method: 'DELETE' });
+}
+
+export async function reorderLabels(items: { _id: string; sortOrder: number }[]): Promise<ApiResponse<{ updated: number }>> {
+  return request('/api/labels/reorder', {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ items }),
+  });
 }
 
 // ── Announcements ────────────────────────────────────────────────
@@ -435,6 +503,34 @@ export async function resolveFileUrls(fileIds: string[]): Promise<ApiResponse<Re
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ fileIds }),
   });
+}
+
+// ── Admin Accounts ──────────────────────────────────────────────
+
+export interface AdminAccount {
+  _id: string;
+  username: string;
+  role: 'owner' | 'admin';
+  mustChangePassword: boolean;
+  createdAt: string;
+  lastLoginAt: string | null;
+  generatedPassword?: string;
+}
+
+export async function fetchAdminAccounts(): Promise<ApiResponse<AdminAccount[]>> {
+  return request('/api/admin-accounts');
+}
+
+export async function createAdminAccount(username: string, role: 'owner' | 'admin' = 'admin'): Promise<ApiResponse<AdminAccount>> {
+  return request('/api/admin-accounts', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ username, role }),
+  });
+}
+
+export async function deleteAdminAccount(id: string): Promise<ApiResponse<{ deleted: boolean }>> {
+  return request(`/api/admin-accounts/${id}`, { method: 'DELETE' });
 }
 
 // ── Helpers ─────────────────────────────────────────────────────

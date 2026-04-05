@@ -1,4 +1,4 @@
-# FairwayBest 云服务接入开发文档
+# Fairway Beast 云服务接入开发文档
 
 ## 目录
 
@@ -20,7 +20,7 @@
 ### 目录结构
 
 ```
-FairwayBest/
+FairwayBeast/
 ├── miniprogram/              # 小程序前端
 │   ├── app.js                # 入口（未接入云服务）
 │   ├── pages/                # 17 个页面

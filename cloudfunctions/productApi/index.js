@@ -12,6 +12,8 @@ exports.main = async (event, context) => {
     switch (action) {
       case 'list':
         return await listProducts(data);
+      case 'listInventory':
+        return await listInventory(data);
       case 'get':
         return await getProduct(data);
       case 'create':
@@ -28,6 +30,8 @@ exports.main = async (event, context) => {
         return await updateCategory(data);
       case 'deleteCategory':
         return await deleteCategory(data);
+      case 'reorderCategories':
+        return await reorderCollection('categories', data);
       case 'getBrands':
         return await getBrands();
       case 'createBrand':
@@ -36,6 +40,8 @@ exports.main = async (event, context) => {
         return await updateBrand(data);
       case 'deleteBrand':
         return await deleteBrand(data);
+      case 'reorderBrands':
+        return await reorderCollection('brands', data);
       case 'getStats':
         return await getStats();
       case 'deleteFiles':
@@ -57,6 +63,8 @@ exports.main = async (event, context) => {
         return await updateLabel(data);
       case 'deleteLabel':
         return await deleteLabel(data);
+      case 'reorderLabels':
+        return await reorderCollection('labels', data);
       default:
         return fail('Unknown action: ' + action);
     }
@@ -68,12 +76,37 @@ exports.main = async (event, context) => {
 
 // ── List ────────────────────────────────────────────────────────
 
+const LIST_FIELDS = {
+  _id: true, id: true, name: true, price: true, salePrice: true, unit: true,
+  category: true, brand: true, labels: true, image: true, images: true,
+  inCarousel: true, isListed: true, isNew: true, isHot: true, isFeatured: true,
+  stock: true, createdAt: true, updatedAt: true,
+};
+
+const INVENTORY_FIELDS = {
+  _id: true, id: true, name: true, price: true, salePrice: true, unit: true,
+  category: true, brand: true, labels: true, image: true,
+  stock: true, costPrice: true, gst: true, variants: true,
+  createdAt: true, updatedAt: true,
+};
+
+function slimProduct(doc) {
+  const slim = {};
+  for (const key in LIST_FIELDS) {
+    if (doc[key] !== undefined) slim[key] = doc[key];
+  }
+  if (Array.isArray(slim.images) && slim.images.length > 0) {
+    slim.image = slim.images[0];
+    slim.images = [slim.images[0]];
+  }
+  return slim;
+}
+
 async function listProducts(params) {
   params = params || {};
   const page = params.page || 1;
-  const pageSize = params.pageSize || 20;
+  const pageSize = Math.min(params.pageSize || 20, 100);
   const skip = (page - 1) * pageSize;
-  // Only run count() when caller explicitly needs it (extra read)
   const withCount = Boolean(params.withCount);
 
   let query = db.collection(COLLECTION);
@@ -88,26 +121,63 @@ async function listProducts(params) {
   if (params.keyword) {
     conditions.name = db.RegExp({ regexp: params.keyword, options: 'i' });
   }
+  if (params.isListed === true || params.isListed === 'true') {
+    conditions.isListed = db.command.neq(false);
+  } else if (params.isListed === false || params.isListed === 'false') {
+    conditions.isListed = false;
+  }
 
   if (Object.keys(conditions).length > 0) {
     query = query.where(conditions);
   }
 
+  var countQuery = query;
   const listRes = await query
     .orderBy('createdAt', 'desc')
     .skip(skip)
     .limit(pageSize)
+    .field(LIST_FIELDS)
     .get();
 
-  let total = listRes.data.length;
-  if (withCount) {
-    const countRes = await query.count();
-    total = countRes.total;
+  let total = listRes.data.length + skip;
+  if (withCount || listRes.data.length === pageSize) {
+    try {
+      const countRes = await countQuery.count();
+      total = countRes.total;
+    } catch (_) {}
   }
 
   return ok({
-    list: listRes.data,
+    list: listRes.data.map(slimProduct),
     total: total,
+    page: page,
+    pageSize: pageSize,
+  });
+}
+
+// ── Inventory List (includes variants, excludes heavy fields) ────
+
+async function listInventory(params) {
+  params = params || {};
+  const page = params.page || 1;
+  const pageSize = Math.min(params.pageSize || 200, 200);
+  const skip = (page - 1) * pageSize;
+
+  let query = db.collection(COLLECTION);
+  if (params.category) {
+    query = query.where({ category: params.category });
+  }
+
+  const listRes = await query
+    .orderBy('id', 'asc')
+    .skip(skip)
+    .limit(pageSize)
+    .field(INVENTORY_FIELDS)
+    .get();
+
+  return ok({
+    list: listRes.data,
+    total: listRes.data.length,
     page: page,
     pageSize: pageSize,
   });
@@ -146,12 +216,17 @@ async function createProduct(data) {
     detailImages: Array.isArray(data.detailImages) ? data.detailImages : [],
     description: data.description || '',
     salePrice: (data.salePrice !== undefined && data.salePrice !== null && data.salePrice !== '') ? Number(data.salePrice) : null,
+    unit: data.unit ? String(data.unit).trim() : '件',
     labels: Array.isArray(data.labels) ? data.labels : [],
     inCarousel: Boolean(data.inCarousel),
     isNew: Boolean(data.isNew),
     isHot: Boolean(data.isHot),
     isFeatured: Boolean(data.isFeatured),
+    isListed: data.isListed !== undefined ? Boolean(data.isListed) : true,
     variants: Array.isArray(data.variants) ? data.variants : [],
+    stock: (data.stock !== undefined && data.stock !== null && data.stock !== '') ? Number(data.stock) : 0,
+    costPrice: (data.costPrice !== undefined && data.costPrice !== null && data.costPrice !== '') ? Number(data.costPrice) : 0,
+    gst: (data.gst !== undefined && data.gst !== null && data.gst !== '') ? Number(data.gst) : 10,
     createdAt: now,
     updatedAt: now,
   };
@@ -182,12 +257,17 @@ async function updateProduct(data) {
   if (fields.detailImages !== undefined) updateFields.detailImages = Array.isArray(fields.detailImages) ? fields.detailImages : [];
   if (fields.description !== undefined) updateFields.description = fields.description;
   if (fields.salePrice !== undefined) updateFields.salePrice = (fields.salePrice !== null && fields.salePrice !== '') ? Number(fields.salePrice) : null;
+  if (fields.unit !== undefined) updateFields.unit = fields.unit ? String(fields.unit).trim() : '件';
   if (fields.labels !== undefined) updateFields.labels = Array.isArray(fields.labels) ? fields.labels : [];
   if (fields.inCarousel !== undefined) updateFields.inCarousel = Boolean(fields.inCarousel);
   if (fields.isNew !== undefined) updateFields.isNew = Boolean(fields.isNew);
   if (fields.isHot !== undefined) updateFields.isHot = Boolean(fields.isHot);
   if (fields.isFeatured !== undefined) updateFields.isFeatured = Boolean(fields.isFeatured);
+  if (fields.isListed !== undefined) updateFields.isListed = Boolean(fields.isListed);
   if (fields.variants !== undefined) updateFields.variants = Array.isArray(fields.variants) ? fields.variants : [];
+  if (fields.stock !== undefined) updateFields.stock = Number(fields.stock) || 0;
+  if (fields.costPrice !== undefined) updateFields.costPrice = Number(fields.costPrice) || 0;
+  if (fields.gst !== undefined) updateFields.gst = Number(fields.gst) || 0;
 
   if (Object.keys(updateFields).length === 0) return fail('No fields to update');
 
@@ -233,7 +313,7 @@ async function deleteProduct(data) {
 
 async function getCategories() {
   try {
-    const res = await db.collection('categories').limit(100).get();
+    const res = await db.collection('categories').orderBy('sortOrder', 'asc').orderBy('id', 'asc').limit(100).get();
     if (res.data && res.data.length > 0) {
       return ok(res.data);
     }
@@ -247,7 +327,7 @@ async function getCategories() {
     if (p.category) categorySet[p.category] = true;
   });
   const categories = Object.keys(categorySet).map(function (name, index) {
-    return { id: index + 1, name: name };
+    return { id: index + 1, name: name, sortOrder: index + 1 };
   });
   return ok(categories);
 }
@@ -264,17 +344,19 @@ async function createCategory(data) {
 
   const countRes = await db.collection('categories').count();
   const nextId = countRes.total + 1;
+  const sortOrder = typeof data.sortOrder === 'number' ? data.sortOrder : nextId;
   const now = db.serverDate();
 
   const res = await db.collection('categories').add({
     data: {
       id: nextId,
       name: name,
+      sortOrder: sortOrder,
       createdAt: now,
       updatedAt: now,
     },
   });
-  return ok({ _id: res._id, id: nextId, name: name });
+  return ok({ _id: res._id, id: nextId, name: name, sortOrder: sortOrder });
 }
 
 // ── Update Category ─────────────────────────────────────────────
@@ -319,7 +401,7 @@ async function deleteCategory(data) {
 // ── Brands ──────────────────────────────────────────────────────
 
 async function getBrands() {
-  var res = await db.collection('brands').orderBy('id', 'asc').limit(100).get();
+  var res = await db.collection('brands').orderBy('sortOrder', 'asc').orderBy('id', 'asc').limit(100).get();
   return ok(res.data || []);
 }
 
@@ -335,10 +417,11 @@ async function createBrand(data) {
   var nextId = countRes.total + 1;
   var now = db.serverDate();
 
+  var sortOrder = typeof data.sortOrder === 'number' ? data.sortOrder : nextId;
   var res = await db.collection('brands').add({
-    data: { id: nextId, name: name, createdAt: now, updatedAt: now },
+    data: { id: nextId, name: name, sortOrder: sortOrder, createdAt: now, updatedAt: now },
   });
-  return ok({ _id: res._id, id: nextId, name: name });
+  return ok({ _id: res._id, id: nextId, name: name, sortOrder: sortOrder });
 }
 
 async function updateBrand(data) {
@@ -508,6 +591,18 @@ async function deleteLabel(data) {
   if (!data || !data._id) return fail('Missing _id');
   var res = await db.collection('labels').doc(data._id).remove();
   return ok({ removed: res.stats.removed });
+}
+
+async function reorderCollection(collectionName, data) {
+  if (!data || !Array.isArray(data.items)) return fail('items array required');
+  var items = data.items;
+  var now = db.serverDate();
+  for (var i = 0; i < items.length; i++) {
+    await db.collection(collectionName).doc(items[i]._id).update({
+      data: { sortOrder: items[i].sortOrder, updatedAt: now },
+    });
+  }
+  return ok({ updated: items.length });
 }
 
 // ── Announcements ────────────────────────────────────────────────

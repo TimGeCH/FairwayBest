@@ -19,7 +19,7 @@
               <text class="home__slide-tag-text">精选</text>
             </view>
             <text class="home__slide-name">{{item.name}}</text>
-            <text class="home__slide-price">¥{{item.price}}</text>
+            <text class="home__slide-price">${{item.price}}</text>
           </view>
         </view>
       </swiper-item>
@@ -31,10 +31,6 @@
         class="home__indicator {{currentCarousel === index ? 'home__indicator--active' : ''}}"
       ></view>
     </view>
-  </view>
-
-  <view class="home__search">
-    <search-bar placeholder="搜索装备、服饰..." bind:focus="onSearchFocus" />
   </view>
 
   <view
@@ -65,7 +61,7 @@
           <product-card
             product="{{product}}"
             cardStyle="vertical"
-            bind:tap="onProductTap"
+            bind:cardtap="onProductTap"
             bind:addcart="onAddCart"
           />
         </view>

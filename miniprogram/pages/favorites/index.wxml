@@ -14,7 +14,7 @@
           </view>
         </view>
         <view class="favorites__card-bottom">
-          <text class="favorites__card-price">¥{{item.priceDisplay}}</text>
+          <text class="favorites__card-price">${{item.priceDisplay}}</text>
           <view class="favorites__card-cart" bindtap="onAddCart" data-index="{{index}}">
             <image class="favorites__card-cart-icon" src="/assets/icons/shopping-cart-detail.svg" />
           </view>

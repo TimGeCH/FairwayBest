@@ -61,7 +61,7 @@ export default function Orders() {
                   <td className="p-4 font-bold text-black">{order.id}</td>
                   <td className="p-4 text-gray-600">{order.customer}</td>
                   <td className="p-4 text-gray-500">{order.date}</td>
-                  <td className="p-4 font-bold text-black">¥{order.total.toFixed(2)}</td>
+                  <td className="p-4 font-bold text-black">${order.total.toFixed(2)}</td>
                   <td className="p-4">
                     <select 
                       className={`px-2 py-1 text-[9px] font-bold uppercase tracking-widest border focus:outline-none focus:border-black cursor-pointer appearance-none ${

@@ -34,7 +34,7 @@
           <text class="order-detail__item-name">{{item.name}}</text>
           <text wx:if="{{item.variant}}" class="order-detail__item-variant">{{item.variant}}</text>
           <view class="order-detail__item-bottom">
-            <text class="order-detail__item-price">¥{{item.priceDisplay}}</text>
+            <text class="order-detail__item-price">${{item.priceDisplay}}</text>
             <text class="order-detail__item-qty">x{{item.quantity}}</text>
           </view>
         </view>
@@ -47,15 +47,15 @@
     <view class="order-detail__card-title">价格明细</view>
     <view class="order-detail__price-row">
       <text class="order-detail__price-label">商品小计</text>
-      <text class="order-detail__price-value">¥{{order.subtotalDisplay}}</text>
+      <text class="order-detail__price-value">${{order.subtotalDisplay}}</text>
     </view>
     <view class="order-detail__price-row">
       <text class="order-detail__price-label">运费</text>
-      <text class="order-detail__price-value">¥{{order.shippingFeeDisplay}}</text>
+      <text class="order-detail__price-value">${{order.shippingFeeDisplay}}</text>
     </view>
     <view class="order-detail__price-total">
       <text class="order-detail__price-total-label">合计</text>
-      <text class="order-detail__price-total-value">¥{{order.totalDisplay}}</text>
+      <text class="order-detail__price-total-value">${{order.totalDisplay}}</text>
     </view>
   </view>
 

@@ -20,7 +20,7 @@ export default function Payment() {
       <div className="flex-1 flex flex-col items-center p-6">
         <div className="text-center my-8">
           <p className="text-xs text-gray-500 uppercase tracking-widest mb-2">支付剩余时间 14:59</p>
-          <h2 className="text-3xl font-bold text-black">¥{order?.total?.toFixed(2) || '499.00'}</h2>
+          <h2 className="text-3xl font-bold text-black">${order?.total?.toFixed(2) || '499.00'}</h2>
         </div>
 
         <div className="w-full bg-white border border-gray-200 p-4 mb-6">

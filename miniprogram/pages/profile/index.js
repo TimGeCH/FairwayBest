@@ -17,6 +17,8 @@ Page({
     ],
   },
 
+  _nicknameSaveTimer: null,
+
   onLoad: function () {
     var that = this;
     var app = getApp();
@@ -35,6 +37,14 @@ Page({
     cloudData.getUserProfile().then(function (profile) {
       if (profile) this._applyProfile(profile);
     }.bind(this));
+  },
+
+  onHide: function () {
+    this._saveNicknameIfChanged();
+  },
+
+  onUnload: function () {
+    this._saveNicknameIfChanged();
   },
 
   _applyProfile: function (profile) {
@@ -80,14 +90,28 @@ Page({
 
   // ── Nickname: type="nickname" surfaces WeChat real name on tap ──
   onNicknameChange: function (e) {
-    this.setData({ editNickname: e.detail.value });
+    var value = e.detail.value || '';
+    this.setData({ editNickname: value });
+
+    if (this._nicknameSaveTimer) clearTimeout(this._nicknameSaveTimer);
+    var that = this;
+    this._nicknameSaveTimer = setTimeout(function () {
+      that._saveNicknameIfChanged();
+    }, 1500);
   },
 
-  // Auto-save when user leaves the field
-  onNicknameBlur: function (e) {
-    var name = (e.detail.value || this.data.editNickname || '').trim();
-    if (!name || name === this.data.nickname) return;
-    if (this.data.saving) return;
+  onNicknameBlur: function () {
+    this._saveNicknameIfChanged();
+  },
+
+  _saveNicknameIfChanged: function () {
+    if (this._nicknameSaveTimer) {
+      clearTimeout(this._nicknameSaveTimer);
+      this._nicknameSaveTimer = null;
+    }
+
+    var name = (this.data.editNickname || '').trim();
+    if (!name || name === this.data.nickname || this.data.saving) return;
 
     var that = this;
     that.setData({ saving: true });
@@ -120,15 +144,6 @@ Page({
     } else {
       wx.showToast({ title: '功能开发中', icon: 'none', duration: 1500 });
     }
-  },
-
-  onOpenAdmin: function () {
-    wx.showModal({
-      title: '管理后台',
-      content: '请在浏览器中打开 http://localhost:5173 访问 Web 管理后台',
-      showCancel: false,
-      confirmText: '知道了',
-    });
   },
 
   onLogout: function () {

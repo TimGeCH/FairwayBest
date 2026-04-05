@@ -1,8 +1,7 @@
 {
-  "navigationBarTitleText": "FairwayBest",
+  "navigationBarTitleText": "Fairway Beast",
   "usingComponents": {
     "product-card": "/components/product-card/index",
-    "search-bar": "/components/search-bar/index",
     "section-header": "/components/section-header/index",
     "badge-tag": "/components/badge-tag/index",
     "announcement-bar": "/components/announcement-bar/index"

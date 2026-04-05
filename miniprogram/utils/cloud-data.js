@@ -120,21 +120,49 @@ function getAllProducts(forceRefresh) {
     } catch (e) {}
   }
 
-  // 3. Fetch from database — single get(), 1 read (supports up to 100 products)
-  return _getDb()
-    .collection('products')
-    .orderBy('id', 'asc')
-    .limit(100)
-    .get()
-    .then(function (res) {
-      return _resolveProductImages(res.data);
+  // 3. Fetch from database — client SDK max 20 per call, so batch fetch all
+  var LIST_FIELD = {
+    _id: true, id: true, name: true, price: true, salePrice: true, unit: true,
+    category: true, brand: true, labels: true, image: true, images: true,
+    inCarousel: true, isListed: true, isNew: true, isHot: true, isFeatured: true,
+    stock: true, createdAt: true,
+  };
+  var BATCH = 20;
+
+  function fetchBatch(skip) {
+    return _getDb()
+      .collection('products')
+      .field(LIST_FIELD)
+      .orderBy('id', 'asc')
+      .skip(skip)
+      .limit(BATCH)
+      .get()
+      .then(function (res) { return res.data || []; });
+  }
+
+  function fetchAll() {
+    var all = [];
+    function next(skip) {
+      return fetchBatch(skip).then(function (batch) {
+        all = all.concat(batch);
+        if (batch.length < BATCH) return all;
+        return next(skip + BATCH);
+      });
+    }
+    return next(0);
+  }
+
+  return fetchAll()
+    .then(function (data) {
+      var listed = data.filter(function (p) { return p.isListed !== false; });
+      return _resolveProductImages(listed);
     })
     .then(function (products) {
       _productCache = products;
       try {
         wx.setStorageSync(PRODUCTS_CACHE_KEY, { data: _productCache, ts: Date.now() });
       } catch (e) {}
-      console.log('[cloud-data] products fetched from DB (' + _productCache.length + ' items, 1 read)');
+      console.log('[cloud-data] products fetched from DB (' + _productCache.length + ' items)');
       return _productCache;
     })
     .catch(function (err) {
@@ -668,7 +696,7 @@ var mockAddresses = [];
 
 var faqs = [
   { id: 1, question: '如何查询订单状态？', answer: '您可以在"我的"页面点击"全部订单"，在订单列表中查看每个订单的实时状态。发货后也可以点击"查看物流"获取详细配送信息。' },
-  { id: 2, question: '支持哪些支付方式？', answer: '我们目前支持微信支付（人民币结算）和线下转账（澳币结算）。在结算页面您可以自由选择支付币种。' },
+  { id: 2, question: '支持哪些支付方式？', answer: '我们目前支持微信支付和线下转账，所有商品均以澳币 (AUD) 标价结算。' },
   { id: 3, question: '退换货政策是什么？', answer: '商品在不影响二次销售的情况下，支持7天无理由退换货。定制类商品（如球杆定制服务）除质量问题外不支持退换。' },
   { id: 4, question: '发货需要多长时间？', answer: '现货商品通常在支付成功后48小时内发货。预售或定制商品请参考商品详情页的预计发货时间。' },
   { id: 5, question: '如何联系人工客服？', answer: '您可以点击页面下方的"在线客服"按钮，或拨打我们的客服热线。工作时间为周一至周日 9:00-22:00。' },

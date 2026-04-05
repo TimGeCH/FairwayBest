@@ -17,12 +17,12 @@
     <text class="cart-item__category" wx:if="{{item.category}}">{{item.category}}</text>
 
     <text
-      wx:if="{{item.variant}}"
+      wx:if="{{item.variantLabel || item.variant}}"
       class="cart-item__variant"
-    >规格: {{item.variant.name}}</text>
+    >规格: {{item.variantLabel || item.variant.name}}</text>
 
     <view class="cart-item__footer">
-      <text class="cart-item__price">¥{{item.price}}</text>
+      <text class="cart-item__price">${{item.price}}</text>
       <quantity-selector
         quantity="{{item.quantity}}"
         bind:change="onQuantityChange"

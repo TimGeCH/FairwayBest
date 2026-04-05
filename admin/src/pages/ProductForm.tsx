@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef, useCallback, type FormEvent, type ChangeEvent } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { Plus, Trash2, ArrowLeft, X, GripVertical } from 'lucide-react';
+import { Plus, Trash2, ArrowLeft, X, GripVertical, ChevronDown, ChevronRight } from 'lucide-react';
 import ReactQuill from 'react-quill-new';
 import 'react-quill-new/dist/quill.snow.css';
 import {
@@ -16,6 +16,151 @@ import {
 } from '../api';
 import { useCategories, useBrands, useLabels } from '../hooks/useSharedData';
 import { showToast } from '../utils/toast';
+
+function generateId(): string {
+  return Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+}
+
+function createEmptyVariant(): Variant {
+  return { id: generateId(), name: '', price: 0, stock: 0, children: [] };
+}
+
+function computeTotalStock(variants: Variant[]): number {
+  if (variants.length === 0) return 0;
+  let total = 0;
+  for (const v of variants) {
+    if (v.children.length > 0) {
+      total += computeTotalStock(v.children);
+    } else {
+      total += v.stock || 0;
+    }
+  }
+  return total;
+}
+
+function migrateOldVariants(variants: Variant[]): Variant[] {
+  return variants.map(v => ({
+    id: v.id || generateId(),
+    name: v.name || '',
+    price: v.price || 0,
+    stock: v.stock || 0,
+    children: Array.isArray(v.children) ? migrateOldVariants(v.children) : [],
+  }));
+}
+
+function VariantEditor({
+  nodes,
+  depth,
+  defaultPrice,
+  onChange,
+}: {
+  nodes: Variant[];
+  depth: number;
+  defaultPrice: number;
+  onChange: (updated: Variant[]) => void;
+}) {
+  const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
+
+  function updateNode(index: number, patch: Partial<Variant>) {
+    const next = [...nodes];
+    next[index] = { ...next[index], ...patch };
+    onChange(next);
+  }
+
+  function removeNode(index: number) {
+    onChange(nodes.filter((_, i) => i !== index));
+  }
+
+  function addChild(index: number) {
+    const next = [...nodes];
+    const child = createEmptyVariant();
+    child.price = next[index].price;
+    next[index] = { ...next[index], children: [...next[index].children, child] };
+    onChange(next);
+  }
+
+  function updateChildren(parentIndex: number, newChildren: Variant[]) {
+    const next = [...nodes];
+    next[parentIndex] = { ...next[parentIndex], children: newChildren };
+    onChange(next);
+  }
+
+  function toggleCollapse(id: string) {
+    setCollapsed(prev => ({ ...prev, [id]: !prev[id] }));
+  }
+
+  const depthColors = ['border-l-black', 'border-l-blue-400', 'border-l-emerald-400', 'border-l-amber-400', 'border-l-purple-400'];
+  const borderColor = depthColors[depth % depthColors.length];
+
+  return (
+    <div className="space-y-2">
+      {nodes.map((node, index) => {
+        const isLeaf = node.children.length === 0;
+        const isCollapsed = collapsed[node.id];
+
+        return (
+          <div key={node.id} className={`border-l-2 ${borderColor} pl-3`}>
+            <div className="flex gap-3 items-center bg-gray-50 p-3 border border-gray-200">
+              {!isLeaf && (
+                <button type="button" onClick={() => toggleCollapse(node.id)}
+                  className="p-0.5 text-gray-400 hover:text-black transition-colors flex-shrink-0">
+                  {isCollapsed ? <ChevronRight size={14} /> : <ChevronDown size={14} />}
+                </button>
+              )}
+              {isLeaf && <div className="w-[18px] flex-shrink-0" />}
+
+              <input type="text" placeholder={depth === 0 ? '规格名称 (如: 大号)' : '子规格名称'}
+                value={node.name} onChange={e => updateNode(index, { name: e.target.value })}
+                className="flex-1 min-w-0 px-2 py-1.5 border border-gray-200 text-xs focus:outline-none focus:border-black transition-colors" />
+
+              <div className="flex items-center gap-1 flex-shrink-0">
+                <span className="text-[10px] text-gray-400">$</span>
+                <input type="number" step="0.01" min="0" placeholder={String(defaultPrice)}
+                  value={node.price || ''} onChange={e => updateNode(index, { price: parseFloat(e.target.value) || 0 })}
+                  className="w-20 px-2 py-1.5 border border-gray-200 text-xs focus:outline-none focus:border-black transition-colors" />
+              </div>
+
+              {isLeaf && (
+                <div className="flex items-center gap-1 flex-shrink-0">
+                  <span className="text-[10px] text-gray-400">库存</span>
+                  <input type="number" step="1" min="0"
+                    value={node.stock || ''} onChange={e => updateNode(index, { stock: parseInt(e.target.value) || 0 })}
+                    className="w-16 px-2 py-1.5 border border-gray-200 text-xs focus:outline-none focus:border-black transition-colors" />
+                </div>
+              )}
+
+              {!isLeaf && (
+                <span className="text-[10px] text-gray-400 flex-shrink-0 tabular-nums">
+                  合计 {computeTotalStock([node])}
+                </span>
+              )}
+
+              <button type="button" onClick={() => addChild(index)} title="添加子规格"
+                className="p-1 text-gray-400 hover:text-blue-600 transition-colors flex-shrink-0">
+                <Plus size={14} strokeWidth={2} />
+              </button>
+              <button type="button" onClick={() => removeNode(index)} title="删除"
+                className="p-1 text-gray-400 hover:text-red-600 transition-colors flex-shrink-0">
+                <Trash2 size={14} strokeWidth={1.5} />
+              </button>
+            </div>
+
+            {!isCollapsed && node.children.length > 0 && (
+              <div className="ml-4 mt-1">
+                <VariantEditor
+                  nodes={node.children}
+                  depth={depth + 1}
+                  defaultPrice={node.price || defaultPrice}
+                  onChange={(newChildren) => updateChildren(index, newChildren)}
+                />
+              </div>
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
 
 interface ImageItem {
   file?: File;
@@ -72,10 +217,15 @@ export default function ProductForm() {
   const [brand, setBrand] = useState('');
   const [selectedLabels, setSelectedLabels] = useState<string[]>([]);
   const [description, setDescription] = useState('');
+  const [isListed, setIsListed] = useState(true);
   const [isNew, setIsNew] = useState(false);
   const [isHot, setIsHot] = useState(false);
   const [isFeatured, setIsFeatured] = useState(false);
+  const [unit, setUnit] = useState('件');
+  const [costPrice, setCostPrice] = useState('');
+  const [stock, setStock] = useState('0');
   const [variants, setVariants] = useState<Variant[]>([]);
+  const hasVariants = variants.length > 0;
 
   // Multiple main images (replaces single mainImage)
   const [mainImages, setMainImages] = useState<ImageItem[]>([]);
@@ -104,10 +254,14 @@ export default function ProductForm() {
       setCategory(p.category);
       setBrand(p.brand || '');
       setSelectedLabels(Array.isArray(p.labels) ? p.labels : []);
+      setIsListed(p.isListed !== false);
       setIsNew(p.isNew);
       setIsHot(p.isHot);
       setIsFeatured(p.isFeatured);
-      setVariants(p.variants || []);
+      setUnit(p.unit || '件');
+      setCostPrice(p.costPrice != null && p.costPrice > 0 ? String(p.costPrice) : '');
+      setStock(p.stock != null ? String(p.stock) : '0');
+      setVariants(migrateOldVariants(p.variants || []));
 
       // Build mainImages from images[] or fall back to image
       const fileIds: string[] = p.images && p.images.length > 0
@@ -234,15 +388,10 @@ export default function ProductForm() {
   }
   function onDragEnd() { setDragIndex(null); }
 
-  // ── Variant handlers ─────────────────────────────────────────────
-  function handleAddVariant() { setVariants(prev => [...prev, { name: '', price: 0 }]); }
-  function handleRemoveVariant(index: number) { setVariants(prev => prev.filter((_, i) => i !== index)); }
-  function handleVariantChange(index: number, field: keyof Variant, value: string | number) {
-    setVariants(prev => {
-      const updated = [...prev];
-      updated[index] = { ...updated[index], [field]: value };
-      return updated;
-    });
+  function handleAddTopVariant() {
+    const v = createEmptyVariant();
+    v.price = Number(price) || 0;
+    setVariants(prev => [...prev, v]);
   }
 
   // ── Submit ───────────────────────────────────────────────────────
@@ -257,13 +406,17 @@ export default function ProductForm() {
         name,
         price: Number(price),
         salePrice: salePrice !== '' ? Number(salePrice) : null,
+        unit,
+        costPrice: costPrice !== '' ? Number(costPrice) : 0,
         labels: selectedLabels,
         category,
         brand,
         description: savedDescription,
+        isListed,
         isNew,
         isHot,
         isFeatured,
+        stock: hasVariants ? computeTotalStock(variants) : (Number(stock) || 0),
         variants,
       };
 
@@ -469,6 +622,33 @@ export default function ProductForm() {
             </div>
           </div>
 
+          {/* ── 单位 & 进货价 & 库存 ── */}
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
+            <div className="space-y-2">
+              <label className="text-xs font-bold uppercase tracking-widest text-black">货品单位</label>
+              <input type="text" placeholder="件、个、支、盒、套..." value={unit} onChange={e => setUnit(e.target.value)}
+                className="w-full p-3 border border-gray-200 text-sm focus:outline-none focus:border-black transition-colors" />
+            </div>
+            <div className="space-y-2">
+              <label className="text-xs font-bold uppercase tracking-widest text-black">进货价 ($)</label>
+              <input type="number" min="0" step="0.01" placeholder="0.00" value={costPrice} onChange={e => setCostPrice(e.target.value)}
+                className="w-full p-3 border border-gray-200 text-sm focus:outline-none focus:border-black transition-colors" />
+              <p className="text-[10px] text-gray-400 uppercase tracking-widest">
+                也可在「库存管理」中配置
+              </p>
+            </div>
+            {!hasVariants && (
+              <div className="space-y-2">
+                <label className="text-xs font-bold uppercase tracking-widest text-black">库存数量</label>
+                <input type="number" min="0" step="1" value={stock} onChange={e => setStock(e.target.value)}
+                  className="w-full p-3 border border-gray-200 text-sm focus:outline-none focus:border-black transition-colors" />
+                <p className="text-[10px] text-gray-400 uppercase tracking-widest">
+                  0 = 已售罄，购买成功时自动扣减。添加规格后，库存移至规格叶子节点管理
+                </p>
+              </div>
+            )}
+          </div>
+
           {/* ── 品类 & 品牌 ── */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
             <div className="space-y-2">
@@ -556,9 +736,31 @@ export default function ProductForm() {
             )}
           </div>
 
+          {/* ── 上架状态 ── */}
+          <div className="space-y-4">
+            <label className="text-xs font-bold uppercase tracking-widest text-black">上架状态</label>
+            <div className="flex items-center gap-3">
+              <button
+                type="button"
+                onClick={() => setIsListed(!isListed)}
+                className={`relative inline-flex h-6 w-11 items-center transition-colors border ${
+                  isListed ? 'bg-green-500 border-green-500' : 'bg-gray-200 border-gray-300'
+                }`}
+              >
+                <span className={`inline-block h-4 w-4 transform bg-white border transition-transform ${
+                  isListed ? 'translate-x-6 border-green-500' : 'translate-x-1 border-gray-300'
+                }`} />
+              </button>
+              <span className={`text-sm font-bold ${isListed ? 'text-green-600' : 'text-gray-400'}`}>
+                {isListed ? '已上架 — 前端可见' : '未上架 — 前端隐藏'}
+              </span>
+            </div>
+            <p className="text-[10px] text-gray-400">关闭后商品不会在小程序前端展示，但仍可在后台管理。</p>
+          </div>
+
           {/* ── 商品状态 ── */}
           <div className="space-y-4">
-            <label className="text-xs font-bold uppercase tracking-widest text-black">商品状态 (多选)</label>
+            <label className="text-xs font-bold uppercase tracking-widest text-black">商品标记 (多选)</label>
             <div className="flex flex-wrap gap-6">
               <label className="flex items-center gap-2 cursor-pointer">
                 <input type="checkbox" checked={isNew} onChange={e => setIsNew(e.target.checked)} className="w-4 h-4 accent-black" />
@@ -599,53 +801,37 @@ export default function ProductForm() {
             </div>
           </div>
 
-          {/* ── 商品规格 ── */}
+          {/* ── 商品规格 (nested tree) ── */}
           <div className="space-y-4 pt-4 border-t border-gray-200">
             <div className="flex justify-between items-center">
-              <label className="text-xs font-bold uppercase tracking-widest text-black">商品规格 (可选)</label>
-              <button
-                type="button"
-                onClick={handleAddVariant}
-                className="text-xs font-bold uppercase tracking-widest text-black flex items-center gap-1 hover:underline underline-offset-4"
-              >
-                <Plus size={14} strokeWidth={2} />
-                添加规格
+              <div>
+                <label className="text-xs font-bold uppercase tracking-widest text-black">商品规格 (可选)</label>
+                {hasVariants && (
+                  <p className="text-[10px] text-gray-400 mt-1">
+                    总库存: {computeTotalStock(variants)} · 库存仅在叶子节点(无子规格)设置 · 点击 + 可添加子规格
+                  </p>
+                )}
+              </div>
+              <button type="button" onClick={handleAddTopVariant}
+                className="text-xs font-bold uppercase tracking-widest text-black flex items-center gap-1 hover:underline underline-offset-4">
+                <Plus size={14} strokeWidth={2} /> 添加规格
               </button>
             </div>
 
-            {variants.map((variant, index) => (
-              <div key={index} className="flex gap-4 items-end bg-gray-50 p-4 border border-gray-200">
-                <div className="flex-1 space-y-2">
-                  <label className="text-[10px] font-bold uppercase tracking-widest text-gray-500">规格名称 (如: XL, 红色, 42码)</label>
-                  <input
-                    type="text"
-                    required
-                    value={variant.name}
-                    onChange={e => handleVariantChange(index, 'name', e.target.value)}
-                    className="w-full p-2 border border-gray-200 text-sm focus:outline-none focus:border-black transition-colors"
-                  />
-                </div>
-                <div className="flex-1 space-y-2">
-                  <label className="text-[10px] font-bold uppercase tracking-widest text-gray-500">价格 (¥)</label>
-                  <input
-                    type="number"
-                    required
-                    step="0.01"
-                    min="0"
-                    value={variant.price}
-                    onChange={e => handleVariantChange(index, 'price', parseFloat(e.target.value) || 0)}
-                    className="w-full p-2 border border-gray-200 text-sm focus:outline-none focus:border-black transition-colors"
-                  />
-                </div>
-                <button
-                  type="button"
-                  onClick={() => handleRemoveVariant(index)}
-                  className="p-2 text-gray-400 hover:text-red-600 transition-colors mb-1"
-                >
-                  <Trash2 size={20} strokeWidth={1.5} />
-                </button>
-              </div>
-            ))}
+            {hasVariants && (
+              <VariantEditor
+                nodes={variants}
+                depth={0}
+                defaultPrice={Number(price) || 0}
+                onChange={setVariants}
+              />
+            )}
+
+            {!hasVariants && (
+              <p className="text-[10px] text-gray-400 uppercase tracking-widest">
+                未添加规格。添加规格后可设置不同尺码、颜色、款式各自的价格和库存，并支持无限嵌套子规格。
+              </p>
+            )}
           </div>
 
           {/* ── 提交 ── */}

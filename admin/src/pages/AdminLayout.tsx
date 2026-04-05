@@ -13,10 +13,13 @@ import {
   Award,
   Bookmark,
   Megaphone,
+  Warehouse,
   CheckCircle,
   XCircle,
+  LogOut,
 } from 'lucide-react';
 import { subscribeToast } from '../utils/toast';
+import { useAuth } from '../contexts/AuthContext';
 
 interface ToastItem {
   id: number;
@@ -28,6 +31,7 @@ const PRODUCT_ROUTES = ['/products', '/add-product', '/edit-product', '/categori
 
 export default function AdminLayout() {
   const location = useLocation();
+  const { logout, username } = useAuth();
   const isOnProductSection = PRODUCT_ROUTES.some(r => location.pathname.startsWith(r));
   const [productMenuOpen, setProductMenuOpen] = useState(isOnProductSection);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
@@ -114,6 +118,12 @@ export default function AdminLayout() {
             )}
           </div>
 
+          {/* 库存管理 */}
+          <NavLink to="/inventory" className={topNavLinkClass}>
+            <Warehouse size={18} strokeWidth={1.5} />
+            库存管理
+          </NavLink>
+
           {/* 公告管理 */}
           <NavLink to="/announcements" className={topNavLinkClass}>
             <Megaphone size={18} strokeWidth={1.5} />
@@ -141,7 +151,7 @@ export default function AdminLayout() {
 
         <div className="p-4 border-t border-gray-200">
           <div className="px-4 py-3 text-gray-400 text-[10px] uppercase tracking-widest font-bold">
-            FairwayBest Admin v1.0
+            Fairway Beast Admin v1.0
           </div>
         </div>
       </aside>
@@ -151,9 +161,16 @@ export default function AdminLayout() {
         <header className="h-16 bg-white border-b border-gray-200 flex items-center justify-between px-8">
           <h2 className="text-xs font-bold uppercase tracking-widest text-black">控制面板</h2>
           <div className="flex items-center gap-4">
-            <div className="w-8 h-8 bg-black flex items-center justify-center text-white text-xs font-bold uppercase tracking-widest">
-              AD
-            </div>
+            <span className="text-[10px] font-bold uppercase tracking-widest text-gray-400">
+              {username}
+            </span>
+            <button
+              onClick={logout}
+              className="flex items-center gap-2 px-3 py-1.5 text-[10px] font-bold uppercase tracking-widest text-gray-500 hover:text-black hover:bg-gray-100 transition-colors"
+              title="Sign out"
+            >
+              <LogOut size={14} strokeWidth={1.5} />
+            </button>
           </div>
         </header>
 

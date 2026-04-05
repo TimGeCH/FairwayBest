@@ -99,12 +99,6 @@
   background-color: var(--color-white);
 }
 
-.home__search {
-  padding: var(--spacing-8) var(--spacing-8);
-  padding-top: var(--spacing-12);
-  padding-bottom: var(--spacing-12);
-}
-
 .home__section {
   padding: var(--spacing-16) var(--spacing-8);
   border-top: 2rpx solid var(--color-border-light);
@@ -131,5 +125,5 @@
 }
 
 .home__bottom-spacer {
-  height: calc(var(--tab-bar-height) + env(safe-area-inset-bottom));
+  height: calc(var(--tab-bar-height) + env(safe-area-inset-bottom) + 40rpx);
 }
