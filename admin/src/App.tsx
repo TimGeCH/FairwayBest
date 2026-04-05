@@ -13,6 +13,7 @@ import Orders from './pages/Orders';
 import Users from './pages/Users';
 import Settings from './pages/Settings';
 import Inventory from './pages/Inventory';
+import InventoryDetail from './pages/InventoryDetail';
 
 function ProtectedRoutes() {
   const { isAuthenticated } = useAuth();
@@ -32,6 +33,7 @@ function ProtectedRoutes() {
         <Route path="brands" element={<Brands />} />
         <Route path="labels" element={<Labels />} />
         <Route path="inventory" element={<Inventory />} />
+        <Route path="inventory/:id" element={<InventoryDetail />} />
         <Route path="announcements" element={<Announcements />} />
         <Route path="orders" element={<Orders />} />
         <Route path="users" element={<Users />} />
