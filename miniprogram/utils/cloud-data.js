@@ -120,28 +120,48 @@ function getAllProducts(forceRefresh) {
     } catch (e) {}
   }
 
-  // 3. Fetch from database — single get(), 1 read (supports up to 100 products)
-  // Only fetch fields needed for list/card display; detail page uses getProductByIdFresh
-  return _getDb()
-    .collection('products')
-    .field({
-      _id: true, id: true, name: true, price: true, salePrice: true, unit: true,
-      category: true, brand: true, labels: true, image: true, images: true,
-      inCarousel: true, isNew: true, isHot: true, isFeatured: true,
-      stock: true, createdAt: true,
-    })
-    .orderBy('id', 'asc')
-    .limit(100)
-    .get()
-    .then(function (res) {
-      return _resolveProductImages(res.data);
+  // 3. Fetch from database — client SDK max 20 per call, so batch fetch all
+  var LIST_FIELD = {
+    _id: true, id: true, name: true, price: true, salePrice: true, unit: true,
+    category: true, brand: true, labels: true, image: true, images: true,
+    inCarousel: true, isNew: true, isHot: true, isFeatured: true,
+    stock: true, createdAt: true,
+  };
+  var BATCH = 20;
+
+  function fetchBatch(skip) {
+    return _getDb()
+      .collection('products')
+      .field(LIST_FIELD)
+      .orderBy('id', 'asc')
+      .skip(skip)
+      .limit(BATCH)
+      .get()
+      .then(function (res) { return res.data || []; });
+  }
+
+  function fetchAll() {
+    var all = [];
+    function next(skip) {
+      return fetchBatch(skip).then(function (batch) {
+        all = all.concat(batch);
+        if (batch.length < BATCH) return all;
+        return next(skip + BATCH);
+      });
+    }
+    return next(0);
+  }
+
+  return fetchAll()
+    .then(function (data) {
+      return _resolveProductImages(data);
     })
     .then(function (products) {
       _productCache = products;
       try {
         wx.setStorageSync(PRODUCTS_CACHE_KEY, { data: _productCache, ts: Date.now() });
       } catch (e) {}
-      console.log('[cloud-data] products fetched from DB (' + _productCache.length + ' items, 1 read)');
+      console.log('[cloud-data] products fetched from DB (' + _productCache.length + ' items)');
       return _productCache;
     })
     .catch(function (err) {

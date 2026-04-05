@@ -63,11 +63,11 @@ Page({
       that._labelMap = results[3] || {};
 
       var topCategories = [{ id: 'all', name: '全部' }].concat(
-        catList.map(function (c) { return { id: c.id, name: c.name, value: c.value }; })
+        catList.map(function (c) { return { id: c.id, name: c.name }; })
       );
 
       var brandItems = brandList.map(function (b) {
-        return { id: 'brand_' + b.id, name: b.name, brandValue: b.value, type: 'brand' };
+        return { id: 'brand_' + b.id, name: b.name, brandName: b.name, type: 'brand' };
       });
 
       var sidebarItems = [allItem].concat(brandItems);
@@ -107,8 +107,8 @@ Page({
     var filteredByCategory = products;
     if (topId !== 'all') {
       var topCat = that.data.topCategories.find(function (c) { return c.id === topId; });
-      if (topCat && topCat.value) {
-        filteredByCategory = products.filter(function (p) { return p.category === topCat.value; });
+      if (topCat) {
+        filteredByCategory = products.filter(function (p) { return p.category === topCat.name; });
       }
     }
 
@@ -118,9 +118,9 @@ Page({
     });
 
     var brandItems = that._brands
-      .filter(function (b) { return topId === 'all' || brandSet[b.value]; })
+      .filter(function (b) { return topId === 'all' || brandSet[b.name]; })
       .map(function (b) {
-        return { id: 'brand_' + b.id, name: b.name, brandValue: b.value, type: 'brand' };
+        return { id: 'brand_' + b.id, name: b.name, brandName: b.name, type: 'brand' };
       });
 
     var sidebarItems = [allItem].concat(brandItems);
@@ -147,11 +147,11 @@ Page({
 
     if (topId !== 'all') {
       var topCat = that.data.topCategories.find(function (c) { return c.id === topId; });
-      if (topCat && topCat.value) options.category = topCat.value;
+      if (topCat) options.category = topCat.name;
     }
 
-    if (sideItem.type === 'brand' && sideItem.brandValue) {
-      options.brand = sideItem.brandValue;
+    if (sideItem.type === 'brand' && sideItem.brandName) {
+      options.brand = sideItem.brandName;
     }
 
     cloudData.getProductsFiltered(options).then(function (products) {

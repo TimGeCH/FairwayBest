@@ -125,5 +125,5 @@
 }
 
 .home__bottom-spacer {
-  height: calc(var(--tab-bar-height) + env(safe-area-inset-bottom));
+  height: calc(var(--tab-bar-height) + env(safe-area-inset-bottom) + 40rpx);
 }
