@@ -75,7 +75,7 @@ exports.main = async (event, context) => {
 // ── List ────────────────────────────────────────────────────────
 
 const LIST_FIELDS = {
-  _id: true, id: true, name: true, price: true, salePrice: true,
+  _id: true, id: true, name: true, price: true, salePrice: true, unit: true,
   category: true, brand: true, labels: true, image: true, images: true,
   inCarousel: true, isNew: true, isHot: true, isFeatured: true,
   stock: true, createdAt: true, updatedAt: true,
@@ -171,6 +171,7 @@ async function createProduct(data) {
     detailImages: Array.isArray(data.detailImages) ? data.detailImages : [],
     description: data.description || '',
     salePrice: (data.salePrice !== undefined && data.salePrice !== null && data.salePrice !== '') ? Number(data.salePrice) : null,
+    unit: data.unit ? String(data.unit).trim() : '件',
     labels: Array.isArray(data.labels) ? data.labels : [],
     inCarousel: Boolean(data.inCarousel),
     isNew: Boolean(data.isNew),
@@ -208,6 +209,7 @@ async function updateProduct(data) {
   if (fields.detailImages !== undefined) updateFields.detailImages = Array.isArray(fields.detailImages) ? fields.detailImages : [];
   if (fields.description !== undefined) updateFields.description = fields.description;
   if (fields.salePrice !== undefined) updateFields.salePrice = (fields.salePrice !== null && fields.salePrice !== '') ? Number(fields.salePrice) : null;
+  if (fields.unit !== undefined) updateFields.unit = fields.unit ? String(fields.unit).trim() : '件';
   if (fields.labels !== undefined) updateFields.labels = Array.isArray(fields.labels) ? fields.labels : [];
   if (fields.inCarousel !== undefined) updateFields.inCarousel = Boolean(fields.inCarousel);
   if (fields.isNew !== undefined) updateFields.isNew = Boolean(fields.isNew);

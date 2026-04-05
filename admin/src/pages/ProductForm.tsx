@@ -220,6 +220,7 @@ export default function ProductForm() {
   const [isNew, setIsNew] = useState(false);
   const [isHot, setIsHot] = useState(false);
   const [isFeatured, setIsFeatured] = useState(false);
+  const [unit, setUnit] = useState('件');
   const [stock, setStock] = useState('0');
   const [variants, setVariants] = useState<Variant[]>([]);
   const hasVariants = variants.length > 0;
@@ -254,6 +255,7 @@ export default function ProductForm() {
       setIsNew(p.isNew);
       setIsHot(p.isHot);
       setIsFeatured(p.isFeatured);
+      setUnit(p.unit || '件');
       setStock(p.stock != null ? String(p.stock) : '0');
       setVariants(migrateOldVariants(p.variants || []));
 
@@ -400,6 +402,7 @@ export default function ProductForm() {
         name,
         price: Number(price),
         salePrice: salePrice !== '' ? Number(salePrice) : null,
+        unit,
         labels: selectedLabels,
         category,
         brand,
@@ -613,9 +616,22 @@ export default function ProductForm() {
             </div>
           </div>
 
-          {/* ── 库存 (only when no variants) ── */}
-          {!hasVariants && (
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
+          {/* ── 单位 & 库存 ── */}
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
+            <div className="space-y-2">
+              <label className="text-xs font-bold uppercase tracking-widest text-black">货品单位</label>
+              <div className="flex gap-2">
+                {['件', '个', '支', '盒', '套', '双', '瓶', '包', '条', '把'].map(u => (
+                  <button key={u} type="button" onClick={() => setUnit(u)}
+                    className={`px-3 py-2 text-xs font-bold border transition-colors ${unit === u ? 'bg-black text-white border-black' : 'bg-white text-gray-600 border-gray-200 hover:border-black'}`}>
+                    {u}
+                  </button>
+                ))}
+              </div>
+              <input type="text" placeholder="自定义单位" value={unit} onChange={e => setUnit(e.target.value)}
+                className="w-full p-3 border border-gray-200 text-sm focus:outline-none focus:border-black transition-colors mt-1" />
+            </div>
+            {!hasVariants && (
               <div className="space-y-2">
                 <label className="text-xs font-bold uppercase tracking-widest text-black">库存数量</label>
                 <input type="number" min="0" step="1" value={stock} onChange={e => setStock(e.target.value)}
@@ -624,8 +640,8 @@ export default function ProductForm() {
                   0 = 已售罄，购买成功时自动扣减。添加规格后，库存移至规格叶子节点管理
                 </p>
               </div>
-            </div>
-          )}
+            )}
+          </div>
 
           {/* ── 品类 & 品牌 ── */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-8">

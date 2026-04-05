@@ -26,9 +26,13 @@
     <view class="product-card__bottom">
       <view class="product-card__price-group" wx:if="{{product.salePrice && product.salePrice > 0}}">
         <text class="product-card__price">${{product.salePrice}}</text>
+        <text class="product-card__price-unit">/{{product.unit || '件'}}</text>
         <text class="product-card__price-original">${{product.price}}</text>
       </view>
-      <text wx:else class="product-card__price">${{product.price}}</text>
+      <view wx:else class="product-card__price-group">
+        <text class="product-card__price">${{product.price}}</text>
+        <text class="product-card__price-unit">/{{product.unit || '件'}}</text>
+      </view>
       <view class="product-card__add-cart" catchtap="onAddCart">
         <text class="product-card__add-cart-icon">+</text>
       </view>

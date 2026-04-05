@@ -67,6 +67,7 @@
     <text class="product-detail__name">{{product.name}}</text>
     <view class="product-detail__price-area">
       <text class="product-detail__price">${{displayPrice}}</text>
+      <text class="product-detail__price-unit">/{{product.unit || '件'}}</text>
       <text wx:if="{{product.salePrice && product.salePrice > 0}}" class="product-detail__price-original">${{product.price}}</text>
     </view>
 

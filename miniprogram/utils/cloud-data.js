@@ -125,7 +125,7 @@ function getAllProducts(forceRefresh) {
   return _getDb()
     .collection('products')
     .field({
-      _id: true, id: true, name: true, price: true, salePrice: true,
+      _id: true, id: true, name: true, price: true, salePrice: true, unit: true,
       category: true, brand: true, labels: true, image: true, images: true,
       inCarousel: true, isNew: true, isHot: true, isFeatured: true,
       stock: true, createdAt: true,

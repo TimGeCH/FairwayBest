@@ -159,9 +159,10 @@ export default function Products() {
                         <div>
                           <span className="font-bold text-black">${product.salePrice.toFixed(2)}</span>
                           <span className="text-gray-400 line-through ml-2 text-[10px]">${product.price.toFixed(2)}</span>
+                          <span className="text-gray-400 ml-1 text-[10px]">/{product.unit || '件'}</span>
                         </div>
                       ) : (
-                        <span className="font-bold text-black">${product.price.toFixed(2)}</span>
+                        <span className="font-bold text-black">${product.price.toFixed(2)}<span className="text-gray-400 font-normal ml-1 text-[10px]">/{product.unit || '件'}</span></span>
                       )}
                     </td>
                     <td className="p-4">

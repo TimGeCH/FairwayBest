@@ -127,6 +127,12 @@
   color: var(--color-text);
 }
 
+.product-detail__price-unit {
+  font-size: var(--font-size-xs);
+  color: var(--color-text-secondary);
+  margin-left: var(--spacing-1);
+}
+
 .product-detail__price-original {
   font-size: var(--font-size-sm);
   color: var(--color-text-secondary);

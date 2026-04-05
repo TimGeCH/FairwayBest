@@ -74,6 +74,11 @@
   color: var(--color-text);
 }
 
+.product-card__price-unit {
+  font-size: var(--font-size-2xs);
+  color: var(--color-text-secondary);
+}
+
 .product-card__price-original {
   font-size: var(--font-size-2xs);
   color: var(--color-text-secondary);

@@ -4,6 +4,7 @@ export interface Product {
   name: string;
   price: number;
   salePrice: number | null;
+  unit: string;
   category: string;
   brand: string;
   labels: string[];
