@@ -1,0 +1,51 @@
+<page-header title="确认登录" />
+
+<view class="scan-login">
+  <view class="scan-login__card">
+    <view class="scan-login__icon-wrap">
+      <image class="scan-login__icon" src="/assets/icons/shield-check.svg" mode="aspectFit" />
+    </view>
+
+    <view wx:if="{{status === 'loading'}}" class="scan-login__message">
+      <text class="scan-login__title">正在验证...</text>
+    </view>
+
+    <view wx:elif="{{status === 'invalid'}}" class="scan-login__message">
+      <text class="scan-login__title">无效的登录请求</text>
+      <text class="scan-login__desc">二维码已过期或无效，请重新扫码</text>
+    </view>
+
+    <view wx:elif="{{status === 'not_admin'}}" class="scan-login__message">
+      <text class="scan-login__title">权限不足</text>
+      <text class="scan-login__desc">您不是管理员，无法登录管理后台</text>
+    </view>
+
+    <view wx:elif="{{status === 'confirmed'}}" class="scan-login__message">
+      <text class="scan-login__title">登录成功</text>
+      <text class="scan-login__desc">管理后台已完成登录，可以关闭此页面</text>
+    </view>
+
+    <view wx:elif="{{status === 'error'}}" class="scan-login__message">
+      <text class="scan-login__title">登录失败</text>
+      <text class="scan-login__desc">{{errorMsg}}</text>
+    </view>
+
+    <view wx:else class="scan-login__message">
+      <text class="scan-login__title">管理后台登录确认</text>
+      <text class="scan-login__desc">确认后将以您的账号登录 Fairway Beast 管理后台</text>
+      <view class="scan-login__user-info" wx:if="{{userNickname}}">
+        <text class="scan-login__user-label">当前账号：</text>
+        <text class="scan-login__user-name">{{userNickname}}</text>
+      </view>
+    </view>
+
+    <view wx:if="{{status === 'ready'}}" class="scan-login__actions">
+      <button class="scan-login__btn scan-login__btn--confirm" bindtap="onConfirm" loading="{{confirming}}">
+        确认登录
+      </button>
+      <button class="scan-login__btn scan-login__btn--cancel" bindtap="onCancel">
+        取消
+      </button>
+    </view>
+  </view>
+</view>

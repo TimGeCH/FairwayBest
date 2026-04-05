@@ -60,6 +60,22 @@ exports.main = async (event, context) => {
         return await adminUpdateStatus(data);
       case 'adminGetUsers':
         return await adminGetUsers(data);
+      case 'adminSetAdmin':
+        return await adminSetAdmin(data);
+      case 'adminRemoveAdmin':
+        return await adminRemoveAdmin(data);
+      case 'adminGetAdmins':
+        return await adminGetAdmins();
+
+      // ── Scan-to-login actions ────────────────────────────────────
+      case 'scanLoginCreate':
+        return await scanLoginCreate(data);
+      case 'scanLoginConfirm':
+        return await scanLoginConfirm(data, wxContext.OPENID);
+      case 'scanLoginCheck':
+        return await scanLoginCheck(data);
+      case 'scanLoginQRCode':
+        return await scanLoginQRCode(data);
 
       default:
         return fail('Unknown action: ' + action);
@@ -501,6 +517,147 @@ async function adminGetUsers(data) {
     page: page,
     pageSize: pageSize,
   });
+}
+
+// ── Admin User Management ────────────────────────────────────────
+
+async function adminSetAdmin(data) {
+  if (!data || !data._id) return fail('Missing user _id');
+  await db.collection('users').doc(data._id).update({
+    data: { isAdmin: true, adminSetAt: db.serverDate() },
+  });
+  return ok({ updated: true });
+}
+
+async function adminRemoveAdmin(data) {
+  if (!data || !data._id) return fail('Missing user _id');
+  await db.collection('users').doc(data._id).update({
+    data: { isAdmin: false },
+  });
+  return ok({ updated: true });
+}
+
+async function adminGetAdmins() {
+  var res = await db.collection('users')
+    .where({ isAdmin: true })
+    .orderBy('adminSetAt', 'desc')
+    .limit(100)
+    .get();
+  return ok(res.data || []);
+}
+
+// ── Scan-to-Login ────────────────────────────────────────────────
+
+var SCAN_LOGIN_COLLECTION = 'scan_login_tokens';
+
+async function scanLoginCreate(data) {
+  var token = 'SL' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
+  var expiresAt = new Date(Date.now() + 5 * 60 * 1000);
+  await db.collection(SCAN_LOGIN_COLLECTION).add({
+    data: {
+      token: token,
+      status: 'pending',
+      openid: null,
+      nickname: null,
+      avatarUrl: null,
+      createdAt: db.serverDate(),
+      expiresAt: expiresAt,
+    },
+  });
+  return ok({ token: token, expiresAt: expiresAt.toISOString() });
+}
+
+async function scanLoginConfirm(data, openid) {
+  if (!data || !data.token) return fail('Missing token');
+  if (!openid) return fail('Cannot identify user');
+
+  var tokenRes = await db.collection(SCAN_LOGIN_COLLECTION)
+    .where({ token: data.token, status: 'pending' })
+    .limit(1)
+    .get();
+
+  if (tokenRes.data.length === 0) return fail('Token invalid or expired');
+
+  var tokenDoc = tokenRes.data[0];
+  if (new Date(tokenDoc.expiresAt) < new Date()) {
+    await db.collection(SCAN_LOGIN_COLLECTION).doc(tokenDoc._id).update({ data: { status: 'expired' } });
+    return fail('Token expired');
+  }
+
+  var userRes = await db.collection('users')
+    .where({ _openid: openid })
+    .limit(1)
+    .get();
+
+  if (userRes.data.length === 0) return fail('User not found');
+  var user = userRes.data[0];
+
+  if (!user.isAdmin) return fail('NOT_ADMIN');
+
+  await db.collection(SCAN_LOGIN_COLLECTION).doc(tokenDoc._id).update({
+    data: {
+      status: 'confirmed',
+      openid: openid,
+      nickname: user.nickname || '',
+      avatarUrl: user.avatarUrl || '',
+      confirmedAt: db.serverDate(),
+    },
+  });
+  return ok({ confirmed: true });
+}
+
+async function scanLoginCheck(data) {
+  if (!data || !data.token) return fail('Missing token');
+
+  var res = await db.collection(SCAN_LOGIN_COLLECTION)
+    .where({ token: data.token })
+    .limit(1)
+    .get();
+
+  if (res.data.length === 0) return ok({ status: 'not_found' });
+
+  var doc = res.data[0];
+  if (doc.status === 'confirmed') {
+    await db.collection(SCAN_LOGIN_COLLECTION).doc(doc._id).remove();
+    return ok({
+      status: 'confirmed',
+      openid: doc.openid,
+      nickname: doc.nickname,
+      avatarUrl: doc.avatarUrl,
+    });
+  }
+
+  if (new Date(doc.expiresAt) < new Date()) {
+    await db.collection(SCAN_LOGIN_COLLECTION).doc(doc._id).remove();
+    return ok({ status: 'expired' });
+  }
+
+  return ok({ status: 'pending' });
+}
+
+async function scanLoginQRCode(data) {
+  if (!data || !data.token) return fail('Missing token');
+
+  try {
+    var result = await cloud.openapi.wxacode.getUnlimited({
+      scene: data.token,
+      page: 'pages/scan-login/index',
+      width: 280,
+      autoColor: false,
+      lineColor: { r: 0, g: 0, b: 0 },
+      isHyaline: false,
+    });
+
+    if (result.errCode !== 0 && result.errCode !== undefined) {
+      return fail('QR code generation failed: ' + (result.errMsg || result.errCode));
+    }
+
+    var base64 = result.buffer.toString('base64');
+    return ok({ qrcode: 'data:image/png;base64,' + base64 });
+  } catch (err) {
+    console.error('[scanLoginQRCode]', err);
+    return fail('QR code generation error: ' + (err.message || String(err)));
+  }
 }
 
 // ── Helpers ─────────────────────────────────────────────────────

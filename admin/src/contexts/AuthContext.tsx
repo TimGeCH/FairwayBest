@@ -3,10 +3,12 @@ import { createContext, useContext, useState, useEffect, useCallback, type React
 interface AuthState {
   token: string | null;
   username: string | null;
+  loginType: 'env' | 'wechat_scan' | null;
 }
 
 interface AuthContextValue extends AuthState {
   login: (username: string, password: string) => Promise<void>;
+  loginWithToken: (token: string, username: string) => void;
   logout: () => void;
   isAuthenticated: boolean;
 }
@@ -18,10 +20,10 @@ const AuthContext = createContext<AuthContextValue | null>(null);
 function loadAuth(): AuthState {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return { token: null, username: null };
+    if (!raw) return { token: null, username: null, loginType: null };
     return JSON.parse(raw);
   } catch {
-    return { token: null, username: null };
+    return { token: null, username: null, loginType: null };
   }
 }
 
@@ -52,15 +54,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       throw new Error(data.errMsg || 'Login failed');
     }
 
-    setAuth({ token: data.data.token, username: data.data.username });
+    setAuth({ token: data.data.token, username: data.data.username, loginType: 'env' });
+  }, []);
+
+  const loginWithToken = useCallback((token: string, username: string) => {
+    setAuth({ token, username, loginType: 'wechat_scan' });
   }, []);
 
   const logout = useCallback(() => {
-    setAuth({ token: null, username: null });
+    setAuth({ token: null, username: null, loginType: null });
   }, []);
 
   return (
-    <AuthContext.Provider value={{ ...auth, login, logout, isAuthenticated: !!auth.token }}>
+    <AuthContext.Provider value={{ ...auth, login, loginWithToken, logout, isAuthenticated: !!auth.token }}>
       {children}
     </AuthContext.Provider>
   );

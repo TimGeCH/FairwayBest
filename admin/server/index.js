@@ -42,7 +42,8 @@ app.get("/health", (req, res) => {
 // ── Admin Authentication ─────────────────────────────────────────
 
 function authMiddleware(req, res, next) {
-  if (req.path === "/auth/login") return next();
+  const publicPaths = ["/auth/login", "/auth/scan-login/create", "/auth/scan-login/check", "/auth/scan-login/qrcode"];
+  if (publicPaths.includes(req.path)) return next();
 
   const header = req.headers.authorization;
   if (!header || !header.startsWith("Bearer ")) {
@@ -92,6 +93,110 @@ app.post("/api/auth/login", async (req, res) => {
   } catch (err) {
     console.error("[POST /api/auth/login]", err.message);
     res.status(500).json({ success: false, errMsg: "Server error" });
+  }
+});
+
+// ── Scan-to-Login (public, no auth needed) ──────────────────────
+
+app.post("/api/auth/scan-login/create", async (req, res) => {
+  try {
+    const result = await callOrderApi({ action: "scanLoginCreate", data: {} });
+    res.json(result);
+  } catch (err) {
+    console.error("[POST /api/auth/scan-login/create]", err.message);
+    res.status(500).json({ success: false, errMsg: err.message });
+  }
+});
+
+app.get("/api/auth/scan-login/check", async (req, res) => {
+  try {
+    const { token } = req.query;
+    if (!token) {
+      return res.status(400).json({ success: false, errMsg: "Missing token" });
+    }
+    const result = await callOrderApi({
+      action: "scanLoginCheck",
+      data: { token },
+    });
+
+    if (
+      result.success &&
+      result.data &&
+      result.data.status === "confirmed"
+    ) {
+      const jwtToken = jwt.sign(
+        {
+          username: result.data.nickname || result.data.openid,
+          role: "admin",
+          openid: result.data.openid,
+          loginType: "wechat_scan",
+        },
+        JWT_SECRET,
+        { expiresIn: "7d" }
+      );
+      result.data.jwtToken = jwtToken;
+    }
+
+    res.json(result);
+  } catch (err) {
+    console.error("[GET /api/auth/scan-login/check]", err.message);
+    res.status(500).json({ success: false, errMsg: err.message });
+  }
+});
+
+app.get("/api/auth/scan-login/qrcode", async (req, res) => {
+  try {
+    const { token } = req.query;
+    if (!token) {
+      return res.status(400).json({ success: false, errMsg: "Missing token" });
+    }
+    const result = await callOrderApi({
+      action: "scanLoginQRCode",
+      data: { token },
+    });
+    res.json(result);
+  } catch (err) {
+    console.error("[GET /api/auth/scan-login/qrcode]", err.message);
+    res.status(500).json({ success: false, errMsg: err.message });
+  }
+});
+
+// ── Admin User Management ──────────────────────────────────────
+
+app.get("/api/admins", async (req, res) => {
+  try {
+    const result = await callOrderApi({ action: "adminGetAdmins", data: {} });
+    if (result.success && Array.isArray(result.data)) {
+      const avatarIds = [];
+      result.data.forEach((u) => {
+        if (u.avatarUrl && u.avatarUrl.startsWith("cloud://"))
+          avatarIds.push(u.avatarUrl);
+      });
+      if (avatarIds.length > 0) {
+        const urlMap = await getTempFileURLs(avatarIds);
+        result.data.forEach((u) => {
+          if (u.avatarUrl && urlMap[u.avatarUrl])
+            u.avatarTempUrl = urlMap[u.avatarUrl];
+        });
+      }
+    }
+    res.json(result);
+  } catch (err) {
+    console.error("[GET /api/admins]", err.message);
+    res.status(500).json({ success: false, errMsg: err.message });
+  }
+});
+
+app.put("/api/users/:id/admin", async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { isAdmin } = req.body;
+    const action = isAdmin ? "adminSetAdmin" : "adminRemoveAdmin";
+    const result = await callOrderApi({ action, data: { _id: id } });
+    res.json(result);
+  } catch (err) {
+    console.error("[PUT /api/users/:id/admin]", err.message);
+    res.status(500).json({ success: false, errMsg: err.message });
   }
 });
 
