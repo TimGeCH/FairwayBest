@@ -121,8 +121,15 @@ function getAllProducts(forceRefresh) {
   }
 
   // 3. Fetch from database — single get(), 1 read (supports up to 100 products)
+  // Only fetch fields needed for list/card display; detail page uses getProductByIdFresh
   return _getDb()
     .collection('products')
+    .field({
+      _id: true, id: true, name: true, price: true, salePrice: true,
+      category: true, brand: true, labels: true, image: true, images: true,
+      inCarousel: true, isNew: true, isHot: true, isFeatured: true,
+      stock: true, createdAt: true,
+    })
     .orderBy('id', 'asc')
     .limit(100)
     .get()

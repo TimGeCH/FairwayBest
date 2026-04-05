@@ -74,12 +74,30 @@ exports.main = async (event, context) => {
 
 // ── List ────────────────────────────────────────────────────────
 
+const LIST_FIELDS = {
+  _id: true, id: true, name: true, price: true, salePrice: true,
+  category: true, brand: true, labels: true, image: true, images: true,
+  inCarousel: true, isNew: true, isHot: true, isFeatured: true,
+  stock: true, createdAt: true, updatedAt: true,
+};
+
+function slimProduct(doc) {
+  const slim = {};
+  for (const key in LIST_FIELDS) {
+    if (doc[key] !== undefined) slim[key] = doc[key];
+  }
+  if (Array.isArray(slim.images) && slim.images.length > 0) {
+    slim.image = slim.images[0];
+    slim.images = [slim.images[0]];
+  }
+  return slim;
+}
+
 async function listProducts(params) {
   params = params || {};
   const page = params.page || 1;
-  const pageSize = params.pageSize || 20;
+  const pageSize = Math.min(params.pageSize || 20, 100);
   const skip = (page - 1) * pageSize;
-  // Only run count() when caller explicitly needs it (extra read)
   const withCount = Boolean(params.withCount);
 
   let query = db.collection(COLLECTION);
@@ -103,6 +121,7 @@ async function listProducts(params) {
     .orderBy('createdAt', 'desc')
     .skip(skip)
     .limit(pageSize)
+    .field(LIST_FIELDS)
     .get();
 
   let total = listRes.data.length;
@@ -112,7 +131,7 @@ async function listProducts(params) {
   }
 
   return ok({
-    list: listRes.data,
+    list: listRes.data.map(slimProduct),
     total: total,
     page: page,
     pageSize: pageSize,
