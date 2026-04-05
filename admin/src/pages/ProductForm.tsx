@@ -222,6 +222,7 @@ export default function ProductForm() {
   const [isHot, setIsHot] = useState(false);
   const [isFeatured, setIsFeatured] = useState(false);
   const [unit, setUnit] = useState('件');
+  const [costPrice, setCostPrice] = useState('');
   const [stock, setStock] = useState('0');
   const [variants, setVariants] = useState<Variant[]>([]);
   const hasVariants = variants.length > 0;
@@ -258,6 +259,7 @@ export default function ProductForm() {
       setIsHot(p.isHot);
       setIsFeatured(p.isFeatured);
       setUnit(p.unit || '件');
+      setCostPrice(p.costPrice != null && p.costPrice > 0 ? String(p.costPrice) : '');
       setStock(p.stock != null ? String(p.stock) : '0');
       setVariants(migrateOldVariants(p.variants || []));
 
@@ -405,6 +407,7 @@ export default function ProductForm() {
         price: Number(price),
         salePrice: salePrice !== '' ? Number(salePrice) : null,
         unit,
+        costPrice: costPrice !== '' ? Number(costPrice) : 0,
         labels: selectedLabels,
         category,
         brand,
@@ -619,12 +622,20 @@ export default function ProductForm() {
             </div>
           </div>
 
-          {/* ── 单位 & 库存 ── */}
+          {/* ── 单位 & 进货价 & 库存 ── */}
           <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
             <div className="space-y-2">
               <label className="text-xs font-bold uppercase tracking-widest text-black">货品单位</label>
               <input type="text" placeholder="件、个、支、盒、套..." value={unit} onChange={e => setUnit(e.target.value)}
                 className="w-full p-3 border border-gray-200 text-sm focus:outline-none focus:border-black transition-colors" />
+            </div>
+            <div className="space-y-2">
+              <label className="text-xs font-bold uppercase tracking-widest text-black">进货价 ($)</label>
+              <input type="number" min="0" step="0.01" placeholder="0.00" value={costPrice} onChange={e => setCostPrice(e.target.value)}
+                className="w-full p-3 border border-gray-200 text-sm focus:outline-none focus:border-black transition-colors" />
+              <p className="text-[10px] text-gray-400 uppercase tracking-widest">
+                也可在「库存管理」中配置
+              </p>
             </div>
             {!hasVariants && (
               <div className="space-y-2">
