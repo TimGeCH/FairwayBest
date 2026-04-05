@@ -16,6 +16,7 @@ export interface Product {
   detailImageUrls?: string[];
   description: string;
   inCarousel: boolean;
+  isListed: boolean;
   isNew: boolean;
   isHot: boolean;
   isFeatured: boolean;
@@ -116,12 +117,15 @@ export async function fetchProducts(params?: {
   pageSize?: number;
   keyword?: string;
   category?: string;
+  isListed?: string;
 }): Promise<ApiResponse<ProductListData>> {
   const query = new URLSearchParams();
   if (params?.page) query.set('page', String(params.page));
   if (params?.pageSize) query.set('pageSize', String(params.pageSize));
   if (params?.keyword) query.set('keyword', params.keyword);
   if (params?.category) query.set('category', params.category);
+  if (params?.isListed) query.set('isListed', params.isListed);
+  query.set('withCount', 'true');
   const qs = query.toString();
   return request(`/api/products${qs ? '?' + qs : ''}`);
 }

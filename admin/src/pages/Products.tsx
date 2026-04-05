@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Plus, Edit2, Trash2, Search } from 'lucide-react';
+import { Plus, Edit2, Trash2, Search, ChevronLeft, ChevronRight } from 'lucide-react';
 import {
   fetchProducts,
   deleteProduct,
@@ -10,28 +10,47 @@ import {
 import { useCategories } from '../hooks/useSharedData';
 import { useSWR, invalidateByPrefix } from '../utils/cache';
 
+const PAGE_SIZE = 20;
+
 export default function Products() {
   const navigate = useNavigate();
   const { categories } = useCategories();
   const [searchTerm, setSearchTerm] = useState('');
   const [filterCategory, setFilterCategory] = useState('');
+  const [filterListed, setFilterListed] = useState('');
+  const [page, setPage] = useState(1);
   const [deleting, setDeleting] = useState<string | null>(null);
 
   const [debouncedSearch, setDebouncedSearch] = useState('');
   useEffect(() => {
-    const t = setTimeout(() => setDebouncedSearch(searchTerm), 500);
+    const t = setTimeout(() => { setDebouncedSearch(searchTerm); setPage(1); }, 500);
     return () => clearTimeout(t);
   }, [searchTerm]);
 
-  const swrKey = `products:${debouncedSearch}:${filterCategory}`;
-  const { data: products = [], loading, refresh: refreshProducts } = useSWR<Product[]>(
+  const swrKey = `products:${page}:${debouncedSearch}:${filterCategory}:${filterListed}`;
+  const { data: productData, loading, refresh: refreshProducts } = useSWR<{ list: Product[]; total: number }>(
     swrKey,
     async () => {
-      const res = await fetchProducts({ page: 1, pageSize: 100, keyword: debouncedSearch, category: filterCategory });
+      const params: Record<string, any> = { page, pageSize: PAGE_SIZE, keyword: debouncedSearch, category: filterCategory };
+      if (filterListed) params.isListed = filterListed;
+      const res = await fetchProducts(params);
       if (!res.success) throw new Error('Failed');
-      return res.data.list;
+      return { list: res.data.list, total: res.data.total };
     },
   );
+  const products = productData?.list ?? [];
+  const total = productData?.total ?? 0;
+  const totalPages = Math.ceil(total / PAGE_SIZE);
+
+  async function handleToggleListed(product: Product) {
+    try {
+      await updateProduct(product._id, { isListed: !product.isListed } as Partial<Product>);
+      invalidateByPrefix('products:');
+      refreshProducts();
+    } catch (err) {
+      console.error('Failed to toggle listed:', err);
+    }
+  }
 
   async function handleToggleCarousel(product: Product) {
     try {
@@ -45,7 +64,6 @@ export default function Products() {
 
   async function handleDelete(product: Product) {
     if (!window.confirm(`确定要删除商品「${product.name}」吗？此操作不可撤销。`)) return;
-
     setDeleting(product._id);
     try {
       const res = await deleteProduct(product._id);
@@ -88,10 +106,19 @@ export default function Products() {
               className="w-full pl-12 pr-4 py-3 border border-gray-200 text-xs uppercase tracking-widest focus:outline-none focus:border-black transition-colors placeholder-gray-400"
             />
           </div>
-          <div className="flex gap-4">
+          <div className="flex gap-3">
+            <select
+              value={filterListed}
+              onChange={(e) => { setFilterListed(e.target.value); setPage(1); }}
+              className="bg-white border border-gray-200 text-black py-3 px-4 text-xs uppercase tracking-widest font-bold focus:outline-none focus:border-black transition-colors"
+            >
+              <option value="">全部状态</option>
+              <option value="true">已上架</option>
+              <option value="false">未上架</option>
+            </select>
             <select
               value={filterCategory}
-              onChange={(e) => setFilterCategory(e.target.value)}
+              onChange={(e) => { setFilterCategory(e.target.value); setPage(1); }}
               className="bg-white border border-gray-200 text-black py-3 px-4 text-xs uppercase tracking-widest font-bold focus:outline-none focus:border-black transition-colors"
             >
               <option value="">所有分类</option>
@@ -116,13 +143,14 @@ export default function Products() {
                   <th className="p-4 font-bold">标签</th>
                   <th className="p-4 font-bold">价格</th>
                   <th className="p-4 font-bold">库存</th>
+                  <th className="p-4 font-bold">上架</th>
                   <th className="p-4 font-bold">首页轮播</th>
                   <th className="p-4 font-bold text-right">操作</th>
                 </tr>
               </thead>
               <tbody className="text-xs divide-y divide-gray-200">
                 {products.map((product) => (
-                  <tr key={product._id} className="hover:bg-gray-50 transition-colors">
+                  <tr key={product._id} className={`hover:bg-gray-50 transition-colors ${product.isListed === false ? 'opacity-50' : ''}`}>
                     <td className="p-4">
                       <div className="w-12 aspect-[4/5] bg-gray-100 overflow-hidden">
                         {product.imageUrl ? (
@@ -160,6 +188,20 @@ export default function Products() {
                       ) : (
                         <span className="font-bold text-red-600">售罄</span>
                       )}
+                    </td>
+                    <td className="p-4">
+                      <button
+                        onClick={() => handleToggleListed(product)}
+                        className={`relative inline-flex h-5 w-9 items-center transition-colors border ${
+                          product.isListed !== false ? 'bg-green-500 border-green-500' : 'bg-white border-gray-300'
+                        }`}
+                      >
+                        <span
+                          className={`inline-block h-3 w-3 transform bg-white border transition-transform ${
+                            product.isListed !== false ? 'translate-x-5 border-green-500' : 'translate-x-1 border-gray-300'
+                          }`}
+                        />
+                      </button>
                     </td>
                     <td className="p-4">
                       <button
@@ -201,6 +243,33 @@ export default function Products() {
                 未找到商品。
               </div>
             )}
+          </div>
+        )}
+
+        {/* Pagination */}
+        {totalPages > 1 && (
+          <div className="p-4 border-t border-gray-200 flex items-center justify-between">
+            <span className="text-[10px] text-gray-400 font-bold uppercase tracking-widest">
+              共 {total} 件商品 · 第 {page}/{totalPages} 页
+            </span>
+            <div className="flex gap-2">
+              <button
+                onClick={() => setPage(p => Math.max(1, p - 1))}
+                disabled={page <= 1}
+                className="flex items-center gap-1 px-3 py-1.5 border border-gray-200 text-[10px] font-bold uppercase tracking-widest text-gray-600 hover:bg-black hover:text-white hover:border-black transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
+              >
+                <ChevronLeft size={12} />
+                上一页
+              </button>
+              <button
+                onClick={() => setPage(p => Math.min(totalPages, p + 1))}
+                disabled={page >= totalPages}
+                className="flex items-center gap-1 px-3 py-1.5 border border-gray-200 text-[10px] font-bold uppercase tracking-widest text-gray-600 hover:bg-black hover:text-white hover:border-black transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
+              >
+                下一页
+                <ChevronRight size={12} />
+              </button>
+            </div>
           </div>
         )}
       </div>

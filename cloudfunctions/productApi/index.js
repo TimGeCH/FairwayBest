@@ -79,7 +79,7 @@ exports.main = async (event, context) => {
 const LIST_FIELDS = {
   _id: true, id: true, name: true, price: true, salePrice: true, unit: true,
   category: true, brand: true, labels: true, image: true, images: true,
-  inCarousel: true, isNew: true, isHot: true, isFeatured: true,
+  inCarousel: true, isListed: true, isNew: true, isHot: true, isFeatured: true,
   stock: true, createdAt: true, updatedAt: true,
 };
 
@@ -121,11 +121,17 @@ async function listProducts(params) {
   if (params.keyword) {
     conditions.name = db.RegExp({ regexp: params.keyword, options: 'i' });
   }
+  if (params.isListed === true || params.isListed === 'true') {
+    conditions.isListed = db.command.neq(false);
+  } else if (params.isListed === false || params.isListed === 'false') {
+    conditions.isListed = false;
+  }
 
   if (Object.keys(conditions).length > 0) {
     query = query.where(conditions);
   }
 
+  var countQuery = query;
   const listRes = await query
     .orderBy('createdAt', 'desc')
     .skip(skip)
@@ -133,10 +139,12 @@ async function listProducts(params) {
     .field(LIST_FIELDS)
     .get();
 
-  let total = listRes.data.length;
-  if (withCount) {
-    const countRes = await query.count();
-    total = countRes.total;
+  let total = listRes.data.length + skip;
+  if (withCount || listRes.data.length === pageSize) {
+    try {
+      const countRes = await countQuery.count();
+      total = countRes.total;
+    } catch (_) {}
   }
 
   return ok({
@@ -214,6 +222,7 @@ async function createProduct(data) {
     isNew: Boolean(data.isNew),
     isHot: Boolean(data.isHot),
     isFeatured: Boolean(data.isFeatured),
+    isListed: data.isListed !== undefined ? Boolean(data.isListed) : true,
     variants: Array.isArray(data.variants) ? data.variants : [],
     stock: (data.stock !== undefined && data.stock !== null && data.stock !== '') ? Number(data.stock) : 0,
     costPrice: (data.costPrice !== undefined && data.costPrice !== null && data.costPrice !== '') ? Number(data.costPrice) : 0,
@@ -254,6 +263,7 @@ async function updateProduct(data) {
   if (fields.isNew !== undefined) updateFields.isNew = Boolean(fields.isNew);
   if (fields.isHot !== undefined) updateFields.isHot = Boolean(fields.isHot);
   if (fields.isFeatured !== undefined) updateFields.isFeatured = Boolean(fields.isFeatured);
+  if (fields.isListed !== undefined) updateFields.isListed = Boolean(fields.isListed);
   if (fields.variants !== undefined) updateFields.variants = Array.isArray(fields.variants) ? fields.variants : [];
   if (fields.stock !== undefined) updateFields.stock = Number(fields.stock) || 0;
   if (fields.costPrice !== undefined) updateFields.costPrice = Number(fields.costPrice) || 0;

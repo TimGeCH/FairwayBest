@@ -446,20 +446,25 @@ app.get("/api/inventory", async (req, res) => {
 
 app.get("/api/products", async (req, res) => {
   try {
-    const { page, pageSize, keyword, category } = req.query;
-    const cacheKey = `products:${page || 1}:${pageSize || 50}:${keyword || ""}:${category || ""}`;
+    const { page, pageSize, keyword, category, isListed, withCount } = req.query;
+    const cacheKey = `products:${page || 1}:${pageSize || 20}:${keyword || ""}:${category || ""}:${isListed || ""}`;
 
     const cached = cacheGet(cacheKey);
     if (cached) return res.json(cached);
 
+    const reqData = {
+      page: page ? Number(page) : 1,
+      pageSize: pageSize ? Number(pageSize) : 20,
+      keyword: keyword || "",
+      category: category || "",
+      withCount: withCount === "true",
+    };
+    if (isListed === "true") reqData.isListed = true;
+    else if (isListed === "false") reqData.isListed = false;
+
     const result = await callCloudFunction("productApi", {
       action: "list",
-      data: {
-        page: page ? Number(page) : 1,
-        pageSize: pageSize ? Number(pageSize) : 50,
-        keyword: keyword || "",
-        category: category || "",
-      },
+      data: reqData,
     });
 
     if (result.success && result.data && result.data.list) {

@@ -217,6 +217,7 @@ export default function ProductForm() {
   const [brand, setBrand] = useState('');
   const [selectedLabels, setSelectedLabels] = useState<string[]>([]);
   const [description, setDescription] = useState('');
+  const [isListed, setIsListed] = useState(true);
   const [isNew, setIsNew] = useState(false);
   const [isHot, setIsHot] = useState(false);
   const [isFeatured, setIsFeatured] = useState(false);
@@ -252,6 +253,7 @@ export default function ProductForm() {
       setCategory(p.category);
       setBrand(p.brand || '');
       setSelectedLabels(Array.isArray(p.labels) ? p.labels : []);
+      setIsListed(p.isListed !== false);
       setIsNew(p.isNew);
       setIsHot(p.isHot);
       setIsFeatured(p.isFeatured);
@@ -407,6 +409,7 @@ export default function ProductForm() {
         category,
         brand,
         description: savedDescription,
+        isListed,
         isNew,
         isHot,
         isFeatured,
@@ -722,9 +725,31 @@ export default function ProductForm() {
             )}
           </div>
 
+          {/* ── 上架状态 ── */}
+          <div className="space-y-4">
+            <label className="text-xs font-bold uppercase tracking-widest text-black">上架状态</label>
+            <div className="flex items-center gap-3">
+              <button
+                type="button"
+                onClick={() => setIsListed(!isListed)}
+                className={`relative inline-flex h-6 w-11 items-center transition-colors border ${
+                  isListed ? 'bg-green-500 border-green-500' : 'bg-gray-200 border-gray-300'
+                }`}
+              >
+                <span className={`inline-block h-4 w-4 transform bg-white border transition-transform ${
+                  isListed ? 'translate-x-6 border-green-500' : 'translate-x-1 border-gray-300'
+                }`} />
+              </button>
+              <span className={`text-sm font-bold ${isListed ? 'text-green-600' : 'text-gray-400'}`}>
+                {isListed ? '已上架 — 前端可见' : '未上架 — 前端隐藏'}
+              </span>
+            </div>
+            <p className="text-[10px] text-gray-400">关闭后商品不会在小程序前端展示，但仍可在后台管理。</p>
+          </div>
+
           {/* ── 商品状态 ── */}
           <div className="space-y-4">
-            <label className="text-xs font-bold uppercase tracking-widest text-black">商品状态 (多选)</label>
+            <label className="text-xs font-bold uppercase tracking-widest text-black">商品标记 (多选)</label>
             <div className="flex flex-wrap gap-6">
               <label className="flex items-center gap-2 cursor-pointer">
                 <input type="checkbox" checked={isNew} onChange={e => setIsNew(e.target.checked)} className="w-4 h-4 accent-black" />

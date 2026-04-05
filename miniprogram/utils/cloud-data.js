@@ -124,7 +124,7 @@ function getAllProducts(forceRefresh) {
   var LIST_FIELD = {
     _id: true, id: true, name: true, price: true, salePrice: true, unit: true,
     category: true, brand: true, labels: true, image: true, images: true,
-    inCarousel: true, isNew: true, isHot: true, isFeatured: true,
+    inCarousel: true, isListed: true, isNew: true, isHot: true, isFeatured: true,
     stock: true, createdAt: true,
   };
   var BATCH = 20;
@@ -154,7 +154,8 @@ function getAllProducts(forceRefresh) {
 
   return fetchAll()
     .then(function (data) {
-      return _resolveProductImages(data);
+      var listed = data.filter(function (p) { return p.isListed !== false; });
+      return _resolveProductImages(listed);
     })
     .then(function (products) {
       _productCache = products;
