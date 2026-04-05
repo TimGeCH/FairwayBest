@@ -72,6 +72,8 @@ exports.main = async (event, context) => {
         return await adminQueryOmipay(data);
       case 'adminRefund':
         return await adminRefund(data);
+      case 'queryRefund':
+        return await queryRefundStatus(data);
 
       default:
         return fail('Unknown action: ' + action);
@@ -497,6 +499,61 @@ async function adminRefund(data) {
     refundNo: result.refund_no,
     amount: result.amount,
     refundTime: result.refund_time,
+  });
+}
+
+// ═══════════════════════════════════════════════════════════════
+// QUERY REFUND STATUS — Track refund progress via OmiPay QueryRefund API
+// ═══════════════════════════════════════════════════════════════
+
+async function queryRefundStatus(data) {
+  if (!data || !data.orderId) return fail('Missing orderId');
+
+  var order = (await db.collection('orders').doc(data.orderId).get()).data;
+  if (!order) return fail('Order not found');
+  if (!order.omipay || !order.omipay.refundNo) return fail('No refund record found');
+
+  if (IS_MOCK) {
+    return ok({
+      refundNo: order.omipay.refundNo,
+      refundStatus: order.omipay.refundStatus || 'Applied',
+      refundAmount: order.omipay.refundAmount || 0,
+      mock: true,
+    });
+  }
+
+  var signParams = generateSign(OMIPAY_M_NUMBER, OMIPAY_SECRET_KEY);
+  var params = new url.URLSearchParams({
+    m_number: signParams.m_number,
+    timestamp: String(signParams.timestamp),
+    nonce_str: signParams.nonce_str,
+    sign: signParams.sign,
+    order_no: order.omipay.orderNo,
+    out_refund_no: order.omipay.refundNo,
+  });
+
+  var apiUrl = OMIPAY_BASE_URL + '/QueryRefund?' + params.toString();
+  var result = await httpGet(apiUrl);
+
+  if (result.return_code !== 'SUCCESS') {
+    return fail('QueryRefund failed: ' + (result.error_msg || result.error_code || 'Unknown'));
+  }
+
+  var newStatus = result.refund_status || order.omipay.refundStatus;
+
+  if (newStatus !== order.omipay.refundStatus) {
+    await db.collection('orders').doc(data.orderId).update({
+      data: {
+        'omipay.refundStatus': newStatus,
+      },
+    });
+  }
+
+  return ok({
+    refundNo: result.refund_no || order.omipay.refundNo,
+    refundStatus: newStatus,
+    refundAmount: result.amount || order.omipay.refundAmount,
+    refundTime: result.refund_time || '',
   });
 }
 

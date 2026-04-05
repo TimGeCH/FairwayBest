@@ -437,6 +437,22 @@ export async function refundOrder(orderId: string, amount?: number): Promise<Api
   });
 }
 
+export async function queryRefundStatus(orderId: string): Promise<ApiResponse<{ refundNo: string; refundStatus: string; refundAmount: number; refundTime?: string; mock?: boolean }>> {
+  return request('/api/payment/query-refund', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ orderId }),
+  });
+}
+
+export async function autoCloseExpiredOrders(timeoutMinutes = 30): Promise<ApiResponse<{ closed: number; timeoutMinutes: number }>> {
+  return request('/api/orders/auto-close-expired', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ timeoutMinutes }),
+  });
+}
+
 // ── Users ────────────────────────────────────────────────────────
 
 export interface UserProfile {

@@ -995,6 +995,34 @@ app.post('/api/payment/webhook', async (req, res) => {
   }
 });
 
+// ── Order Maintenance API ────────────────────────────────────────
+
+app.post('/api/orders/auto-close-expired', async (req, res) => {
+  try {
+    const result = await callCloudFunction('orderApi', {
+      action: 'autoCloseExpiredOrders',
+      data: { timeoutMinutes: req.body.timeoutMinutes || 30 },
+    });
+    res.json(result);
+  } catch (err) {
+    console.error('[POST /api/orders/auto-close-expired]', err.message);
+    res.status(500).json({ success: false, errMsg: err.message });
+  }
+});
+
+app.post('/api/payment/query-refund', async (req, res) => {
+  try {
+    const result = await callPaymentApi({
+      action: 'queryRefund',
+      data: req.body,
+    });
+    res.json(result);
+  } catch (err) {
+    console.error('[POST /api/payment/query-refund]', err.message);
+    res.status(500).json({ success: false, errMsg: err.message });
+  }
+});
+
 // ── Stats API ───────────────────────────────────────────────────
 
 app.get("/api/stats", async (req, res) => {

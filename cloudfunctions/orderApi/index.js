@@ -61,6 +61,10 @@ exports.main = async (event, context) => {
       case 'adminGetUsers':
         return await adminGetUsers(data);
 
+      // ── Scheduled / maintenance actions ────────────────────────
+      case 'autoCloseExpiredOrders':
+        return await autoCloseExpiredOrders(data);
+
       // ── Admin account management ────────────────────────────────
       case 'adminAccountCreate':
         return await adminAccountCreate(data);
@@ -613,6 +617,54 @@ async function adminAccountUpdatePassword(data) {
     },
   });
   return ok({ updated: true, previousCount: prev.length });
+}
+
+// ══════════════════════════════════════════════════════════════════
+// AUTO-CLOSE EXPIRED UNPAID ORDERS
+// Can be triggered by: WeChat cloud timer trigger, admin API, or cron
+// Default timeout: 30 minutes
+// ══════════════════════════════════════════════════════════════════
+
+async function autoCloseExpiredOrders(data) {
+  var timeoutMinutes = (data && data.timeoutMinutes) || 30;
+  var cutoff = new Date(Date.now() - timeoutMinutes * 60 * 1000);
+
+  var BATCH = 20;
+  var totalClosed = 0;
+
+  async function closeBatch() {
+    var res = await db.collection(COLLECTION)
+      .where({
+        status: STATUS.PENDING_PAYMENT,
+        createdAt: _.lt(cutoff),
+      })
+      .limit(BATCH)
+      .get();
+
+    var orders = res.data || [];
+    if (orders.length === 0) return;
+
+    for (var i = 0; i < orders.length; i++) {
+      await db.collection(COLLECTION).doc(orders[i]._id).update({
+        data: {
+          status: STATUS.CANCELLED,
+          statusLabel: STATUS_LABEL[STATUS.CANCELLED],
+          cancelledAt: db.serverDate(),
+          adminNote: (orders[i].adminNote ? orders[i].adminNote + ' | ' : '') +
+            'Auto-closed: unpaid for ' + timeoutMinutes + ' min',
+        },
+      });
+      totalClosed++;
+    }
+
+    if (orders.length === BATCH) {
+      await closeBatch();
+    }
+  }
+
+  await closeBatch();
+  console.log('[orderApi] autoCloseExpiredOrders: closed', totalClosed, 'orders (timeout:', timeoutMinutes, 'min)');
+  return ok({ closed: totalClosed, timeoutMinutes: timeoutMinutes });
 }
 
 // ── Helpers ─────────────────────────────────────────────────────

@@ -1,12 +1,7 @@
 # OmiPay 支付集成可行性研究报告
 
-<<<<<<< HEAD
 > FairwayBest 微信小程序 × OmiPay (澳大利亚认证支付平台)
-> 研究日期: 2026-03-14 | 修订: 2026-03-29 (v6 — 核心微信支付已完成开发，更新开发进度)
-=======
-> Fairway Beast 微信小程序 × OmiPay (澳大利亚认证支付平台)
-> 研究日期: 2026-03-14 | 修订: 2026-03-14 (v5 — 新增 CREDITCARD 隐藏参数验证方案)
->>>>>>> main
+> 研究日期: 2026-03-14 | 修订: 2026-04-05 (v7 — 新增订单详情支付信息、配货单双币显示、超时关单、退款追踪)
 > 基于: [OmiPay Web API v2.0 完整在线文档](https://www.omipay.net/Help/API_new.html)（用户手动提取全文）+ Word 文档 v2.06.1 修订记录
 
 ---
@@ -672,10 +667,11 @@ app.post('/api/payment/webhook', async (req, res) => {
 | `webhook` | 接收 OmiPay POST 回调，验签后更新订单 | — |
 | `adminQueryOmipay` | Admin 查询/Mock 确认支付 | ✅ mockConfirm |
 | `adminRefund` | Admin 退款（Refund API） | ✅ 模拟退款 |
+| `queryRefund` | 查询退款状态（QueryRefund API） | ✅ 返回本地状态 |
 
 **Mock 模式**：当环境变量 `OMIPAY_M_NUMBER` 或 `OMIPAY_SECRET_KEY` 为空时自动启用，无需商户号即可全流程测试。
 
-#### 2. Express 支付路由（新增 5 个端点）
+#### 2. Express 支付路由（新增 7 个端点）
 
 | 路由 | 方法 | 说明 |
 |------|------|------|
@@ -683,7 +679,9 @@ app.post('/api/payment/webhook', async (req, res) => {
 | `/api/payment/query` | POST | Admin 查询 OmiPay 状态 |
 | `/api/payment/mock-confirm` | POST | Admin Mock 模拟支付成功 |
 | `/api/payment/refund` | POST | Admin 发起退款 |
+| `/api/payment/query-refund` | POST | Admin 查询退款状态 |
 | `/api/payment/webhook` | POST | OmiPay 回调入口（公网部署后使用） |
+| `/api/orders/auto-close-expired` | POST | 自动关闭超时未付款订单 |
 
 文件：`admin/server/index.js`
 
@@ -700,14 +698,22 @@ app.post('/api/payment/webhook', async (req, res) => {
 
 | 文件 | 改动 |
 |------|------|
-| `cloudfunctions/orderApi/index.js` | 用户下单和管理员代客下单时增加 `omipay: null` 初始字段 |
+| `cloudfunctions/orderApi/index.js` | 用户下单和管理员代客下单时增加 `omipay: null` 初始字段；新增 `autoCloseExpiredOrders` action |
 
 #### 5. Admin CMS 支付管理
 
 | 文件 | 改动 |
 |------|------|
-| `admin/src/api/index.ts` | 新增 `OmipayInfo` 接口、`fetchExchangeRate` / `queryOmipayStatus` / `mockConfirmPayment` / `refundOrder` 函数 |
-| `admin/src/pages/Orders.tsx` | 订单详情模态框新增「支付信息 · OmiPay」面板（显示订单号、AUD/CNY 金额、汇率、退款状态）、「模拟支付成功」按钮、「申请退款」按钮 |
+| `admin/src/api/index.ts` | 新增 `OmipayInfo` 接口、`fetchExchangeRate` / `queryOmipayStatus` / `mockConfirmPayment` / `refundOrder` / `queryRefundStatus` / `autoCloseExpiredOrders` 函数 |
+| `admin/src/pages/Orders.tsx` | 订单详情模态框新增「支付信息 · OmiPay」面板、「模拟支付成功」按钮、「申请退款」按钮、「刷新退款状态」按钮；配货单打印增加 AUD/CNY 双币显示 |
+
+#### 6. 小程序订单详情页支付信息（v7 新增）
+
+| 文件 | 改动 |
+|------|------|
+| `miniprogram/pages/order-detail/index.js` | 新增支付信息（omipayDisplay）格式化、「去付款」跳转 |
+| `miniprogram/pages/order-detail/index.wxml` | 新增支付信息卡片（AUD/CNY 金额、汇率、退款状态）、「去付款」按钮 |
+| `miniprogram/pages/order-detail/index.wxss` | 新增支付信息相关样式 |
 
 ---
 
@@ -726,16 +732,19 @@ app.post('/api/payment/webhook', async (req, res) => {
 
 - [ ] **配置云函数环境变量**（见下方"环境变量配置"章节）
 - [ ] 在微信开发者工具中右键 `cloudfunctions/paymentApi` → **"上传并部署: 云端安装依赖"**
+- [ ] 同时部署 `cloudfunctions/orderApi`（包含新增的 autoCloseExpiredOrders）
 - [ ] 小程序后台添加业务域名白名单: `omipay.com.au`
 - [ ] 部署 Webhook — 确保 `OMIPAY_NOTIFY_URL` 指向公网可访问的 HTTPS 地址
+- [ ] 配置定时触发器调用 `autoCloseExpiredOrders`（建议每 10 分钟执行一次）
 - [ ] 微信支付小额测试 (amount=1, A$0.01)
 
-#### Phase 3: 增强功能（我来实现）
+#### Phase 3: 增强功能
 
-- [ ] 打印配货单中增加 AUD/CNY 双币显示
-- [ ] 超时自动关闭未付款订单
+- [x] 打印配货单中增加 AUD/CNY 双币显示 ✅
+- [x] 超时自动关闭未付款订单 ✅
+- [x] 退款状态跟踪（QueryRefund） ✅
+- [x] 小程序订单详情页支付信息 & 「去付款」按钮 ✅
 - [ ] 支付对账工具
-- [ ] 退款状态跟踪（QueryRefund 定时轮询）
 - [ ] POLi 网银支付（如有需求）
 - [ ] web-view 卡支付（如 CREDITCARD 验证通过）
 
@@ -822,7 +831,7 @@ Express 服务器**不直接**调用 OmiPay，所有支付逻辑通过云函数 
 
 > Base URL: `https://www.omipay.com.au/omipay` 或 `https://www.omipay.com.cn/omipay`
 
-## 附录 B: v1→v6 版本记录
+## 附录 B: v1→v7 版本记录
 
 | 版本 | 日期 | 变更 | 原因 |
 |------|------|------|------|
@@ -831,7 +840,8 @@ Express 服务器**不直接**调用 OmiPay，所有支付逻辑通过云函数 
 | v3 | 03-14 | 银行卡改回"不支持" | 用户提供 MakeOnlineOrder 实际文档确认 |
 | v4 | 03-14 | 全面校对 | 用户提供完整在线文档。修正端点名/参数名 |
 | v5 | 03-14 | 银行卡改为"待验证" | Word 修订记录 + POLI 先例。新增验证脚本 |
-| **v6** | **03-29** | **核心开发完成** | 完成 paymentApi 云函数、Express 路由、小程序付款页、Admin 支付面板。新增完成度追踪、环境变量配置指南 |
+| v6 | 03-29 | 核心开发完成 | 完成 paymentApi 云函数、Express 路由、小程序付款页、Admin 支付面板。新增完成度追踪、环境变量配置指南 |
+| **v7** | **04-05** | **增强功能开发** | 订单详情页支付信息展示 & 去付款按钮、配货单 AUD/CNY 双币打印、超时自动关闭未付款订单、退款状态查询追踪、修复合并冲突 |
 
 ## 附录 C: 信息可信度
 

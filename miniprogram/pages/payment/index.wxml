@@ -73,13 +73,8 @@
   <view class="payment__spacer"></view>
   <view class="payment__bottom">
     <view class="payment__bottom-secondary" bindtap="onBackToOrders">暂不付款</view>
-<<<<<<< HEAD
     <view class="payment__bottom-primary {{paying ? 'payment__bottom-primary--disabled' : ''}}" bindtap="onPay">
-      {{paying ? '处理中...' : (paymentMethod === 'wechat' ? '微信支付 ¥' + order.totalDisplay : '联系客服付款')}}
-=======
-    <view class="payment__bottom-primary" bindtap="onPay">
-      {{paying ? '处理中...' : '立即付款 $' + order.totalDisplay}}
->>>>>>> main
+      {{paying ? '处理中...' : (paymentMethod === 'wechat' ? '微信支付 $' + order.totalDisplay : '联系客服付款')}}
     </view>
   </view>
 </view>

@@ -44,6 +44,28 @@ Page({
       var addressStr = (addr.province || '') + ' ' + (addr.city || '') + ' ' +
         (addr.district || '') + ' ' + (addr.detail || '');
 
+      var omipayDisplay = null;
+      if (order.omipay && order.omipay.paymentStatus === 'PAID') {
+        var payTimeStr = '';
+        if (order.omipay.payTime) {
+          payTimeStr = order.omipay.payTime.replace(
+            /(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})/,
+            '$1-$2-$3 $4:$5:$6'
+          );
+        }
+        omipayDisplay = {
+          orderNo: order.omipay.orderNo || '',
+          amountAUD: order.omipay.amountAUD ? (order.omipay.amountAUD / 100).toFixed(2) : (order.totalAmount || 0).toFixed(2),
+          amountCNY: order.omipay.amountCNY ? (order.omipay.amountCNY / 100).toFixed(2) : '',
+          exchangeRate: order.omipay.exchangeRate ? (order.omipay.exchangeRate / 100000000).toFixed(4) : '',
+          payTime: payTimeStr,
+          isMock: (order.omipay.orderNo || '').indexOf('MOCK') === 0,
+          refundNo: order.omipay.refundNo || '',
+          refundStatus: order.omipay.refundStatus || '',
+          refundAmount: order.omipay.refundAmount ? (order.omipay.refundAmount / 100).toFixed(2) : '',
+        };
+      }
+
       that.setData({
         order: Object.assign({}, order, {
           items: items,
@@ -54,6 +76,7 @@ Page({
           addressStr: addressStr.trim(),
           addressName: addr.name || '',
           addressPhone: addr.phone || '',
+          omipayDisplay: omipayDisplay,
         }),
         loading: false,
       });
@@ -62,6 +85,10 @@ Page({
       that.setData({ loading: false });
       wx.showToast({ title: '加载失败', icon: 'none' });
     });
+  },
+
+  onGoPayment: function () {
+    wx.redirectTo({ url: '/pages/payment/index?orderId=' + this._orderId });
   },
 
   onCancelOrder: function () {

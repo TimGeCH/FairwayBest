@@ -66,9 +66,51 @@
       <text class="order-detail__info-label">下单时间</text>
       <text class="order-detail__info-value">{{order.dateStr}}</text>
     </view>
+    <view class="order-detail__info-row" wx:if="{{order.paymentMethod === 'wechat'}}">
+      <text class="order-detail__info-label">支付方式</text>
+      <text class="order-detail__info-value">微信支付 · OmiPay</text>
+    </view>
     <view class="order-detail__info-row" wx:if="{{order.remark}}">
       <text class="order-detail__info-label">备注</text>
       <text class="order-detail__info-value">{{order.remark}}</text>
+    </view>
+  </view>
+
+  <!-- Payment info (OmiPay) -->
+  <view class="order-detail__card" wx:if="{{order.omipayDisplay}}">
+    <view class="order-detail__card-title">
+      支付信息
+      <text class="order-detail__mock-badge" wx:if="{{order.omipayDisplay.isMock}}">Mock</text>
+    </view>
+    <view class="order-detail__info-row">
+      <text class="order-detail__info-label">AUD 金额</text>
+      <text class="order-detail__info-value">${{order.omipayDisplay.amountAUD}}</text>
+    </view>
+    <view class="order-detail__info-row" wx:if="{{order.omipayDisplay.amountCNY}}">
+      <text class="order-detail__info-label">CNY 实付</text>
+      <text class="order-detail__info-value order-detail__info-value--highlight">¥{{order.omipayDisplay.amountCNY}}</text>
+    </view>
+    <view class="order-detail__info-row" wx:if="{{order.omipayDisplay.exchangeRate}}">
+      <text class="order-detail__info-label">汇率</text>
+      <text class="order-detail__info-value">1 AUD ≈ {{order.omipayDisplay.exchangeRate}} CNY</text>
+    </view>
+    <view class="order-detail__info-row" wx:if="{{order.omipayDisplay.payTime}}">
+      <text class="order-detail__info-label">支付时间</text>
+      <text class="order-detail__info-value">{{order.omipayDisplay.payTime}}</text>
+    </view>
+    <view class="order-detail__refund-section" wx:if="{{order.omipayDisplay.refundNo}}">
+      <view class="order-detail__info-row">
+        <text class="order-detail__info-label">退款单号</text>
+        <text class="order-detail__info-value">{{order.omipayDisplay.refundNo}}</text>
+      </view>
+      <view class="order-detail__info-row">
+        <text class="order-detail__info-label">退款状态</text>
+        <text class="order-detail__info-value order-detail__info-value--warning">{{order.omipayDisplay.refundStatus}}</text>
+      </view>
+      <view class="order-detail__info-row" wx:if="{{order.omipayDisplay.refundAmount}}">
+        <text class="order-detail__info-label">退款金额</text>
+        <text class="order-detail__info-value">${{order.omipayDisplay.refundAmount}}</text>
+      </view>
     </view>
   </view>
 
@@ -112,6 +154,7 @@
   <view class="order-detail__bottom" wx:if="{{order.status === 'pending_payment' || order.status === 'shipped' || order.status === 'received'}}">
     <block wx:if="{{order.status === 'pending_payment'}}">
       <view class="order-detail__action order-detail__action--outline" bindtap="onCancelOrder">取消订单</view>
+      <view class="order-detail__action order-detail__action--primary" bindtap="onGoPayment">去付款</view>
     </block>
     <block wx:if="{{order.status === 'shipped'}}">
       <view class="order-detail__action order-detail__action--primary" bindtap="onConfirmReceipt">确认收货</view>

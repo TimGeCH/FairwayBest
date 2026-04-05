@@ -23,6 +23,8 @@ import {
   updateOrderStatus,
   mockConfirmPayment,
   refundOrder,
+  queryRefundStatus,
+  autoCloseExpiredOrders,
   type Order,
 } from '../api';
 import { showToast } from '../utils/toast';
@@ -361,6 +363,25 @@ function OrderDetailModal({
 }) {
   const [refunding, setRefunding] = useState(false);
   const [mockConfirming, setMockConfirming] = useState(false);
+  const [queryingRefund, setQueryingRefund] = useState(false);
+
+  async function handleQueryRefund() {
+    if (!order || queryingRefund) return;
+    setQueryingRefund(true);
+    try {
+      const res = await queryRefundStatus(order._id);
+      if (res.success && res.data) {
+        showToast(`退款状态: ${res.data.refundStatus}`);
+        onRefresh(order._id);
+      } else {
+        showToast(res.errMsg || '查询失败', 'error');
+      }
+    } catch {
+      showToast('查询失败', 'error');
+    } finally {
+      setQueryingRefund(false);
+    }
+  }
 
   async function handleMockConfirm() {
     if (!order || mockConfirming) return;
@@ -418,8 +439,8 @@ function OrderDetailModal({
           ${item.name}${item.variant ? `<br/><span style="color:#888;font-size:11px;">规格: ${item.variant}</span>` : ''}
         </td>
         <td style="padding:6px 8px;border:1px solid #ddd;text-align:center;">${item.quantity}</td>
-        <td style="padding:6px 8px;border:1px solid #ddd;text-align:right;">$${item.price.toFixed(2)}</td>
-        <td style="padding:6px 8px;border:1px solid #ddd;text-align:right;">$${(item.price * item.quantity).toFixed(2)}</td>
+        <td style="padding:6px 8px;border:1px solid #ddd;text-align:right;">A$${item.price.toFixed(2)}</td>
+        <td style="padding:6px 8px;border:1px solid #ddd;text-align:right;">A$${(item.price * item.quantity).toFixed(2)}</td>
         <td style="padding:6px 8px;border:1px solid #ddd;text-align:center;">
           <span style="display:inline-block;width:18px;height:18px;border:1.5px solid #333;"></span>
         </td>
@@ -508,8 +529,13 @@ function OrderDetailModal({
       <tbody>${itemRows}</tbody>
     </table>
     <div class="total-section">
-      <div>小计: $${order.subtotal.toFixed(2)}　　运费: $${order.shippingFee.toFixed(2)}</div>
-      <div class="grand-total">应收合计: $${order.totalAmount.toFixed(2)}</div>
+      <div>小计: A$${order.subtotal.toFixed(2)}　　运费: A$${order.shippingFee.toFixed(2)}</div>
+      <div class="grand-total">应收合计: A$${order.totalAmount.toFixed(2)}</div>
+      ${order.omipay?.paymentStatus === 'PAID' && order.omipay?.amountCNY ? `
+      <div style="margin-top:6px;padding-top:6px;border-top:1px dashed #ccc;">
+        <span style="color:#666;">CNY 实付:</span> <strong style="color:#16a34a;">¥${(order.omipay.amountCNY / 100).toFixed(2)}</strong>
+        　<span style="color:#666;">汇率:</span> ${order.omipay.exchangeRate ? `1 AUD ≈ ${(order.omipay.exchangeRate / 100000000).toFixed(4)} CNY` : '—'}
+      </div>` : ''}
     </div>
   </div>
 
@@ -581,7 +607,10 @@ function OrderDetailModal({
       `).join('')}
     </tbody>
   </table>
-  <div style="text-align:right;margin-top:6px;font-size:13px;font-weight:700;">合计: $${order.totalAmount.toFixed(2)}</div>
+  <div style="text-align:right;margin-top:6px;font-size:13px;font-weight:700;">
+    合计: A$${order.totalAmount.toFixed(2)}
+    ${order.omipay?.paymentStatus === 'PAID' && order.omipay?.amountCNY ? `<br/><span style="font-size:12px;color:#16a34a;">CNY 实付: ¥${(order.omipay.amountCNY / 100).toFixed(2)}</span>` : ''}
+  </div>
   <div style="margin-top:8px;font-size:11px;color:#888;">如有问题请联系客服 — Fairway Beast</div>
 </div>
 </body>
@@ -877,6 +906,16 @@ function OrderDetailModal({
             >
               <RotateCcw size={13} />
               {refunding ? '处理中...' : '申请退款'}
+            </button>
+          )}
+          {order.omipay?.refundNo && (
+            <button
+              onClick={handleQueryRefund}
+              disabled={queryingRefund}
+              className="flex items-center gap-2 px-5 py-2.5 border border-orange-300 text-orange-600 text-xs font-bold uppercase tracking-widest hover:border-orange-500 transition-colors disabled:opacity-40"
+            >
+              <RotateCcw size={13} />
+              {queryingRefund ? '查询中...' : '刷新退款状态'}
             </button>
           )}
           {order.status === 'paid' && (
