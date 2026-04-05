@@ -239,6 +239,26 @@ const CACHE_TTL = {
   stats: 60 * 1000,
 };
 
+// ── Inventory API ────────────────────────────────────────────────
+
+app.get("/api/inventory", async (req, res) => {
+  try {
+    const { page, pageSize, category } = req.query;
+    const result = await callCloudFunction("productApi", {
+      action: "listInventory",
+      data: {
+        page: page ? Number(page) : 1,
+        pageSize: pageSize ? Number(pageSize) : 200,
+        category: category || "",
+      },
+    });
+    res.json(result);
+  } catch (err) {
+    console.error("[GET /api/inventory]", err.message);
+    res.status(500).json({ success: false, errMsg: err.message });
+  }
+});
+
 // ── Products API ────────────────────────────────────────────────
 
 app.get("/api/products", async (req, res) => {

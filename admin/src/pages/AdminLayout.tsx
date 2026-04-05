@@ -13,6 +13,7 @@ import {
   Award,
   Bookmark,
   Megaphone,
+  Warehouse,
   CheckCircle,
   XCircle,
   LogOut,
@@ -116,6 +117,12 @@ export default function AdminLayout() {
               </div>
             )}
           </div>
+
+          {/* 库存管理 */}
+          <NavLink to="/inventory" className={topNavLinkClass}>
+            <Warehouse size={18} strokeWidth={1.5} />
+            库存管理
+          </NavLink>
 
           {/* 公告管理 */}
           <NavLink to="/announcements" className={topNavLinkClass}>

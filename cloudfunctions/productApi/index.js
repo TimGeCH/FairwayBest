@@ -12,6 +12,8 @@ exports.main = async (event, context) => {
     switch (action) {
       case 'list':
         return await listProducts(data);
+      case 'listInventory':
+        return await listInventory(data);
       case 'get':
         return await getProduct(data);
       case 'create':
@@ -81,6 +83,13 @@ const LIST_FIELDS = {
   stock: true, createdAt: true, updatedAt: true,
 };
 
+const INVENTORY_FIELDS = {
+  _id: true, id: true, name: true, price: true, salePrice: true, unit: true,
+  category: true, brand: true, labels: true, image: true,
+  stock: true, costPrice: true, gst: true, variants: true,
+  createdAt: true, updatedAt: true,
+};
+
 function slimProduct(doc) {
   const slim = {};
   for (const key in LIST_FIELDS) {
@@ -138,6 +147,34 @@ async function listProducts(params) {
   });
 }
 
+// ── Inventory List (includes variants, excludes heavy fields) ────
+
+async function listInventory(params) {
+  params = params || {};
+  const page = params.page || 1;
+  const pageSize = Math.min(params.pageSize || 200, 200);
+  const skip = (page - 1) * pageSize;
+
+  let query = db.collection(COLLECTION);
+  if (params.category) {
+    query = query.where({ category: params.category });
+  }
+
+  const listRes = await query
+    .orderBy('id', 'asc')
+    .skip(skip)
+    .limit(pageSize)
+    .field(INVENTORY_FIELDS)
+    .get();
+
+  return ok({
+    list: listRes.data,
+    total: listRes.data.length,
+    page: page,
+    pageSize: pageSize,
+  });
+}
+
 // ── Get ─────────────────────────────────────────────────────────
 
 async function getProduct(params) {
@@ -179,6 +216,8 @@ async function createProduct(data) {
     isFeatured: Boolean(data.isFeatured),
     variants: Array.isArray(data.variants) ? data.variants : [],
     stock: (data.stock !== undefined && data.stock !== null && data.stock !== '') ? Number(data.stock) : 0,
+    costPrice: (data.costPrice !== undefined && data.costPrice !== null && data.costPrice !== '') ? Number(data.costPrice) : 0,
+    gst: (data.gst !== undefined && data.gst !== null && data.gst !== '') ? Number(data.gst) : 10,
     createdAt: now,
     updatedAt: now,
   };
@@ -217,6 +256,8 @@ async function updateProduct(data) {
   if (fields.isFeatured !== undefined) updateFields.isFeatured = Boolean(fields.isFeatured);
   if (fields.variants !== undefined) updateFields.variants = Array.isArray(fields.variants) ? fields.variants : [];
   if (fields.stock !== undefined) updateFields.stock = Number(fields.stock) || 0;
+  if (fields.costPrice !== undefined) updateFields.costPrice = Number(fields.costPrice) || 0;
+  if (fields.gst !== undefined) updateFields.gst = Number(fields.gst) || 0;
 
   if (Object.keys(updateFields).length === 0) return fail('No fields to update');
 

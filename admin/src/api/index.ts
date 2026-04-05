@@ -21,6 +21,8 @@ export interface Product {
   isFeatured: boolean;
   variants: Variant[];
   stock: number;
+  costPrice?: number;
+  gst?: number;
   createdAt: string;
   updatedAt: string;
 }
@@ -39,6 +41,7 @@ export interface Variant {
   name: string;
   price: number;
   stock: number;
+  costPrice?: number;
   children: Variant[];
 }
 
@@ -145,6 +148,21 @@ export async function updateProduct(id: string, data: Partial<Product>): Promise
 
 export async function deleteProduct(id: string): Promise<ApiResponse<{ removed: number }>> {
   return request(`/api/products/${id}`, { method: 'DELETE' });
+}
+
+// ── Inventory ───────────────────────────────────────────────────
+
+export async function fetchInventory(params?: {
+  page?: number;
+  pageSize?: number;
+  category?: string;
+}): Promise<ApiResponse<ProductListData>> {
+  const query = new URLSearchParams();
+  if (params?.page) query.set('page', String(params.page));
+  if (params?.pageSize) query.set('pageSize', String(params.pageSize));
+  if (params?.category) query.set('category', params.category);
+  const qs = query.toString();
+  return request(`/api/inventory${qs ? '?' + qs : ''}`);
 }
 
 // ── Categories ──────────────────────────────────────────────────
