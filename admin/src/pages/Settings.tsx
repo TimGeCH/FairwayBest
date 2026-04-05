@@ -1,14 +1,19 @@
 import { useState, useEffect, useCallback } from 'react';
-import { UserCog, Plus, Trash2, Loader2, Copy, Check, AlertTriangle } from 'lucide-react';
+import { UserCog, Plus, Trash2, Loader2, Copy, Check, AlertTriangle, ShieldAlert } from 'lucide-react';
 import { fetchAdminAccounts, createAdminAccount, deleteAdminAccount, type AdminAccount } from '../api';
+import { useAuth } from '../contexts/AuthContext';
 
 const th = 'px-4 py-3 text-left text-[10px] font-bold uppercase tracking-widest text-gray-400';
 const td = 'px-4 py-3 text-xs text-gray-600';
 
+const ROLE_LABELS: Record<string, string> = { owner: '老板', admin: '管理员' };
+
 export default function Settings() {
+  const { isOwner } = useAuth();
   const [accounts, setAccounts] = useState<AdminAccount[]>([]);
   const [loading, setLoading] = useState(true);
   const [newUsername, setNewUsername] = useState('');
+  const [newRole, setNewRole] = useState<'owner' | 'admin'>('admin');
   const [creating, setCreating] = useState(false);
   const [createError, setCreateError] = useState('');
   const [generatedCreds, setGeneratedCreds] = useState<{ username: string; password: string } | null>(null);
@@ -39,13 +44,14 @@ export default function Settings() {
     setCreating(true);
     setCreateError('');
     try {
-      const res = await createAdminAccount(newUsername.trim());
+      const res = await createAdminAccount(newUsername.trim(), newRole);
       if (res.success) {
         setGeneratedCreds({
           username: res.data.username,
           password: res.data.generatedPassword!,
         });
         setNewUsername('');
+        setNewRole('admin');
         await loadAccounts();
       } else {
         setCreateError(res.errMsg || 'Create failed');
@@ -84,8 +90,17 @@ export default function Settings() {
         <h1 className="text-xl font-bold text-black uppercase tracking-widest">设置</h1>
       </div>
 
+      {!isOwner && (
+        <div className="bg-gray-50 border border-gray-200 p-6 flex items-center gap-3">
+          <ShieldAlert size={16} className="text-gray-400 flex-shrink-0" />
+          <p className="text-xs text-gray-500">
+            您当前的角色为<span className="font-bold text-black">管理员</span>，账号管理功能仅对老板角色开放。
+          </p>
+        </div>
+      )}
+
       {/* Generated credentials modal */}
-      {generatedCreds && (
+      {isOwner && generatedCreds && (
         <div className="bg-yellow-50 border-2 border-yellow-200 p-6 space-y-4">
           <div className="flex items-start gap-3">
             <AlertTriangle size={18} className="text-yellow-600 flex-shrink-0 mt-0.5" />
@@ -136,8 +151,8 @@ export default function Settings() {
         </div>
       )}
 
-      {/* Create admin */}
-      <div className="bg-white border border-gray-200">
+      {/* Create admin — owner only */}
+      {isOwner && <div className="bg-white border border-gray-200">
         <div className="px-6 py-4 border-b border-gray-100 flex items-center gap-2">
           <Plus size={14} strokeWidth={1.5} />
           <h2 className="text-xs font-bold uppercase tracking-widest text-black">
@@ -154,6 +169,14 @@ export default function Settings() {
               onKeyDown={e => e.key === 'Enter' && handleCreate()}
               className="flex-1 px-4 py-2.5 border border-gray-200 text-xs placeholder-gray-300 focus:outline-none focus:border-black transition-colors"
             />
+            <select
+              value={newRole}
+              onChange={e => setNewRole(e.target.value as 'owner' | 'admin')}
+              className="px-3 py-2.5 border border-gray-200 text-xs bg-white focus:outline-none focus:border-black transition-colors"
+            >
+              <option value="admin">管理员</option>
+              <option value="owner">老板</option>
+            </select>
             <button
               onClick={handleCreate}
               disabled={creating || !newUsername.trim()}
@@ -167,13 +190,13 @@ export default function Settings() {
             <p className="text-[10px] text-red-500 mt-2">{createError}</p>
           )}
           <p className="text-[10px] text-gray-300 mt-2">
-            系统将自动生成 16 位复杂密码。首次登录后强制修改。
+            系统将自动生成 16 位复杂密码。首次登录后强制修改。老板角色拥有全部权限，管理员角色不可见账号管理。
           </p>
         </div>
-      </div>
+      </div>}
 
-      {/* Admin list */}
-      <div className="bg-white border border-gray-200">
+      {/* Admin list — owner only */}
+      {isOwner && <div className="bg-white border border-gray-200">
         <div className="px-6 py-4 border-b border-gray-100 flex items-center gap-2">
           <UserCog size={14} strokeWidth={1.5} />
           <h2 className="text-xs font-bold uppercase tracking-widest text-black">
@@ -197,6 +220,7 @@ export default function Settings() {
             <thead>
               <tr className="bg-gray-50">
                 <th className={th}>用户名</th>
+                <th className={`${th} text-center w-24`}>角色</th>
                 <th className={`${th} text-center w-28`}>状态</th>
                 <th className={`${th} w-40`}>创建时间</th>
                 <th className={`${th} w-40`}>最近登录</th>
@@ -208,6 +232,15 @@ export default function Settings() {
                 <tr key={account._id} className="hover:bg-gray-50 transition-colors">
                   <td className={td}>
                     <span className="font-bold text-black">{account.username}</span>
+                  </td>
+                  <td className={`${td} text-center`}>
+                    <span className={`inline-block text-[10px] font-bold uppercase tracking-widest px-2 py-0.5 ${
+                      account.role === 'owner'
+                        ? 'text-purple-700 bg-purple-50 border border-purple-200'
+                        : 'text-blue-700 bg-blue-50 border border-blue-200'
+                    }`}>
+                      {ROLE_LABELS[account.role] || '管理员'}
+                    </span>
                   </td>
                   <td className={`${td} text-center`}>
                     {account.mustChangePassword ? (
@@ -228,25 +261,29 @@ export default function Settings() {
                     {account.lastLoginAt ? formatDate(account.lastLoginAt) : '—'}
                   </td>
                   <td className={`${td} text-center`}>
-                    <button
-                      onClick={() => handleDelete(account._id)}
-                      disabled={deleting === account._id}
-                      className="inline-flex items-center gap-1 px-2.5 py-1.5 text-[10px] font-bold uppercase tracking-widest text-red-500 border border-red-200 hover:bg-red-50 transition-colors disabled:opacity-50"
-                    >
-                      {deleting === account._id ? (
-                        <Loader2 size={10} className="animate-spin" />
-                      ) : (
-                        <Trash2 size={10} />
-                      )}
-                      删除
-                    </button>
+                    {account.role === 'owner' ? (
+                      <span className="text-[10px] text-gray-300">—</span>
+                    ) : (
+                      <button
+                        onClick={() => handleDelete(account._id)}
+                        disabled={deleting === account._id}
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 text-[10px] font-bold uppercase tracking-widest text-red-500 border border-red-200 hover:bg-red-50 transition-colors disabled:opacity-50"
+                      >
+                        {deleting === account._id ? (
+                          <Loader2 size={10} className="animate-spin" />
+                        ) : (
+                          <Trash2 size={10} />
+                        )}
+                        删除
+                      </button>
+                    )}
                   </td>
                 </tr>
               ))}
             </tbody>
           </table>
         )}
-      </div>
+      </div>}
     </div>
   );
 }

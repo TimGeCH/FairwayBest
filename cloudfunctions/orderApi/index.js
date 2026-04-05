@@ -544,23 +544,25 @@ async function adminAccountCreate(data) {
     .get();
   if (existing.data.length > 0) return fail('Username already exists');
 
+  var role = data.role || 'admin';
   var addRes = await db.collection(ADMIN_COLLECTION).add({
     data: {
       username: data.username,
       passwordHash: data.passwordHash,
+      role: role,
       mustChangePassword: true,
       previousPasswords: [data.passwordHash],
       createdAt: db.serverDate(),
       lastLoginAt: null,
     },
   });
-  return ok({ _id: addRes._id, username: data.username });
+  return ok({ _id: addRes._id, username: data.username, role: role });
 }
 
 async function adminAccountList() {
   await ensureAdminCollection();
   var res = await db.collection(ADMIN_COLLECTION)
-    .field({ _id: true, username: true, mustChangePassword: true, createdAt: true, lastLoginAt: true })
+    .field({ _id: true, username: true, role: true, mustChangePassword: true, createdAt: true, lastLoginAt: true })
     .orderBy('createdAt', 'desc')
     .limit(100)
     .get();
@@ -569,6 +571,8 @@ async function adminAccountList() {
 
 async function adminAccountDelete(data) {
   if (!data || !data._id) return fail('Missing _id');
+  var doc = await db.collection(ADMIN_COLLECTION).doc(data._id).get();
+  if (doc.data && doc.data.role === 'owner') return fail('Cannot delete owner account');
   await db.collection(ADMIN_COLLECTION).doc(data._id).remove();
   return ok({ deleted: true });
 }

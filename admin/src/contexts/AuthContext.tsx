@@ -1,8 +1,11 @@
 import { createContext, useContext, useState, useEffect, useCallback, type ReactNode } from 'react';
 
+type Role = 'owner' | 'admin';
+
 interface AuthState {
   token: string | null;
   username: string | null;
+  role: Role | null;
   mustChangePassword: boolean;
   accountId: string | null;
 }
@@ -12,10 +15,11 @@ interface AuthContextValue extends AuthState {
   changePassword: (newPassword: string) => Promise<void>;
   logout: () => void;
   isAuthenticated: boolean;
+  isOwner: boolean;
 }
 
 const STORAGE_KEY = 'fb_admin_auth';
-const EMPTY: AuthState = { token: null, username: null, mustChangePassword: false, accountId: null };
+const EMPTY: AuthState = { token: null, username: null, role: null, mustChangePassword: false, accountId: null };
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
@@ -59,6 +63,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setAuth({
       token: data.data.token,
       username: data.data.username,
+      role: data.data.role || 'admin',
       mustChangePassword: !!data.data.mustChangePassword,
       accountId: data.data.accountId || null,
     });
@@ -82,6 +87,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setAuth({
       token: data.data.token,
       username: data.data.username,
+      role: data.data.role || auth.role,
       mustChangePassword: false,
       accountId: auth.accountId,
     });
@@ -99,6 +105,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         changePassword,
         logout,
         isAuthenticated: !!auth.token,
+        isOwner: auth.role === 'owner',
       }}
     >
       {children}

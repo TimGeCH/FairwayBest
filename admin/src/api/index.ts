@@ -457,6 +457,7 @@ export async function resolveFileUrls(fileIds: string[]): Promise<ApiResponse<Re
 export interface AdminAccount {
   _id: string;
   username: string;
+  role: 'owner' | 'admin';
   mustChangePassword: boolean;
   createdAt: string;
   lastLoginAt: string | null;
@@ -467,11 +468,11 @@ export async function fetchAdminAccounts(): Promise<ApiResponse<AdminAccount[]>>
   return request('/api/admin-accounts');
 }
 
-export async function createAdminAccount(username: string): Promise<ApiResponse<AdminAccount>> {
+export async function createAdminAccount(username: string, role: 'owner' | 'admin' = 'admin'): Promise<ApiResponse<AdminAccount>> {
   return request('/api/admin-accounts', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ username }),
+    body: JSON.stringify({ username, role }),
   });
 }
 

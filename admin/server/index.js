@@ -82,13 +82,13 @@ app.post("/api/auth/login", async (req, res) => {
       const valid = await bcrypt.compare(password, ADMIN_PASSWORD_HASH);
       if (valid) {
         const token = jwt.sign(
-          { username, role: "admin", source: "env" },
+          { username, role: "owner", source: "env" },
           JWT_SECRET,
           { expiresIn: "7d" }
         );
         return res.json({
           success: true,
-          data: { token, username, mustChangePassword: false },
+          data: { token, username, role: "owner", mustChangePassword: false },
         });
       }
     }
@@ -103,10 +103,11 @@ app.post("/api/auth/login", async (req, res) => {
       const account = dbResult.data;
       const valid = await bcrypt.compare(password, account.passwordHash);
       if (valid) {
+        const accountRole = account.role || "admin";
         const token = jwt.sign(
           {
             username: account.username,
-            role: "admin",
+            role: accountRole,
             source: "db",
             accountId: account._id,
           },
@@ -118,6 +119,7 @@ app.post("/api/auth/login", async (req, res) => {
           data: {
             token,
             username: account.username,
+            role: accountRole,
             mustChangePassword: !!account.mustChangePassword,
             accountId: account._id,
           },
@@ -184,7 +186,7 @@ app.post("/api/auth/change-password", async (req, res) => {
     const token = jwt.sign(
       {
         username: req.admin.username,
-        role: "admin",
+        role: req.admin.role || "admin",
         source: "db",
         accountId,
       },
@@ -192,7 +194,7 @@ app.post("/api/auth/change-password", async (req, res) => {
       { expiresIn: "7d" }
     );
 
-    res.json({ success: true, data: { token, username: req.admin.username } });
+    res.json({ success: true, data: { token, username: req.admin.username, role: req.admin.role || "admin" } });
   } catch (err) {
     console.error("[POST /api/auth/change-password]", err.message);
     res.status(500).json({ success: false, errMsg: "Server error" });
@@ -213,12 +215,19 @@ app.get("/api/admin-accounts", async (req, res) => {
 
 app.post("/api/admin-accounts", async (req, res) => {
   try {
-    const { username } = req.body;
+    if (req.admin?.role !== "owner") {
+      return res.status(403).json({ success: false, errMsg: "Only owner can create accounts" });
+    }
+
+    const { username, role } = req.body;
     if (!username || username.length < 3) {
       return res
         .status(400)
         .json({ success: false, errMsg: "Username must be at least 3 characters" });
     }
+
+    const validRoles = ["owner", "admin"];
+    const accountRole = validRoles.includes(role) ? role : "admin";
 
     const chars =
       "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789!@#$%&*";
@@ -230,7 +239,7 @@ app.post("/api/admin-accounts", async (req, res) => {
     const passwordHash = await bcrypt.hash(rawPassword, 10);
     const result = await callOrderApi({
       action: "adminAccountCreate",
-      data: { username, passwordHash },
+      data: { username, passwordHash, role: accountRole },
     });
 
     if (!result.success) {
@@ -254,6 +263,10 @@ app.post("/api/admin-accounts", async (req, res) => {
 
 app.delete("/api/admin-accounts/:id", async (req, res) => {
   try {
+    if (req.admin?.role !== "owner") {
+      return res.status(403).json({ success: false, errMsg: "Only owner can delete accounts" });
+    }
+
     const result = await callOrderApi({
       action: "adminAccountDelete",
       data: { _id: req.params.id },
