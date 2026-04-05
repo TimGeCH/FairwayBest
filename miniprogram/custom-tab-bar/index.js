@@ -3,6 +3,7 @@ Component({
     selected: 0,
     cartCount: 0,
     safeAreaBottom: 0,
+    extraExtend: 200,
     list: [
       {
         pagePath: "/pages/home/index",
@@ -52,11 +53,23 @@ Component({
       try {
         var sys = wx.getSystemInfoSync();
         var safeBottom = sys.screenHeight - sys.safeArea.bottom;
-        if (safeBottom > 0) {
-          this.setData({ safeAreaBottom: safeBottom });
-        }
+        if (safeBottom < 0) safeBottom = 0;
+
+        var capsule = wx.getMenuButtonBoundingClientRect();
+        var headerBottom = capsule.bottom + (capsule.top - sys.statusBarHeight);
+        var viewportBottom = headerBottom + sys.windowHeight;
+        var fullGap = sys.screenHeight - viewportBottom;
+        if (fullGap < safeBottom) fullGap = safeBottom;
+        if (fullGap < 0) fullGap = 0;
+
+        var extend = Math.max(fullGap, 200);
+
+        this.setData({
+          safeAreaBottom: safeBottom,
+          extraExtend: extend
+        });
       } catch (e) {
-        // fallback to CSS env(safe-area-inset-bottom)
+        this.setData({ safeAreaBottom: 0, extraExtend: 200 });
       }
     }
   }

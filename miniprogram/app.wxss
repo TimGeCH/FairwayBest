@@ -59,3 +59,14 @@ image {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+.page-bottom-fill {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: 200px;
+  background-color: #ffffff;
+  z-index: 0;
+  pointer-events: none;
+}
