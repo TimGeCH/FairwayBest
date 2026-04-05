@@ -620,16 +620,8 @@ export default function ProductForm() {
           <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
             <div className="space-y-2">
               <label className="text-xs font-bold uppercase tracking-widest text-black">货品单位</label>
-              <div className="flex gap-2">
-                {['件', '个', '支', '盒', '套', '双', '瓶', '包', '条', '把'].map(u => (
-                  <button key={u} type="button" onClick={() => setUnit(u)}
-                    className={`px-3 py-2 text-xs font-bold border transition-colors ${unit === u ? 'bg-black text-white border-black' : 'bg-white text-gray-600 border-gray-200 hover:border-black'}`}>
-                    {u}
-                  </button>
-                ))}
-              </div>
-              <input type="text" placeholder="自定义单位" value={unit} onChange={e => setUnit(e.target.value)}
-                className="w-full p-3 border border-gray-200 text-sm focus:outline-none focus:border-black transition-colors mt-1" />
+              <input type="text" placeholder="件、个、支、盒、套..." value={unit} onChange={e => setUnit(e.target.value)}
+                className="w-full p-3 border border-gray-200 text-sm focus:outline-none focus:border-black transition-colors" />
             </div>
             {!hasVariants && (
               <div className="space-y-2">
