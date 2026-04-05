@@ -83,21 +83,37 @@ function _resolveProductImages(products) {
   }
 
   console.log('[cloud-data] fetching ' + unique.length + ' new temp URL(s)');
-  return new Promise(function (resolve) {
-    wx.cloud.getTempFileURL({
-      fileList: unique,
-      success: function (res) {
-        (res.fileList || []).forEach(function (item) {
-          if (item.tempFileURL) _urlCache[item.fileID] = item.tempFileURL;
-        });
-        resolve(_applyUrlCache(products));
-      },
-      fail: function (err) {
-        console.warn('[cloud-data] getTempFileURL failed:', err);
-        resolve(_applyUrlCache(products));
-      },
+
+  // getTempFileURL has a max of 50 files per call — batch if needed
+  var BATCH_SIZE = 50;
+  var batches = [];
+  for (var i = 0; i < unique.length; i += BATCH_SIZE) {
+    batches.push(unique.slice(i, i + BATCH_SIZE));
+  }
+
+  function fetchBatch(fileList) {
+    return new Promise(function (resolve) {
+      wx.cloud.getTempFileURL({
+        fileList: fileList,
+        success: function (res) {
+          (res.fileList || []).forEach(function (item) {
+            if (item.tempFileURL) _urlCache[item.fileID] = item.tempFileURL;
+          });
+          resolve();
+        },
+        fail: function (err) {
+          console.warn('[cloud-data] getTempFileURL batch failed:', err);
+          resolve();
+        },
+      });
     });
+  }
+
+  var chain = Promise.resolve();
+  batches.forEach(function (batch) {
+    chain = chain.then(function () { return fetchBatch(batch); });
   });
+  return chain.then(function () { return _applyUrlCache(products); });
 }
 
 // ── READ (direct database, 1 read per cache miss) ───────────────
@@ -512,6 +528,33 @@ function reviewOrder(orderId, rating, content) {
   return _callOrderApi('review', { _id: orderId, rating: rating, content: content });
 }
 
+// ── PAYMENT ─────────────────────────────────────────────────────
+
+function _callPaymentApi(action, data) {
+  return wx.cloud.callFunction({
+    name: 'paymentApi',
+    data: { action: action, data: data },
+  }).then(function (res) {
+    var result = res.result;
+    if (!result.success) {
+      throw new Error(result.errMsg || 'Payment API error');
+    }
+    return result.data;
+  });
+}
+
+function createPayment(orderId) {
+  return _callPaymentApi('createPayment', { orderId: orderId });
+}
+
+function queryPaymentStatus(orderId) {
+  return _callPaymentApi('queryPaymentStatus', { orderId: orderId });
+}
+
+function getExchangeRate() {
+  return _callPaymentApi('getExchangeRate', {});
+}
+
 // ── WRITE (via cloud function) ──────────────────────────────────
 
 function createProduct(data) {
@@ -721,6 +764,11 @@ module.exports = {
   cancelOrder: cancelOrder,
   confirmReceipt: confirmReceipt,
   reviewOrder: reviewOrder,
+
+  // Payment
+  createPayment: createPayment,
+  queryPaymentStatus: queryPaymentStatus,
+  getExchangeRate: getExchangeRate,
 
   // Read (direct database)
   getAllProducts: getAllProducts,

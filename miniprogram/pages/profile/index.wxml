@@ -1,3 +1,4 @@
+<page-meta root-background-color="#ffffff" background-color="#ffffff" />
 <view class="profile">
 
   <!-- ── Header ── -->
@@ -46,19 +47,36 @@
     </view>
     <view class="profile__orders-grid">
       <view class="profile__orders-item" bindtap="onOrderTab" data-tab="pending_payment">
-        <image class="profile__orders-icon" src="/assets/icons/package.svg" />
+        <view class="profile__orders-icon-wrap">
+          <image class="profile__orders-icon" src="/assets/icons/package.svg" />
+          <view class="profile__orders-badge" wx:if="{{pendingPaymentCount > 0}}">
+            <text class="profile__orders-badge-text">{{pendingPaymentCount > 99 ? '99+' : pendingPaymentCount}}</text>
+          </view>
+        </view>
         <text class="profile__orders-label">待付款</text>
       </view>
-      <view class="profile__orders-item" bindtap="onOrderTab" data-tab="pending_receipt">
-        <image class="profile__orders-icon" src="/assets/icons/truck.svg" />
+      <view class="profile__orders-item" bindtap="onOrderTab" data-tab="shipped">
+        <view class="profile__orders-icon-wrap">
+          <image class="profile__orders-icon" src="/assets/icons/truck.svg" />
+          <view class="profile__orders-badge" wx:if="{{shippedCount > 0}}">
+            <text class="profile__orders-badge-text">{{shippedCount > 99 ? '99+' : shippedCount}}</text>
+          </view>
+        </view>
         <text class="profile__orders-label">待收货</text>
       </view>
-      <view class="profile__orders-item" bindtap="onOrderTab" data-tab="pending_review">
-        <image class="profile__orders-icon" src="/assets/icons/star.svg" />
+      <view class="profile__orders-item" bindtap="onOrderTab" data-tab="received">
+        <view class="profile__orders-icon-wrap">
+          <image class="profile__orders-icon" src="/assets/icons/star.svg" />
+          <view class="profile__orders-badge" wx:if="{{receivedCount > 0}}">
+            <text class="profile__orders-badge-text">{{receivedCount > 99 ? '99+' : receivedCount}}</text>
+          </view>
+        </view>
         <text class="profile__orders-label">待评价</text>
       </view>
-      <view class="profile__orders-item" bindtap="onOrderTab" data-tab="returns">
-        <image class="profile__orders-icon" src="/assets/icons/refresh.svg" />
+      <view class="profile__orders-item" bindtap="onOrderTab" data-tab="all">
+        <view class="profile__orders-icon-wrap">
+          <image class="profile__orders-icon" src="/assets/icons/refresh.svg" />
+        </view>
         <text class="profile__orders-label">退换/售后</text>
       </view>
     </view>

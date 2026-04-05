@@ -37,6 +37,13 @@
   letter-spacing: var(--letter-spacing-wider);
 }
 
+.payment__rate-hint {
+  font-size: var(--font-size-xs);
+  color: var(--color-wx-green);
+  margin-top: var(--spacing-4);
+  letter-spacing: var(--letter-spacing-wider);
+}
+
 /* ── Card ────────────────────────────────────────────────── */
 
 .payment__card {
@@ -110,16 +117,19 @@
   background-color: var(--color-bg-secondary);
 }
 
+.payment__method-logo {
+  width: 56rpx;
+  height: 56rpx;
+  flex-shrink: 0;
+}
+
 .payment__method-badge {
   width: 72rpx;
   height: 44rpx;
   display: flex;
   align-items: center;
   justify-content: center;
-}
-
-.payment__method-badge--wx {
-  background-color: var(--color-wx-green);
+  flex-shrink: 0;
 }
 
 .payment__method-badge--aud {
@@ -133,12 +143,24 @@
   letter-spacing: var(--letter-spacing-widest);
 }
 
-.payment__method-label {
+.payment__method-info {
   flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 4rpx;
+}
+
+.payment__method-label {
   font-size: var(--font-size-sm);
   font-weight: var(--font-weight-bold);
   letter-spacing: var(--letter-spacing-widest);
   color: var(--color-text);
+}
+
+.payment__method-desc {
+  font-size: var(--font-size-2xs);
+  color: var(--color-text-tertiary);
+  letter-spacing: var(--letter-spacing-wider);
 }
 
 .payment__radio {
@@ -147,10 +169,36 @@
   border-radius: 50%;
   border: 10rpx solid var(--color-border);
   background-color: var(--color-white);
+  flex-shrink: 0;
 }
 
 .payment__radio--active {
   border-color: var(--color-black);
+}
+
+/* ── Exchange rate card ──────────────────────────────────── */
+
+.payment__rate-card {
+  margin: 0 var(--spacing-8) var(--spacing-6);
+  padding: var(--spacing-6) var(--spacing-10);
+  background-color: #f0fdf4;
+  border: 2rpx solid #bbf7d0;
+  display: flex;
+  flex-direction: column;
+  gap: 4rpx;
+}
+
+.payment__rate-text {
+  font-size: var(--font-size-xs);
+  color: #15803d;
+  font-weight: var(--font-weight-bold);
+  letter-spacing: var(--letter-spacing-wider);
+}
+
+.payment__rate-sub {
+  font-size: var(--font-size-2xs);
+  color: #86efac;
+  letter-spacing: var(--letter-spacing-wider);
 }
 
 /* ── Bottom ──────────────────────────────────────────────── */
@@ -193,6 +241,10 @@
   background-color: var(--color-black);
   color: var(--color-text-inverse);
   text-align: center;
+}
+
+.payment__bottom-primary--disabled {
+  opacity: 0.5;
 }
 
 /* ── Loading ─────────────────────────────────────────────── */

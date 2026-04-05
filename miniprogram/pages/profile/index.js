@@ -8,6 +8,9 @@ Page({
     editNickname: '',
     saving: false,
     loginReady: false,
+    pendingPaymentCount: 0,
+    shippedCount: 0,
+    receivedCount: 0,
     menuItems: [
       { id: 'favorites', label: '我的收藏', iconPath: '/assets/icons/heart.svg', url: '/pages/favorites/index' },
       { id: 'address', label: '收货地址', iconPath: '/assets/icons/map-pin.svg', url: '/pages/addresses/index' },
@@ -37,6 +40,7 @@ Page({
     cloudData.getUserProfile().then(function (profile) {
       if (profile) this._applyProfile(profile);
     }.bind(this));
+    this._loadOrderCounts();
   },
 
   onHide: function () {
@@ -125,6 +129,26 @@ Page({
     }).catch(function () {
       that.setData({ saving: false });
       wx.showToast({ title: '保存失败', icon: 'none' });
+    });
+  },
+
+  _loadOrderCounts: function () {
+    var that = this;
+    cloudData.getOrders('all').then(function (list) {
+      if (!Array.isArray(list)) return;
+      var pending = 0;
+      var shipped = 0;
+      var received = 0;
+      list.forEach(function (o) {
+        if (o.status === 'pending_payment') pending++;
+        else if (o.status === 'shipped') shipped++;
+        else if (o.status === 'received') received++;
+      });
+      that.setData({
+        pendingPaymentCount: pending,
+        shippedCount: shipped,
+        receivedCount: received,
+      });
     });
   },
 

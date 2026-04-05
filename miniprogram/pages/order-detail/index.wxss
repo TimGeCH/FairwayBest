@@ -209,6 +209,36 @@
   margin-left: var(--spacing-8);
 }
 
+/* ── Payment info (OmiPay) ─────────────────────────────── */
+
+.order-detail__mock-badge {
+  display: inline-block;
+  margin-left: var(--spacing-4);
+  padding: 2rpx 12rpx;
+  font-size: var(--font-size-2xs);
+  font-weight: var(--font-weight-bold);
+  color: var(--color-text-secondary);
+  border: 2rpx solid var(--color-border);
+  letter-spacing: var(--letter-spacing-wider);
+  vertical-align: middle;
+}
+
+.order-detail__info-value--highlight {
+  color: var(--color-wx-green);
+  font-weight: var(--font-weight-bold);
+}
+
+.order-detail__info-value--warning {
+  color: #d97706;
+  font-weight: var(--font-weight-bold);
+}
+
+.order-detail__refund-section {
+  margin-top: var(--spacing-6);
+  padding-top: var(--spacing-6);
+  border-top: 2rpx dashed var(--color-border-light);
+}
+
 /* ── Review ─────────────────────────────────────────────── */
 
 .order-detail__review-stars {
