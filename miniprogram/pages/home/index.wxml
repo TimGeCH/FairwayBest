@@ -1,3 +1,4 @@
+<page-meta root-background-color="#ffffff" background-color="#ffffff" />
 <view class="home">
   <announcement-bar announcements="{{announcements}}" />
 

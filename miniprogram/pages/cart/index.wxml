@@ -1,3 +1,4 @@
+<page-meta root-background-color="#ffffff" background-color="#ffffff" />
 <view class="cart">
   <view wx:if="{{isEmpty}}" class="cart__empty">
     <view class="cart__empty-icon-box">

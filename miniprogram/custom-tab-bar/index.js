@@ -2,6 +2,7 @@ Component({
   data: {
     selected: 0,
     cartCount: 0,
+    safeAreaBottom: 0,
     list: [
       {
         pagePath: "/pages/home/index",
@@ -47,6 +48,16 @@ Component({
   },
 
   lifetimes: {
-    attached() {}
+    attached() {
+      try {
+        var sys = wx.getSystemInfoSync();
+        var safeBottom = sys.screenHeight - sys.safeArea.bottom;
+        if (safeBottom > 0) {
+          this.setData({ safeAreaBottom: safeBottom });
+        }
+      } catch (e) {
+        // fallback to CSS env(safe-area-inset-bottom)
+      }
+    }
   }
 });

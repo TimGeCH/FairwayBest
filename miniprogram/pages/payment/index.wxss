@@ -117,6 +117,12 @@
   background-color: var(--color-bg-secondary);
 }
 
+.payment__method-logo {
+  width: 56rpx;
+  height: 56rpx;
+  flex-shrink: 0;
+}
+
 .payment__method-badge {
   width: 72rpx;
   height: 44rpx;
@@ -124,10 +130,6 @@
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-}
-
-.payment__method-badge--wx {
-  background-color: var(--color-wx-green);
 }
 
 .payment__method-badge--aud {

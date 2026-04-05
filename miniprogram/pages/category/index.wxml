@@ -1,3 +1,4 @@
+<page-meta root-background-color="#ffffff" background-color="#ffffff" />
 <view class="category">
   <!-- Top nav bar — fixed 4 items + "更多" -->
   <view class="category__top-nav">

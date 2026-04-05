@@ -38,12 +38,9 @@
         class="payment__method {{paymentMethod === 'wechat' ? 'payment__method--active' : ''}}"
         data-method="wechat" bindtap="onSelectPayment"
       >
-        <view class="payment__method-badge payment__method-badge--wx">
-          <text class="payment__method-badge-text">WX</text>
-        </view>
+        <image class="payment__method-logo" src="/assets/icons/wechat-pay.png" mode="aspectFit" />
         <view class="payment__method-info">
           <text class="payment__method-label">微信支付</text>
-          <text class="payment__method-desc">CNY 跨境支付 · OmiPay</text>
         </view>
         <view class="payment__radio {{paymentMethod === 'wechat' ? 'payment__radio--active' : ''}}"></view>
       </view>
