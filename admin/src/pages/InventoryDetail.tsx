@@ -25,16 +25,28 @@ function collectLeaves(nodes: Variant[], path: string[] = []): LeafRow[] {
   return leaves;
 }
 
-function updateLeafCostInTree(nodes: Variant[], targetId: string, value: number): Variant[] {
+function updateLeafFieldInTree(nodes: Variant[], targetId: string, field: 'costPrice' | 'stock', value: number): Variant[] {
   return nodes.map(n => {
     if (n.id === targetId && (!n.children || n.children.length === 0)) {
-      return { ...n, costPrice: value };
+      return { ...n, [field]: value };
     }
     if (n.children && n.children.length > 0) {
-      return { ...n, children: updateLeafCostInTree(n.children, targetId, value) };
+      return { ...n, children: updateLeafFieldInTree(n.children, targetId, field, value) };
     }
     return n;
   });
+}
+
+function calcTotalStock(nodes: Variant[]): number {
+  let total = 0;
+  for (const n of nodes) {
+    if (!n.children || n.children.length === 0) {
+      total += n.stock || 0;
+    } else {
+      total += calcTotalStock(n.children);
+    }
+  }
+  return total;
 }
 
 function calcMargin(selling: number, cost: number, gstPct: number): string {
@@ -53,6 +65,7 @@ export default function InventoryDetail() {
 
   const [costPrice, setCostPrice] = useState(0);
   const [gst, setGst] = useState(10);
+  const [stock, setStock] = useState(0);
   const [variants, setVariants] = useState<Variant[]>([]);
 
   useEffect(() => {
@@ -63,6 +76,7 @@ export default function InventoryDetail() {
         setProduct(res.data);
         setCostPrice(res.data.costPrice ?? 0);
         setGst(res.data.gst ?? 10);
+        setStock(res.data.stock ?? 0);
         setVariants(res.data.variants || []);
       } else {
         showToast('商品不存在', 'error');
@@ -103,8 +117,18 @@ export default function InventoryDetail() {
     setDirty(true);
   };
 
+  const handleStockChange = (val: number) => {
+    setStock(Math.max(0, Math.round(val)));
+    setDirty(true);
+  };
+
   const handleLeafCostChange = (leafId: string, val: number) => {
-    setVariants(prev => updateLeafCostInTree(prev, leafId, val));
+    setVariants(prev => updateLeafFieldInTree(prev, leafId, 'costPrice', val));
+    setDirty(true);
+  };
+
+  const handleLeafStockChange = (leafId: string, val: number) => {
+    setVariants(prev => updateLeafFieldInTree(prev, leafId, 'stock', Math.max(0, Math.round(val))));
     setDirty(true);
   };
 
@@ -112,8 +136,14 @@ export default function InventoryDetail() {
     setSaving(true);
     try {
       const payload: Record<string, any> = { costPrice, gst };
-      if (hasVariants) payload.variants = variants;
+      if (hasVariants) {
+        payload.variants = variants;
+        payload.stock = calcTotalStock(variants);
+      } else {
+        payload.stock = stock;
+      }
       await updateProduct(product._id, payload);
+      setProduct(prev => prev ? { ...prev, stock: payload.stock } : prev);
       setDirty(false);
       showToast('保存成功', 'success');
     } catch (err: any) {
@@ -186,8 +216,8 @@ export default function InventoryDetail() {
               </div>
               <div>
                 <span className="text-[10px] text-gray-400 uppercase tracking-widest font-bold">总库存</span>
-                <span className={`ml-2 text-sm font-bold tabular-nums ${product.stock <= 0 ? 'text-red-500' : 'text-black'}`}>
-                  {product.stock <= 0 ? '售罄' : product.stock}
+                <span className={`ml-2 text-sm font-bold tabular-nums ${(hasVariants ? calcTotalStock(variants) : stock) <= 0 ? 'text-red-500' : 'text-black'}`}>
+                  {(hasVariants ? calcTotalStock(variants) : stock) <= 0 ? '售罄' : (hasVariants ? calcTotalStock(variants) : stock)}
                 </span>
               </div>
               {hasVariants && (
@@ -204,11 +234,11 @@ export default function InventoryDetail() {
       {/* Cost & GST section */}
       <div className="bg-white border border-gray-200 p-6 space-y-6">
         <h2 className="text-xs font-bold uppercase tracking-widest text-black border-b border-gray-100 pb-3">
-          成本与税率配置
+          成本、税率与库存配置
         </h2>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          {/* GST — always editable */}
+        <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
+          {/* GST */}
           <div>
             <div className={labelClass}>GST 税率 (%)</div>
             <input
@@ -223,7 +253,6 @@ export default function InventoryDetail() {
             <div className="text-[10px] text-gray-300 mt-1">澳洲标准 10%，免税商品填 0</div>
           </div>
 
-          {/* Product-level cost price (only for non-variant products) */}
           {!hasVariants && (
             <>
               <div>
@@ -238,6 +267,18 @@ export default function InventoryDetail() {
                 />
               </div>
               <div>
+                <div className={labelClass}>库存数量</div>
+                <input
+                  type="number"
+                  min="0"
+                  step="1"
+                  value={stock}
+                  onChange={e => handleStockChange(parseInt(e.target.value) || 0)}
+                  className={inputClass}
+                />
+                <div className="text-[10px] text-gray-300 mt-1">填 0 前端显示"售罄"</div>
+              </div>
+              <div>
                 <div className={labelClass}>利润率</div>
                 <div className="px-3 py-2.5 border border-gray-100 bg-gray-50 text-sm font-bold tabular-nums">
                   {calcMargin(sellingPrice, costPrice, gst)}
@@ -250,10 +291,10 @@ export default function InventoryDetail() {
           )}
 
           {hasVariants && (
-            <div className="md:col-span-2">
-              <div className={labelClass}>进货价</div>
+            <div className="md:col-span-3">
+              <div className={labelClass}>进货价 & 库存</div>
               <div className="px-3 py-2.5 border border-gray-100 bg-gray-50 text-xs text-gray-400">
-                该商品含多个规格，请在下方规格表中分别配置进货价
+                该商品含多个规格，请在下方规格表中分别配置进货价和库存数量
               </div>
             </div>
           )}
@@ -274,7 +315,7 @@ export default function InventoryDetail() {
                 <th className={th}>规格</th>
                 <th className={`${th} w-36`}>进货价 (AUD)</th>
                 <th className={`${th} w-28 text-center`}>售价</th>
-                <th className={`${th} w-20 text-center`}>库存</th>
+                <th className={`${th} w-28 text-center`}>库存</th>
                 <th className={`${th} w-24 text-center`}>利润率</th>
               </tr>
             </thead>
@@ -299,8 +340,15 @@ export default function InventoryDetail() {
                     <td className={`${td} text-center font-bold tabular-nums`}>
                       ${leafPrice.toFixed(2)}
                     </td>
-                    <td className={`${td} text-center font-bold tabular-nums ${leaf.stock <= 0 ? 'text-red-500' : ''}`}>
-                      {leaf.stock <= 0 ? '售罄' : leaf.stock}
+                    <td className={td}>
+                      <input
+                        type="number"
+                        min="0"
+                        step="1"
+                        value={leaf.stock}
+                        onChange={e => handleLeafStockChange(leaf.id, parseInt(e.target.value) || 0)}
+                        className={`w-full px-2.5 py-2 border border-gray-200 text-xs text-right focus:outline-none focus:border-black transition-colors tabular-nums ${leaf.stock <= 0 ? 'text-red-500' : ''}`}
+                      />
                     </td>
                     <td className={`${td} text-center tabular-nums`}>
                       {calcMargin(leafPrice, leaf.costPrice, gst)}

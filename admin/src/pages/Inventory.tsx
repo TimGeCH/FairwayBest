@@ -151,15 +151,23 @@ export default function Inventory() {
         ) : filteredProducts.length === 0 ? (
           <div className="p-12 text-center text-xs text-gray-400 uppercase tracking-widest font-bold">暂无数据</div>
         ) : (
-          <table className="w-full">
+          <table className="w-full table-fixed">
+            <colgroup>
+              <col className="w-[40%]" />
+              <col className="w-[14%]" />
+              <col className="w-[10%]" />
+              <col className="w-[10%]" />
+              <col className="w-[12%]" />
+              <col className="w-[14%]" />
+            </colgroup>
             <thead>
               <tr className="bg-gray-50">
                 <th className={th}>商品名称</th>
                 <th className={th}>品类</th>
-                <th className={`${th} w-24 text-center`}>规格数</th>
-                <th className={`${th} w-24 text-center`}>总库存</th>
-                <th className={`${th} w-28 text-center`}>售价</th>
-                <th className={`${th} w-24 text-center`}>操作</th>
+                <th className={`${th} text-center`}>规格数</th>
+                <th className={`${th} text-center`}>总库存</th>
+                <th className={`${th} text-center`}>售价</th>
+                <th className={`${th} text-center`}>操作</th>
               </tr>
             </thead>
             <tbody>
@@ -171,10 +179,10 @@ export default function Inventory() {
                 return (
                   <tr key={p._id} className="hover:bg-gray-50 transition-colors">
                     <td className={td}>
-                      <div className="font-bold text-black">{p.name}</div>
-                      {p.brand && <div className="text-[10px] text-gray-400 mt-0.5">{p.brand}</div>}
+                      <div className="font-bold text-black truncate" title={p.name}>{p.name}</div>
+                      {p.brand && <div className="text-[10px] text-gray-400 mt-0.5 truncate">{p.brand}</div>}
                     </td>
-                    <td className={`${td} text-gray-500`}>{p.category}</td>
+                    <td className={`${td} text-gray-500 truncate`}>{p.category}</td>
                     <td className={`${td} text-center tabular-nums`}>
                       {hasVariants ? (
                         <span className="inline-block px-2 py-0.5 bg-gray-100 text-gray-600 text-[10px] font-bold rounded">
@@ -194,7 +202,7 @@ export default function Inventory() {
                     <td className={`${td} text-center`}>
                       <button
                         onClick={() => navigate(`/inventory/${p._id}`)}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 border border-gray-200 text-[10px] font-bold uppercase tracking-widest text-gray-600 hover:bg-black hover:text-white hover:border-black transition-colors"
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 border border-gray-200 text-[10px] font-bold uppercase tracking-widest text-gray-600 hover:bg-black hover:text-white hover:border-black transition-colors whitespace-nowrap"
                       >
                         <Settings2 size={12} strokeWidth={1.5} />
                         配置
