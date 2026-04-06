@@ -132,6 +132,10 @@
   color: var(--color-text-tertiary);
 }
 
+.orders__card-status--refund {
+  color: #ea580c;
+}
+
 /* ---- Product Items ---- */
 
 .orders__card-items {

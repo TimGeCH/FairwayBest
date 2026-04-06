@@ -510,6 +510,9 @@ async function adminRefund(data) {
       refundStatus: 'Applied',
       refundAmount: refundAmount,
     });
+    await db.collection('orders').doc(data.orderId).update({
+      data: { status: 'refunded', statusLabel: '已退款' },
+    });
     return ok({ refunded: true, mock: true, refundNo: outRefundNo });
   }
 
@@ -535,6 +538,9 @@ async function adminRefund(data) {
     refundNo: result.refund_no || outRefundNo,
     refundStatus: 'Applied',
     refundAmount: result.amount || refundAmount,
+  });
+  await db.collection('orders').doc(data.orderId).update({
+    data: { status: 'refunded', statusLabel: '已退款' },
   });
 
   return ok({

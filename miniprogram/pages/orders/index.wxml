@@ -18,7 +18,7 @@
     <view wx:for="{{orders}}" wx:key="_id" class="orders__card" data-id="{{item._id}}" bindtap="onOrderTap">
       <view class="orders__card-header">
         <text class="orders__card-orderno">{{item.orderNo}}</text>
-        <text class="orders__card-status {{item.status === 'pending_payment' ? 'orders__card-status--warn' : ''}} {{item.status === 'cancelled' ? 'orders__card-status--muted' : ''}}">
+        <text class="orders__card-status {{item.status === 'pending_payment' ? 'orders__card-status--warn' : ''}} {{item.status === 'cancelled' ? 'orders__card-status--muted' : ''}} {{item.status === 'refunded' ? 'orders__card-status--refund' : ''}}">
           {{item.statusLabel}}
         </text>
       </view>

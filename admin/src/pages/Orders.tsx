@@ -41,6 +41,7 @@ const STATUS_OPTIONS = [
   { value: 'shipped', label: '待收货' },
   { value: 'received', label: '已收货' },
   { value: 'reviewed', label: '已评价' },
+  { value: 'refunded', label: '已退款' },
   { value: 'cancelled', label: '已取消' },
 ];
 
@@ -51,6 +52,7 @@ function getStatusStyle(status: string): string {
     case 'shipped': return 'text-yellow-700 bg-yellow-50 border-yellow-200';
     case 'received': return 'text-green-700 bg-green-50 border-green-200';
     case 'reviewed': return 'text-gray-600 bg-gray-50 border-gray-200';
+    case 'refunded': return 'text-orange-600 bg-orange-50 border-orange-200';
     case 'cancelled': return 'text-gray-400 bg-gray-50 border-gray-200';
     default: return 'text-gray-500 bg-gray-50 border-gray-200';
   }
