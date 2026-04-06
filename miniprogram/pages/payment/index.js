@@ -84,6 +84,8 @@ Page({
     var that = this;
     cloudData.getMyPoints().then(function (points) {
       that.setData({ beastEnergy: points || 0 });
+    }).catch(function (err) {
+      console.error('[payment] loadBeastEnergy failed:', err);
     });
   },
 
@@ -103,70 +105,83 @@ Page({
     that._startPointsPay();
   },
 
+  _showInsufficientModal: function (current, needed) {
+    wx.showModal({
+      title: '野兽能量不足',
+      content: '当前拥有 ' + current + ' 点，需要 ' + needed + ' 点。\n\n请联系客服充值：\n客服一：FairwayBeast\n客服二：Jfan0403',
+      confirmText: '复制客服号',
+      cancelText: '关闭',
+      success: function (res) {
+        if (res.confirm) {
+          wx.setClipboardData({
+            data: 'FairwayBeast',
+            success: function () {
+              wx.showToast({ title: '已复制客服微信号', icon: 'success' });
+            },
+          });
+        }
+      },
+    });
+  },
+
   _startPointsPay: function () {
     var that = this;
+    if (!that.data.order) return;
     var total = that.data.order.totalAmount || 0;
     var needed = Math.ceil(total);
-
-    if (that.data.beastEnergy < needed) {
-      wx.showModal({
-        title: '野兽能量不足',
-        content: '当前拥有 ' + that.data.beastEnergy + ' 点，需要 ' + needed + ' 点。\n\n请联系客服充值：\n客服一：FairwayBeast\n客服二：Jfan0403',
-        confirmText: '复制客服号',
-        cancelText: '关闭',
-        success: function (res) {
-          if (res.confirm) {
-            wx.setClipboardData({
-              data: 'FairwayBeast',
-              success: function () {
-                wx.showToast({ title: '已复制客服微信号', icon: 'success' });
-              },
-            });
-          }
-        },
-      });
+    if (needed <= 0) {
+      wx.showToast({ title: '订单金额异常', icon: 'none' });
       return;
     }
 
-    wx.showModal({
-      title: '确认支付',
-      content: '将使用 ' + needed + ' 点野兽能量支付此订单',
-      confirmText: '确认支付',
-      cancelText: '取消',
-      success: function (res) {
-        if (!res.confirm) return;
-        that.setData({ paying: true });
-        wx.showLoading({ title: '支付中...' });
+    that.setData({ paying: true });
+    wx.showLoading({ title: '查询能量余额...' });
 
-        cloudData.payWithPoints(that._orderId).then(function (data) {
-          wx.hideLoading();
-          that.setData({ paying: false, beastEnergy: data.remainingPoints || 0 });
-          wx.showToast({ title: '支付成功', icon: 'success', duration: 2000 });
-          setTimeout(function () {
-            wx.redirectTo({ url: '/pages/orders/index?tab=paid' });
-          }, 1500);
-        }).catch(function (err) {
-          wx.hideLoading();
-          that.setData({ paying: false });
-          var msg = (err && err.message) || '支付失败';
-          if (msg.indexOf('INSUFFICIENT_POINTS') !== -1) {
-            var parts = msg.split(':');
-            wx.showModal({
-              title: '野兽能量不足',
-              content: '当前拥有 ' + (parts[1] || '0') + ' 点，需要 ' + (parts[2] || needed) + ' 点。\n\n请联系客服充值：\n客服一：FairwayBeast\n客服二：Jfan0403',
-              confirmText: '复制客服号',
-              cancelText: '关闭',
-              success: function (r) {
-                if (r.confirm) {
-                  wx.setClipboardData({ data: 'FairwayBeast' });
-                }
-              },
-            });
-          } else {
-            wx.showToast({ title: msg, icon: 'none' });
-          }
-        });
-      },
+    cloudData.getMyPoints().then(function (points) {
+      wx.hideLoading();
+      var current = points || 0;
+      that.setData({ beastEnergy: current, paying: false });
+
+      if (current < needed) {
+        that._showInsufficientModal(current, needed);
+        return;
+      }
+
+      wx.showModal({
+        title: '确认支付',
+        content: '将使用 ' + needed + ' 点野兽能量支付此订单',
+        confirmText: '确认支付',
+        cancelText: '取消',
+        success: function (res) {
+          if (!res.confirm) return;
+          that.setData({ paying: true });
+          wx.showLoading({ title: '支付中...' });
+
+          cloudData.payWithPoints(that._orderId).then(function (data) {
+            wx.hideLoading();
+            that.setData({ paying: false, beastEnergy: data.remainingPoints || 0 });
+            wx.showToast({ title: '支付成功', icon: 'success', duration: 2000 });
+            setTimeout(function () {
+              wx.redirectTo({ url: '/pages/orders/index?tab=paid' });
+            }, 1500);
+          }).catch(function (err) {
+            wx.hideLoading();
+            that.setData({ paying: false });
+            var msg = (err && err.message) || '支付失败';
+            if (msg.indexOf('INSUFFICIENT_POINTS') !== -1) {
+              var parts = msg.split(':');
+              that._showInsufficientModal(parts[1] || '0', parts[2] || needed);
+            } else {
+              wx.showToast({ title: msg, icon: 'none' });
+            }
+          });
+        },
+      });
+    }).catch(function (err) {
+      wx.hideLoading();
+      that.setData({ paying: false });
+      console.error('[payment] check points failed:', err);
+      wx.showToast({ title: '查询能量余额失败，请重试', icon: 'none' });
     });
   },
 

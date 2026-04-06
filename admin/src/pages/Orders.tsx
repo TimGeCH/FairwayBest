@@ -220,7 +220,16 @@ export default function Orders() {
                           )}
                         </div>
                       </td>
-                      <td className="p-4 font-bold text-black">${order.totalAmount.toFixed(2)}</td>
+                      <td className="p-4 font-bold">
+                        {order.paymentMethod === 'points' ? (
+                          <span className="inline-flex items-center gap-1 text-amber-600">
+                            <Zap size={13} strokeWidth={2.5} className="text-amber-500" />
+                            {order.totalAmount.toFixed(0)} 点
+                          </span>
+                        ) : (
+                          <span className="text-black">${order.totalAmount.toFixed(2)}</span>
+                        )}
+                      </td>
                       <td className="p-4">
                         <span className={`inline-block px-2 py-1 text-[9px] font-bold uppercase tracking-widest border ${getStatusStyle(order.status)}`}>
                           {order.statusLabel}
@@ -403,8 +412,11 @@ function OrderDetailModal({
 
   async function handleRefund() {
     if (!order || refunding) return;
+    const amountStr = order.paymentMethod === 'points'
+      ? `⚡${order.totalAmount.toFixed(0)} 点野兽能量`
+      : `A$${order.totalAmount.toFixed(2)}`;
     const confirmed = window.confirm(
-      `确认退款？\n订单号: ${order.orderNo}\n金额: A$${(order.totalAmount).toFixed(2)}`
+      `确认退款？\n订单号: ${order.orderNo}\n金额: ${amountStr}`
     );
     if (!confirmed) return;
 
@@ -434,6 +446,9 @@ function OrderDetailModal({
     const now = new Date();
     const printTime = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
 
+    const isPointsPay = order.paymentMethod === 'points';
+    const currencySymbol = isPointsPay ? '⚡' : 'A$';
+
     const itemRows = order.items.map((item, i) => `
       <tr>
         <td style="padding:6px 8px;border:1px solid #ddd;text-align:center;">${i + 1}</td>
@@ -441,8 +456,8 @@ function OrderDetailModal({
           ${item.name}${item.variant ? `<br/><span style="color:#888;font-size:11px;">规格: ${item.variant}</span>` : ''}
         </td>
         <td style="padding:6px 8px;border:1px solid #ddd;text-align:center;">${item.quantity}</td>
-        <td style="padding:6px 8px;border:1px solid #ddd;text-align:right;">A$${item.price.toFixed(2)}</td>
-        <td style="padding:6px 8px;border:1px solid #ddd;text-align:right;">A$${(item.price * item.quantity).toFixed(2)}</td>
+        <td style="padding:6px 8px;border:1px solid #ddd;text-align:right;">${currencySymbol}${item.price.toFixed(2)}</td>
+        <td style="padding:6px 8px;border:1px solid #ddd;text-align:right;">${currencySymbol}${(item.price * item.quantity).toFixed(2)}</td>
         <td style="padding:6px 8px;border:1px solid #ddd;text-align:center;">
           <span style="display:inline-block;width:18px;height:18px;border:1.5px solid #333;"></span>
         </td>
@@ -501,6 +516,7 @@ function OrderDetailModal({
       <div style="margin-top:4px;">
         <span class="badge">${order.statusLabel}</span>
         <span class="badge" style="margin-left:4px;">${isAdmin ? '代客下单' : '客户自助'}</span>
+        ${isPointsPay ? '<span class="badge" style="margin-left:4px;color:#b45309;border-color:#b45309;">⚡ 能量支付</span>' : ''}
       </div>
     </div>
   </div>
@@ -531,8 +547,9 @@ function OrderDetailModal({
       <tbody>${itemRows}</tbody>
     </table>
     <div class="total-section">
-      <div>小计: A$${order.subtotal.toFixed(2)}　　运费: A$${order.shippingFee.toFixed(2)}</div>
-      <div class="grand-total">应收合计: A$${order.totalAmount.toFixed(2)}</div>
+      <div>小计: ${currencySymbol}${order.subtotal.toFixed(2)}　　运费: ${currencySymbol}${order.shippingFee.toFixed(2)}</div>
+      <div class="grand-total">${isPointsPay ? `⚡ 野兽能量支付: ${order.totalAmount.toFixed(0)} 点` : `应收合计: A$${order.totalAmount.toFixed(2)}`}</div>
+      ${isPointsPay ? '<div style="margin-top:4px;font-size:12px;color:#b45309;font-weight:700;">⚡ BEAST ENERGY PAYMENT</div>' : ''}
       ${order.omipay?.paymentStatus === 'PAID' && order.omipay?.amountCNY ? `
       <div style="margin-top:6px;padding-top:6px;border-top:1px dashed #ccc;">
         <span style="color:#666;">CNY 实付:</span> <strong style="color:#16a34a;">¥${(order.omipay.amountCNY / 100).toFixed(2)}</strong>
@@ -604,14 +621,16 @@ function OrderDetailModal({
         <tr>
           <td style="padding:4px 6px;border:1px solid #ddd;">${item.name}${item.variant ? ` (${item.variant})` : ''}</td>
           <td style="padding:4px 6px;border:1px solid #ddd;text-align:center;">${item.quantity}</td>
-          <td style="padding:4px 6px;border:1px solid #ddd;text-align:right;">$${(item.price * item.quantity).toFixed(2)}</td>
+          <td style="padding:4px 6px;border:1px solid #ddd;text-align:right;">${currencySymbol}${(item.price * item.quantity).toFixed(2)}</td>
         </tr>
       `).join('')}
     </tbody>
   </table>
   <div style="text-align:right;margin-top:6px;font-size:13px;font-weight:700;">
-    合计: A$${order.totalAmount.toFixed(2)}
-    ${order.omipay?.paymentStatus === 'PAID' && order.omipay?.amountCNY ? `<br/><span style="font-size:12px;color:#16a34a;">CNY 实付: ¥${(order.omipay.amountCNY / 100).toFixed(2)}</span>` : ''}
+    ${isPointsPay
+      ? `合计: ⚡${order.totalAmount.toFixed(0)} 点 <span style="color:#b45309;">野兽能量</span>`
+      : `合计: A$${order.totalAmount.toFixed(2)}`}
+    ${!isPointsPay && order.omipay?.paymentStatus === 'PAID' && order.omipay?.amountCNY ? `<br/><span style="font-size:12px;color:#16a34a;">CNY 实付: ¥${(order.omipay.amountCNY / 100).toFixed(2)}</span>` : ''}
   </div>
   <div style="margin-top:8px;font-size:11px;color:#888;">如有问题请联系客服 — Fairway Beast</div>
 </div>
@@ -744,10 +763,17 @@ function OrderDetailModal({
                 </tbody>
               </table>
               <div className="px-5 py-3 border-t border-gray-200 bg-gray-50 text-xs">
-                <div className="flex justify-end gap-8">
+                <div className="flex justify-end gap-8 items-center">
                   <span className="text-gray-500">小计: <span className="text-black font-bold">${order.subtotal.toFixed(2)}</span></span>
                   <span className="text-gray-500">运费: <span className="text-black font-bold">${order.shippingFee.toFixed(2)}</span></span>
-                  <span className="text-black font-bold text-sm">合计: ${order.totalAmount.toFixed(2)}</span>
+                  {order.paymentMethod === 'points' ? (
+                    <span className="inline-flex items-center gap-1.5 text-amber-600 font-bold text-sm">
+                      <Zap size={15} strokeWidth={2.5} className="text-amber-500" />
+                      合计: {order.totalAmount.toFixed(0)} 点 野兽能量
+                    </span>
+                  ) : (
+                    <span className="text-black font-bold text-sm">合计: ${order.totalAmount.toFixed(2)}</span>
+                  )}
                 </div>
               </div>
             </div>
@@ -853,6 +879,20 @@ function OrderDetailModal({
                       )}
                     </div>
                   )}
+                </div>
+              </div>
+            )}
+
+            {/* Points Payment Info */}
+            {order.paymentMethod === 'points' && (
+              <div className="border border-amber-200 bg-gradient-to-r from-amber-50 to-yellow-50">
+                <div className="px-5 py-3 border-b border-amber-200 flex items-center gap-2">
+                  <Zap size={14} strokeWidth={2.5} className="text-amber-500" />
+                  <span className="text-[10px] text-amber-700 uppercase tracking-widest font-bold">野兽能量支付</span>
+                </div>
+                <div className="p-5 flex items-baseline gap-3">
+                  <span className="text-2xl font-bold text-amber-600">{order.totalAmount.toFixed(0)}</span>
+                  <span className="text-xs text-amber-500 font-bold tracking-widest">点野兽能量已扣除</span>
                 </div>
               </div>
             )}
