@@ -16,6 +16,8 @@ import {
   CreditCard,
   RotateCcw,
   Zap,
+  Copy,
+  Check,
 } from 'lucide-react';
 import {
   fetchOrders,
@@ -373,6 +375,14 @@ function OrderDetailModal({
   const [refunding, setRefunding] = useState(false);
   const [mockConfirming, setMockConfirming] = useState(false);
   const [queryingRefund, setQueryingRefund] = useState(false);
+  const [copiedOpenid, setCopiedOpenid] = useState(false);
+
+  function copyOpenid() {
+    if (!order) return;
+    navigator.clipboard.writeText(order._openid);
+    setCopiedOpenid(true);
+    setTimeout(() => setCopiedOpenid(false), 2000);
+  }
 
   async function handleQueryRefund() {
     if (!order || queryingRefund) return;
@@ -707,6 +717,18 @@ function OrderDetailModal({
               <div>
                 <span className="text-[10px] text-gray-400 uppercase tracking-widest font-bold">下单时间</span>
                 <div className="font-bold text-black mt-1">{formatDateTime(order.createdAt)}</div>
+              </div>
+              <div className="col-span-2">
+                <span className="text-[10px] text-gray-400 uppercase tracking-widest font-bold">用户 OpenID</span>
+                <div className="flex items-center gap-2 mt-1">
+                  <span className="font-mono text-[11px] text-gray-600 tracking-wider select-all">{order._openid}</span>
+                  <button
+                    onClick={copyOpenid}
+                    className="inline-flex items-center gap-1 px-2 py-1 border border-gray-200 text-[10px] font-bold text-gray-500 hover:border-black hover:text-black transition-colors"
+                  >
+                    {copiedOpenid ? <><Check size={10} className="text-green-500" /> 已复制</> : <><Copy size={10} /> 复制</>}
+                  </button>
+                </div>
               </div>
             </div>
 
