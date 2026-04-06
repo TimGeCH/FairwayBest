@@ -232,17 +232,16 @@ Page({
         signType: data.paymentParams.signType,
         paySign: data.paymentParams.paySign,
         success: function () {
-          that._onPaymentSuccess();
+          that._syncPaymentStatus();
         },
         fail: function (err) {
           if (err.errMsg && err.errMsg.indexOf('cancel') !== -1) {
             wx.showToast({ title: '已取消支付', icon: 'none' });
+            that.setData({ paying: false });
           } else {
-            wx.showToast({ title: '支付失败', icon: 'none' });
-            // Start polling — payment may have succeeded server-side
-            that._startPaymentPolling();
+            wx.showToast({ title: '支付确认中...', icon: 'none' });
+            that._syncPaymentStatus();
           }
-          that.setData({ paying: false });
         },
       });
     }).catch(function (err) {
@@ -290,6 +289,26 @@ Page({
     });
   },
 
+  _syncPaymentStatus: function () {
+    var that = this;
+    wx.showLoading({ title: '确认支付结果...' });
+
+    cloudData.queryPaymentStatus(that._orderId).then(function (data) {
+      wx.hideLoading();
+      if (data.status === 'paid') {
+        that._onPaymentSuccess();
+      } else {
+        that.setData({ pollCount: 0 });
+        that._startPaymentPolling();
+      }
+    }).catch(function (err) {
+      wx.hideLoading();
+      console.error('[payment] syncPaymentStatus failed:', err);
+      that.setData({ pollCount: 0 });
+      that._startPaymentPolling();
+    });
+  },
+
   _onPaymentSuccess: function () {
     var that = this;
     that.setData({ paying: false });
@@ -301,8 +320,20 @@ Page({
 
   _startPaymentPolling: function () {
     var that = this;
-    if (that.data.pollCount >= 6) return;
+    if (that.data.pollCount >= 10) {
+      that.setData({ paying: false });
+      wx.showModal({
+        title: '支付确认中',
+        content: '支付可能已成功，但状态同步较慢。请稍后在订单列表中查看。',
+        showCancel: false,
+        success: function () {
+          wx.redirectTo({ url: '/pages/orders/index' });
+        },
+      });
+      return;
+    }
 
+    var delay = that.data.pollCount < 3 ? 2000 : 5000;
     that._pollTimer = setTimeout(function () {
       cloudData.queryPaymentStatus(that._orderId).then(function (data) {
         if (data.status === 'paid') {
@@ -315,7 +346,7 @@ Page({
         that.setData({ pollCount: that.data.pollCount + 1 });
         that._startPaymentPolling();
       });
-    }, 3000);
+    }, delay);
   },
 
   onBackToOrders: function () {

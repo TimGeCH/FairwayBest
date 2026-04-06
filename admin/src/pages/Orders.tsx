@@ -18,12 +18,14 @@ import {
   Zap,
   Copy,
   Check,
+  RefreshCw,
 } from 'lucide-react';
 import {
   fetchOrders,
   fetchOrder,
   updateOrderStatus,
   mockConfirmPayment,
+  queryOmipayStatus,
   refundOrder,
   queryRefundStatus,
   autoCloseExpiredOrders,
@@ -375,6 +377,7 @@ function OrderDetailModal({
   const [refunding, setRefunding] = useState(false);
   const [mockConfirming, setMockConfirming] = useState(false);
   const [queryingRefund, setQueryingRefund] = useState(false);
+  const [syncingPayment, setSyncingPayment] = useState(false);
   const [copiedOpenid, setCopiedOpenid] = useState(false);
 
   function copyOpenid() {
@@ -399,6 +402,31 @@ function OrderDetailModal({
       showToast('查询失败', 'error');
     } finally {
       setQueryingRefund(false);
+    }
+  }
+
+  async function handleSyncPayment() {
+    if (!order || syncingPayment) return;
+    setSyncingPayment(true);
+    try {
+      const res = await queryOmipayStatus(order._id);
+      if (res.success && res.data) {
+        if (res.data.autoSynced) {
+          showToast('支付状态已同步: 已付款');
+        } else if (res.data.omipayResult) {
+          const rc = (res.data.omipayResult as Record<string, unknown>).result_code;
+          showToast(`OmiPay 状态: ${rc || 'UNKNOWN'}`);
+        } else {
+          showToast('OmiPay 尚未确认付款');
+        }
+        onRefresh(order._id);
+      } else {
+        showToast(res.errMsg || '查询失败', 'error');
+      }
+    } catch {
+      showToast('同步失败', 'error');
+    } finally {
+      setSyncingPayment(false);
     }
   }
 
@@ -945,6 +973,16 @@ function OrderDetailModal({
 
         {/* Footer actions */}
         <div className="px-6 py-4 border-t border-gray-200 flex justify-end gap-3 flex-shrink-0 bg-gray-50 flex-wrap">
+          {order.status === 'pending_payment' && order.omipay?.orderNo && !order.omipay?.orderNo?.startsWith('MOCK') && (
+            <button
+              onClick={handleSyncPayment}
+              disabled={syncingPayment}
+              className="flex items-center gap-2 px-5 py-2.5 border border-blue-300 text-blue-700 text-xs font-bold uppercase tracking-widest hover:border-blue-500 transition-colors disabled:opacity-40"
+            >
+              <RefreshCw size={13} className={syncingPayment ? 'animate-spin' : ''} />
+              {syncingPayment ? '同步中...' : '同步OmiPay状态'}
+            </button>
+          )}
           {order.status === 'pending_payment' && order.omipay?.orderNo?.startsWith('MOCK') && (
             <button
               onClick={handleMockConfirm}

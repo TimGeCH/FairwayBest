@@ -443,7 +443,7 @@ async function adminQueryOmipay(data) {
     return await simulateMockPaymentSuccess(data.orderId);
   }
 
-  // Real: query OmiPay
+  // Real: query OmiPay and auto-sync status
   if (!IS_MOCK && order.omipay && order.omipay.orderNo) {
     var signParams = generateSign(OMIPAY_M_NUMBER, OMIPAY_SECRET_KEY);
     var params = new url.URLSearchParams({
@@ -455,6 +455,29 @@ async function adminQueryOmipay(data) {
     });
     var apiUrl = OMIPAY_BASE_URL + '/QueryOrder?' + params.toString();
     var result = await httpGet(apiUrl);
+
+    if (result.return_code === 'SUCCESS' && result.result_code === 'PAID' && order.status === 'pending_payment') {
+      await updateOmipayFields(data.orderId, {
+        paymentStatus: 'PAID',
+        amountCNY: result.pay_amount || 0,
+        payCurrency: result.pay_currency || 'CNY',
+        exchangeRate: result.exchange_rate || 0,
+        payTime: result.pay_time || '',
+        orderTime: result.order_time || '',
+      });
+      await db.collection('orders').doc(data.orderId).update({
+        data: {
+          status: 'paid',
+          statusLabel: '已付款',
+          paidAt: db.serverDate(),
+          paymentMethod: 'wechat',
+        },
+      });
+      console.log('[paymentApi] adminQueryOmipay: auto-synced order to paid:', order.orderNo);
+      var updatedOrder = (await db.collection('orders').doc(data.orderId).get()).data;
+      return ok({ omipayResult: result, order: updatedOrder, autoSynced: true });
+    }
+
     return ok({ omipayResult: result, order: order });
   }
 

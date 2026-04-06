@@ -464,7 +464,7 @@ export async function fetchExchangeRate(): Promise<ApiResponse<{ rate: number; m
   return request('/api/payment/exchange-rate');
 }
 
-export async function queryOmipayStatus(orderId: string): Promise<ApiResponse<{ order: Order; isMock?: boolean; omipayResult?: Record<string, unknown> }>> {
+export async function queryOmipayStatus(orderId: string): Promise<ApiResponse<{ order: Order; isMock?: boolean; omipayResult?: Record<string, unknown>; autoSynced?: boolean }>> {
   return request('/api/payment/query', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
