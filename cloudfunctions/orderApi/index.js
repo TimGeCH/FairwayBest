@@ -72,6 +72,8 @@ exports.main = async (event, context) => {
         return await adminSetPoints(data);
       case 'adminGetPointsLog':
         return await adminGetPointsLog(data);
+      case 'adminGetAllPointsLog':
+        return await adminGetAllPointsLog(data);
       case 'getMyPoints':
         return await getMyPoints(wxContext.OPENID);
       case 'payWithPoints':
@@ -879,6 +881,29 @@ async function adminGetPointsLog(data) {
     .get();
 
   return ok({ list: res.data || [] });
+}
+
+async function adminGetAllPointsLog(data) {
+  var page = (data && data.page) || 1;
+  var pageSize = Math.min((data && data.pageSize) || 30, 50);
+  var skip = (page - 1) * pageSize;
+
+  var query = {};
+  if (data && data.openid) {
+    query._openid = data.openid;
+  }
+
+  var countRes = await db.collection(POINTS_LOG).where(query).count();
+  var total = countRes.total || 0;
+
+  var res = await db.collection(POINTS_LOG)
+    .where(query)
+    .orderBy('createdAt', 'desc')
+    .skip(skip)
+    .limit(pageSize)
+    .get();
+
+  return ok({ list: res.data || [], total: total, page: page, pageSize: pageSize });
 }
 
 async function payWithPoints(data, openid) {

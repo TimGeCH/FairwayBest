@@ -433,6 +433,15 @@ export async function fetchPointsLog(openid: string, page?: number): Promise<Api
   return request(`/api/points/${openid}/log?page=${page || 1}`);
 }
 
+export async function fetchAllPointsLog(params?: { openid?: string; page?: number; pageSize?: number }): Promise<ApiResponse<{ list: PointsLogEntry[]; total: number; page: number; pageSize: number }>> {
+  const query = new URLSearchParams();
+  if (params?.openid) query.set('openid', params.openid);
+  if (params?.page) query.set('page', String(params.page));
+  if (params?.pageSize) query.set('pageSize', String(params.pageSize));
+  const qs = query.toString();
+  return request(`/api/points/log/all${qs ? '?' + qs : ''}`);
+}
+
 export async function addPoints(openid: string, amount: number, reason: string, adminUser: string): Promise<ApiResponse<{ oldPoints: number; newPoints: number }>> {
   return request(`/api/points/${openid}/add`, {
     method: 'POST',

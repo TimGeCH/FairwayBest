@@ -902,6 +902,22 @@ app.get("/api/points/:openid", async (req, res) => {
   }
 });
 
+app.get("/api/points/log/all", async (req, res) => {
+  try {
+    const result = await callOrderApi({
+      action: "adminGetAllPointsLog",
+      data: {
+        openid: req.query.openid || '',
+        page: Number(req.query.page) || 1,
+        pageSize: Number(req.query.pageSize) || 30,
+      },
+    });
+    res.json(result);
+  } catch (err) {
+    res.status(500).json({ success: false, errMsg: err.message });
+  }
+});
+
 app.get("/api/points/:openid/log", async (req, res) => {
   try {
     const result = await callOrderApi({

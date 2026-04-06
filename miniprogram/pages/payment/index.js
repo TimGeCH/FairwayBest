@@ -142,46 +142,54 @@ Page({
       var current = points || 0;
       that.setData({ beastEnergy: current, paying: false });
 
-      if (current < needed) {
-        that._showInsufficientModal(current, needed);
-        return;
-      }
+      setTimeout(function () {
+        if (current < needed) {
+          that._showInsufficientModal(current, needed);
+          return;
+        }
 
-      wx.showModal({
-        title: '确认支付',
-        content: '将使用 ' + needed + ' 点野兽能量支付此订单',
-        confirmText: '确认支付',
-        cancelText: '取消',
-        success: function (res) {
-          if (!res.confirm) return;
-          that.setData({ paying: true });
-          wx.showLoading({ title: '支付中...' });
+        wx.showModal({
+          title: '确认支付',
+          content: '将使用 ' + needed + ' 点野兽能量支付此订单',
+          confirmText: '确认支付',
+          cancelText: '取消',
+          success: function (res) {
+            if (!res.confirm) return;
+            that.setData({ paying: true });
+            wx.showLoading({ title: '支付中...' });
 
-          cloudData.payWithPoints(that._orderId).then(function (data) {
-            wx.hideLoading();
-            that.setData({ paying: false, beastEnergy: data.remainingPoints || 0 });
-            wx.showToast({ title: '支付成功', icon: 'success', duration: 2000 });
-            setTimeout(function () {
-              wx.redirectTo({ url: '/pages/orders/index?tab=paid' });
-            }, 1500);
-          }).catch(function (err) {
-            wx.hideLoading();
-            that.setData({ paying: false });
-            var msg = (err && err.message) || '支付失败';
-            if (msg.indexOf('INSUFFICIENT_POINTS') !== -1) {
-              var parts = msg.split(':');
-              that._showInsufficientModal(parts[1] || '0', parts[2] || needed);
-            } else {
-              wx.showToast({ title: msg, icon: 'none' });
-            }
-          });
-        },
-      });
+            cloudData.payWithPoints(that._orderId).then(function (data) {
+              wx.hideLoading();
+              that.setData({ paying: false, beastEnergy: data.remainingPoints || 0 });
+              setTimeout(function () {
+                wx.showToast({ title: '支付成功', icon: 'success', duration: 2000 });
+                setTimeout(function () {
+                  wx.redirectTo({ url: '/pages/orders/index?tab=paid' });
+                }, 1500);
+              }, 300);
+            }).catch(function (err) {
+              wx.hideLoading();
+              that.setData({ paying: false });
+              var msg = (err && err.message) || '支付失败';
+              setTimeout(function () {
+                if (msg.indexOf('INSUFFICIENT_POINTS') !== -1) {
+                  var parts = msg.split(':');
+                  that._showInsufficientModal(parts[1] || '0', parts[2] || needed);
+                } else {
+                  wx.showToast({ title: msg, icon: 'none' });
+                }
+              }, 300);
+            });
+          },
+        });
+      }, 300);
     }).catch(function (err) {
       wx.hideLoading();
       that.setData({ paying: false });
       console.error('[payment] check points failed:', err);
-      wx.showToast({ title: '查询能量余额失败，请重试', icon: 'none' });
+      setTimeout(function () {
+        wx.showToast({ title: '查询能量余额失败，请重试', icon: 'none' });
+      }, 300);
     });
   },
 

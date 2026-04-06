@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { UserCog, Plus, Trash2, Loader2, Copy, Check, AlertTriangle, ShieldAlert } from 'lucide-react';
-import { fetchAdminAccounts, createAdminAccount, deleteAdminAccount, type AdminAccount } from '../api';
+import { UserCog, Plus, Trash2, Loader2, Copy, Check, AlertTriangle, ShieldAlert, Search, Zap, ChevronLeft, ChevronRight } from 'lucide-react';
+import { fetchAdminAccounts, createAdminAccount, deleteAdminAccount, fetchAllPointsLog, type AdminAccount, type PointsLogEntry } from '../api';
 import { useAuth } from '../contexts/AuthContext';
 import { useSWR } from '../utils/cache';
 import { showToast } from '../utils/toast';
@@ -286,6 +286,179 @@ export default function Settings() {
           </table>
         )}
       </div>}
+
+      {/* Points log — owner only */}
+      {isOwner && <PointsLogSection />}
+    </div>
+  );
+}
+
+const LOG_TYPE_LABELS: Record<string, { label: string; color: string }> = {
+  add: { label: '充值', color: 'text-green-600 bg-green-50 border-green-200' },
+  deduct: { label: '扣除', color: 'text-red-500 bg-red-50 border-red-200' },
+  set: { label: '修改', color: 'text-blue-600 bg-blue-50 border-blue-200' },
+};
+
+function PointsLogSection() {
+  const [searchOpenid, setSearchOpenid] = useState('');
+  const [filterOpenid, setFilterOpenid] = useState('');
+  const [page, setPage] = useState(1);
+  const pageSize = 30;
+
+  const logKey = `points-log:${filterOpenid}:${page}`;
+  const { data: logData, loading } = useSWR<{ list: PointsLogEntry[]; total: number }>(
+    logKey,
+    async () => {
+      const res = await fetchAllPointsLog({
+        openid: filterOpenid || undefined,
+        page,
+        pageSize,
+      });
+      if (!res.success) throw new Error('Failed');
+      return res.data;
+    },
+  );
+  const logs = logData?.list ?? [];
+  const total = logData?.total ?? 0;
+  const totalPages = Math.ceil(total / pageSize);
+
+  function handleSearch() {
+    setPage(1);
+    setFilterOpenid(searchOpenid.trim());
+  }
+
+  function handleClear() {
+    setSearchOpenid('');
+    setFilterOpenid('');
+    setPage(1);
+  }
+
+  return (
+    <div className="bg-white border border-gray-200">
+      <div className="px-6 py-4 border-b border-gray-100 flex items-center gap-2">
+        <Zap size={14} strokeWidth={1.5} />
+        <h2 className="text-xs font-bold uppercase tracking-widest text-black">
+          野兽能量操作记录
+        </h2>
+        <span className="ml-auto text-[10px] text-gray-400 tabular-nums">
+          共 {total} 条
+        </span>
+      </div>
+
+      {/* Search bar */}
+      <div className="p-4 border-b border-gray-100 flex items-center gap-3">
+        <div className="relative flex-1 max-w-md">
+          <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" size={14} strokeWidth={1.5} />
+          <input
+            type="text"
+            placeholder="输入用户 OpenID 搜索..."
+            value={searchOpenid}
+            onChange={e => setSearchOpenid(e.target.value)}
+            onKeyDown={e => e.key === 'Enter' && handleSearch()}
+            className="w-full pl-11 pr-4 py-2.5 border border-gray-200 text-xs focus:outline-none focus:border-black transition-colors placeholder-gray-300 font-mono"
+          />
+        </div>
+        <button
+          onClick={handleSearch}
+          className="px-5 py-2.5 bg-black text-white text-[10px] font-bold uppercase tracking-widest hover:bg-gray-800 transition-colors"
+        >
+          搜索
+        </button>
+        {filterOpenid && (
+          <button
+            onClick={handleClear}
+            className="px-4 py-2.5 border border-gray-200 text-[10px] font-bold uppercase tracking-widest text-gray-500 hover:border-black hover:text-black transition-colors"
+          >
+            清除筛选
+          </button>
+        )}
+      </div>
+
+      {filterOpenid && (
+        <div className="px-6 py-2 bg-amber-50 border-b border-amber-100 text-[10px] text-amber-700 font-bold tracking-wider">
+          筛选中: <span className="font-mono">{filterOpenid}</span>
+        </div>
+      )}
+
+      {/* Table */}
+      {loading ? (
+        <div className="flex items-center justify-center py-12">
+          <Loader2 size={16} className="animate-spin text-gray-300" />
+        </div>
+      ) : logs.length === 0 ? (
+        <div className="py-12 text-center text-xs text-gray-400 uppercase tracking-widest">
+          暂无操作记录
+        </div>
+      ) : (
+        <div className="overflow-x-auto">
+          <table className="w-full">
+            <thead>
+              <tr className="bg-gray-50 text-[10px] text-gray-400 uppercase tracking-widest">
+                <th className="px-4 py-3 text-left font-bold">时间</th>
+                <th className="px-4 py-3 text-left font-bold">用户 OpenID</th>
+                <th className="px-4 py-3 text-center font-bold">类型</th>
+                <th className="px-4 py-3 text-right font-bold">变动</th>
+                <th className="px-4 py-3 text-right font-bold">变动前</th>
+                <th className="px-4 py-3 text-right font-bold">变动后</th>
+                <th className="px-4 py-3 text-left font-bold">备注</th>
+                <th className="px-4 py-3 text-left font-bold">操作人</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-gray-100 text-xs">
+              {logs.map(entry => {
+                const typeInfo = LOG_TYPE_LABELS[entry.type] || { label: entry.type, color: 'text-gray-500 bg-gray-50 border-gray-200' };
+                return (
+                  <tr key={entry._id} className="hover:bg-gray-50 transition-colors">
+                    <td className="px-4 py-3 text-gray-500 tabular-nums whitespace-nowrap">
+                      {formatDate(entry.createdAt)}
+                    </td>
+                    <td className="px-4 py-3">
+                      <span className="font-mono text-[10px] text-gray-500 tracking-wider">{entry._openid}</span>
+                    </td>
+                    <td className="px-4 py-3 text-center">
+                      <span className={`inline-block px-2 py-0.5 text-[9px] font-bold uppercase tracking-widest border ${typeInfo.color}`}>
+                        {typeInfo.label}
+                      </span>
+                    </td>
+                    <td className={`px-4 py-3 text-right font-bold tabular-nums ${entry.amount >= 0 ? 'text-green-600' : 'text-red-500'}`}>
+                      {entry.amount >= 0 ? '+' : ''}{entry.amount}
+                    </td>
+                    <td className="px-4 py-3 text-right text-gray-400 tabular-nums">{entry.oldPoints}</td>
+                    <td className="px-4 py-3 text-right font-bold text-black tabular-nums">{entry.newPoints}</td>
+                    <td className="px-4 py-3 text-gray-500 max-w-[200px] truncate" title={entry.reason || ''}>
+                      {entry.reason || '—'}
+                    </td>
+                    <td className="px-4 py-3 text-gray-600 font-bold whitespace-nowrap">
+                      {entry.adminUser || '—'}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {/* Pagination */}
+      {totalPages > 1 && (
+        <div className="p-4 border-t border-gray-200 flex items-center justify-between">
+          <span className="text-[10px] text-gray-400 uppercase tracking-widest font-bold">
+            第 {page} / {totalPages} 页
+          </span>
+          <div className="flex items-center gap-2">
+            <button
+              disabled={page <= 1}
+              onClick={() => setPage(p => p - 1)}
+              className="p-2 border border-gray-200 disabled:opacity-30 hover:border-black transition-colors"
+            ><ChevronLeft size={14} /></button>
+            <button
+              disabled={page >= totalPages}
+              onClick={() => setPage(p => p + 1)}
+              className="p-2 border border-gray-200 disabled:opacity-30 hover:border-black transition-colors"
+            ><ChevronRight size={14} /></button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
