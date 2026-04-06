@@ -765,33 +765,33 @@ export default function ProductForm() {
               <label className="flex items-center gap-2 cursor-pointer">
                 <input
                   type="checkbox"
-                  checked={isNew}
+                  checked={isHot}
                   onChange={e => {
                     const checked = e.target.checked;
-                    setIsNew(checked);
+                    setIsHot(checked);
                     if (checked) {
-                      if (!isHot && !isFeatured) setIsHot(true);
+                      if (!isNew && !isFeatured) setIsNew(true);
                     } else {
-                      setIsHot(false);
+                      setIsNew(false);
                       setIsFeatured(false);
                     }
                   }}
                   className="w-4 h-4 accent-black"
                 />
-                <span className="text-sm text-gray-700">新品上市</span>
+                <span className="text-sm text-gray-700">热门推荐</span>
               </label>
-              {isNew && (
+              {isHot && (
                 <select
-                  value={isHot ? 'hot' : isFeatured ? 'featured' : 'hot'}
+                  value={isNew ? 'new' : isFeatured ? 'featured' : 'new'}
                   onChange={e => {
                     const v = e.target.value;
-                    setIsHot(v === 'hot');
+                    setIsNew(v === 'new');
                     setIsFeatured(v === 'featured');
                   }}
                   className="px-3 py-1.5 border border-gray-200 text-sm focus:outline-none focus:border-black transition-colors bg-white"
                 >
-                  <option value="hot">热门推荐</option>
-                  <option value="featured">精选商品</option>
+                  <option value="new">新品</option>
+                  <option value="featured">精选</option>
                 </select>
               )}
             </div>

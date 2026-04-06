@@ -152,8 +152,8 @@ Page({
 
     cloudData.getProductsFiltered(options).then(function (products) {
       if (sideItem.type === 'hot') {
-        var newProds = products.filter(function (p) { return p.isNew && p.isHot; });
-        var featProds = products.filter(function (p) { return p.isNew && p.isFeatured; });
+        var newProds = products.filter(function (p) { return p.isHot && p.isNew; });
+        var featProds = products.filter(function (p) { return p.isHot && p.isFeatured; });
 
         that.setData({
           newProducts: _attachLabelDetails(newProds, that._labelMap),
