@@ -8,6 +8,11 @@ Page({
     reviewContent: '',
     showReviewForm: false,
     submitting: false,
+
+    isPending: false,
+    deliveryMethod: 'delivery',
+    selectedAddress: null,
+    savingDelivery: false,
   },
 
   _orderId: '',
@@ -15,6 +20,17 @@ Page({
   onLoad: function (options) {
     this._orderId = options.id || '';
     this._loadOrder();
+  },
+
+  onShow: function () {
+    if (this.data.isPending && this.data.deliveryMethod === 'delivery') {
+      var that = this;
+      cloudData.getDefaultAddress().then(function (addr) {
+        if (addr && (!that.data.selectedAddress || !that.data.selectedAddress.name)) {
+          that.setData({ selectedAddress: addr });
+        }
+      });
+    }
   },
 
   _loadOrder: function () {
@@ -72,6 +88,10 @@ Page({
         };
       }
 
+      var isPending = order.status === 'pending_payment';
+      var deliveryMethod = order.deliveryMethod || 'delivery';
+      var selectedAddress = (addr.name || addr.streetAddress) ? addr : null;
+
       that.setData({
         order: Object.assign({}, order, {
           items: items,
@@ -85,7 +105,16 @@ Page({
           omipayDisplay: omipayDisplay,
         }),
         loading: false,
+        isPending: isPending,
+        deliveryMethod: deliveryMethod,
+        selectedAddress: selectedAddress,
       });
+
+      if (isPending && !selectedAddress && deliveryMethod === 'delivery') {
+        cloudData.getDefaultAddress().then(function (defAddr) {
+          if (defAddr) that.setData({ selectedAddress: defAddr });
+        });
+      }
     }).catch(function (err) {
       console.error('[order-detail] load failed:', err);
       that.setData({ loading: false });
@@ -93,7 +122,59 @@ Page({
     });
   },
 
+  onDeliveryMethodChange: function (e) {
+    var method = e.currentTarget.dataset.method;
+    if (method === this.data.deliveryMethod) return;
+    this.setData({ deliveryMethod: method });
+  },
+
+  onEditAddress: function () {
+    wx.navigateTo({ url: '/pages/addresses/index?select=1' });
+  },
+
+  onSaveDelivery: function () {
+    var that = this;
+    var method = that.data.deliveryMethod;
+
+    if (method === 'delivery') {
+      var addr = that.data.selectedAddress;
+      if (!addr || !addr.name || !addr.phone) {
+        wx.showToast({ title: '请选择邮寄地址', icon: 'none' });
+        return;
+      }
+    }
+
+    that.setData({ savingDelivery: true });
+    var addressData = method === 'delivery' ? that.data.selectedAddress : null;
+
+    cloudData.updateOrderDelivery(that._orderId, method, addressData).then(function () {
+      wx.showToast({ title: '已保存', icon: 'success' });
+      that.setData({ savingDelivery: false });
+      that._loadOrder();
+    }).catch(function (err) {
+      that.setData({ savingDelivery: false });
+      wx.showToast({ title: err.message || '保存失败', icon: 'none' });
+    });
+  },
+
+  onCopyPickupAddr: function () {
+    wx.setClipboardData({
+      data: '114/16 Orion Rd, Lane Cove West, NSW 2066',
+      success: function () {
+        wx.showToast({ title: '地址已复制', icon: 'success' });
+      },
+    });
+  },
+
   onGoPayment: function () {
+    var that = this;
+    if (that.data.deliveryMethod === 'delivery') {
+      var addr = that.data.selectedAddress;
+      if (!addr || !addr.name) {
+        wx.showToast({ title: '请先选择邮寄地址', icon: 'none' });
+        return;
+      }
+    }
     wx.redirectTo({ url: '/pages/payment/index?orderId=' + this._orderId });
   },
 

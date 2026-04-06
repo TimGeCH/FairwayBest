@@ -48,6 +48,8 @@ exports.main = async (event, context) => {
         return await confirmReceipt(data, wxContext.OPENID);
       case 'review':
         return await reviewOrder(data, wxContext.OPENID);
+      case 'updateDelivery':
+        return await updateOrderDelivery(data, wxContext.OPENID);
 
       // ── Admin actions (called via HTTP API / Express proxy) ───
       case 'adminCreate':
@@ -287,6 +289,61 @@ async function confirmReceipt(data, openid) {
   });
 
   return ok({ received: true });
+}
+
+async function updateOrderDelivery(data, openid) {
+  if (!data || !data._id) return fail('Missing _id');
+  if (!data.deliveryMethod) return fail('Missing deliveryMethod');
+
+  var res = await db.collection(COLLECTION).doc(data._id).get();
+  var order = res.data;
+  if (!order || order._openid !== openid) return fail('Order not found');
+  if (order.status !== STATUS.PENDING_PAYMENT) {
+    return fail('Only pending payment orders can be updated');
+  }
+
+  var updateData = { deliveryMethod: data.deliveryMethod };
+
+  if (data.deliveryMethod === 'delivery') {
+    if (!data.address || !data.address.name || !data.address.phone) {
+      return fail('Delivery address is required');
+    }
+    updateData.address = {
+      name: String(data.address.name || ''),
+      phone: String(data.address.phone || ''),
+      streetAddress: String(data.address.streetAddress || ''),
+      city: String(data.address.city || ''),
+      state: String(data.address.state || ''),
+      postcode: String(data.address.postcode || ''),
+    };
+
+    var rules = (await db.collection('shipping_rules').orderBy('sortOrder', 'asc').limit(100).get()).data || [];
+    var city = (data.address.city || '').trim().toLowerCase();
+    var shippingFee = 0;
+    var matched = false;
+    for (var i = 0; i < rules.length; i++) {
+      if (rules[i].isDefault) continue;
+      if ((rules[i].zoneName || '').toLowerCase() === city) {
+        shippingFee = rules[i].fee;
+        matched = true;
+        break;
+      }
+    }
+    if (!matched) {
+      for (var j = 0; j < rules.length; j++) {
+        if (rules[j].isDefault) { shippingFee = rules[j].fee; break; }
+      }
+    }
+    updateData.shippingFee = shippingFee;
+    updateData.totalAmount = (order.subtotal || 0) + shippingFee;
+  } else {
+    updateData.address = null;
+    updateData.shippingFee = 0;
+    updateData.totalAmount = order.subtotal || 0;
+  }
+
+  await db.collection(COLLECTION).doc(data._id).update({ data: updateData });
+  return ok({ updated: true, shippingFee: updateData.shippingFee, totalAmount: updateData.totalAmount });
 }
 
 async function reviewOrder(data, openid) {

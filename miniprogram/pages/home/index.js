@@ -29,8 +29,12 @@ Page({
     carouselProducts: [],
     announcements: [],
     sections: [],
-    currentCarousel: 0
+    currentCarousel: 0,
+    searchResults: [],
   },
+
+  _allProducts: [],
+  _labelMap: {},
 
   onLoad: function () {
     var that = this;
@@ -51,8 +55,11 @@ Page({
       cloudData.getProductsByFilter('isHot'),
       cloudData.getProductsByFilter('isFeatured'),
       cloudData.getLabelMap(),
+      cloudData.getAllProducts(true),
     ]).then(function (results) {
       var labelMap = results[3];
+      that._labelMap = labelMap;
+      that._allProducts = results[4] || [];
       var sections = results.slice(0, 3).map(function (products, i) {
         return { title: titles[i], filterKey: filterKeys[i], products: _attachLabelDetails(products, labelMap) };
       });
@@ -76,6 +83,18 @@ Page({
   onCarouselTap: function (e) {
     var id = e.currentTarget.dataset.id;
     wx.navigateTo({ url: '/pages/product-detail/index?id=' + id });
+  },
+
+  onSearch: function (e) {
+    var keyword = (e.detail.value || '').trim().toLowerCase();
+    if (!keyword) {
+      this.setData({ searchResults: [] });
+      return;
+    }
+    var products = this._allProducts.filter(function (p) {
+      return (p.name || '').toLowerCase().indexOf(keyword) !== -1;
+    });
+    this.setData({ searchResults: _attachLabelDetails(products, this._labelMap) });
   },
 
   onProductTap: function (e) {

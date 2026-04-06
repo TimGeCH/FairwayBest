@@ -99,6 +99,13 @@
   background-color: var(--color-white);
 }
 
+/* ── Search bar ────────────────────────────────────────────── */
+
+.home__search {
+  padding: var(--spacing-6) var(--spacing-8);
+  background-color: var(--color-white);
+}
+
 .home__section {
   padding: var(--spacing-16) var(--spacing-8);
   border-top: 2rpx solid var(--color-border-light);
@@ -106,6 +113,11 @@
 
 .home__scroll {
   width: 100%;
+}
+
+.home__scroll--snap {
+  scroll-snap-type: x mandatory;
+  -webkit-overflow-scrolling: touch;
 }
 
 .home__scroll-inner {
@@ -118,6 +130,10 @@
   width: 320rpx;
   flex-shrink: 0;
   margin-right: var(--spacing-8);
+}
+
+.home__product-item--snap {
+  scroll-snap-align: start;
 }
 
 .home__product-item:last-child {

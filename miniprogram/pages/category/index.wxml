@@ -45,11 +45,6 @@
     </view>
   </view>
 
-  <!-- Search bar -->
-  <view class="category__search">
-    <search-bar placeholder="搜索商品..." bind:search="onSearch" />
-  </view>
-
   <view class="category__body">
     <!-- Sidebar — hot recommend + brands -->
     <scroll-view class="category__sidebar" scroll-y enhanced show-scrollbar="{{false}}">
@@ -68,37 +63,86 @@
     </scroll-view>
 
     <!-- Product grid -->
-    <scroll-view class="category__content" scroll-y enhanced show-scrollbar="{{false}}">
-      <!-- Sub-filter tags (only in hot recommend view) -->
-      <view wx:if="{{activeSideId === 'hot_recommend'}}" class="category__sub-filters">
-        <view
-          class="category__sub-filter-tag {{filterNew ? 'category__sub-filter-tag--active' : ''}}"
-          bindtap="onToggleFilterNew"
-        >
-          <text>新品</text>
+    <scroll-view
+      class="category__content"
+      scroll-y
+      enhanced
+      show-scrollbar="{{false}}"
+      scroll-into-view="{{scrollToView}}"
+      scroll-with-animation
+    >
+      <!-- Hot recommend: sectioned by new + featured -->
+      <block wx:if="{{activeSideId === 'hot_recommend'}}">
+        <!-- Anchor buttons -->
+        <view class="category__sub-filters">
+          <view class="category__sub-filter-tag" bindtap="onScrollToNew">
+            <text>新品</text>
+          </view>
+          <view class="category__sub-filter-tag" bindtap="onScrollToFeatured">
+            <text>精选</text>
+          </view>
         </view>
-        <view
-          class="category__sub-filter-tag {{filterFeatured ? 'category__sub-filter-tag--active' : ''}}"
-          bindtap="onToggleFilterFeatured"
-        >
-          <text>精选</text>
+
+        <!-- New products section -->
+        <view id="section-new" class="category__section" wx:if="{{newProducts.length > 0}}">
+          <view class="category__section-header">
+            <view class="category__section-line"></view>
+            <text class="category__section-title">新品</text>
+            <view class="category__section-line"></view>
+          </view>
+          <view class="category__grid">
+            <product-card
+              wx:for="{{newProducts}}"
+              wx:key="id"
+              product="{{item}}"
+              cardStyle="vertical"
+              bind:cardtap="onProductTap"
+              bind:addcart="onAddCart"
+            />
+          </view>
         </view>
-      </view>
 
-      <view class="category__grid">
-        <product-card
-          wx:for="{{filteredProducts}}"
-          wx:key="id"
-          product="{{item}}"
-          cardStyle="vertical"
-          bind:cardtap="onProductTap"
-          bind:addcart="onAddCart"
-        />
-      </view>
+        <!-- Featured products section -->
+        <view id="section-featured" class="category__section" wx:if="{{featuredProducts.length > 0}}">
+          <view class="category__section-header">
+            <view class="category__section-line"></view>
+            <text class="category__section-title">精选</text>
+            <view class="category__section-line"></view>
+          </view>
+          <view class="category__grid">
+            <product-card
+              wx:for="{{featuredProducts}}"
+              wx:key="id"
+              product="{{item}}"
+              cardStyle="vertical"
+              bind:cardtap="onProductTap"
+              bind:addcart="onAddCart"
+            />
+          </view>
+        </view>
 
-      <view wx:if="{{filteredProducts.length === 0 && !loadingData}}" class="category__empty">
-        <text class="category__empty-text">未找到商品</text>
-      </view>
+        <view wx:if="{{newProducts.length === 0 && featuredProducts.length === 0 && !loadingData}}" class="category__empty">
+          <text class="category__empty-text">暂无热销商品</text>
+        </view>
+      </block>
+
+      <!-- Brand / normal grid view -->
+      <block wx:else>
+        <view class="category__grid">
+          <product-card
+            wx:for="{{filteredProducts}}"
+            wx:key="id"
+            product="{{item}}"
+            cardStyle="vertical"
+            bind:cardtap="onProductTap"
+            bind:addcart="onAddCart"
+          />
+        </view>
+
+        <view wx:if="{{filteredProducts.length === 0 && !loadingData}}" class="category__empty">
+          <text class="category__empty-text">未找到商品</text>
+        </view>
+      </block>
 
       <view wx:if="{{loadingData}}" class="category__empty">
         <text class="category__empty-text">加载中...</text>

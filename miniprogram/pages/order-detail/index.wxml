@@ -5,21 +5,81 @@
     <text class="order-detail__order-no">订单号: {{order.orderNo}}</text>
   </view>
 
-  <!-- Delivery method + Address -->
-  <view class="order-detail__card">
-    <view class="order-detail__card-title">{{order.deliveryMethod === 'pickup' ? '自提' : '收货信息'}}</view>
-    <block wx:if="{{order.deliveryMethod === 'pickup'}}">
-      <view class="order-detail__address">
-        <text class="order-detail__address-line">自提免运费</text>
+  <!-- Editable delivery section (pending payment only) -->
+  <block wx:if="{{isPending}}">
+    <view class="order-detail__card">
+      <view class="order-detail__card-title">配送方式</view>
+      <view class="order-detail__delivery-options">
+        <view
+          class="order-detail__delivery-opt {{deliveryMethod === 'delivery' ? 'order-detail__delivery-opt--active' : ''}}"
+          data-method="delivery"
+          bindtap="onDeliveryMethodChange"
+        >
+          <view class="order-detail__radio {{deliveryMethod === 'delivery' ? 'order-detail__radio--checked' : ''}}"></view>
+          <text>邮寄</text>
+        </view>
+        <view
+          class="order-detail__delivery-opt {{deliveryMethod === 'pickup' ? 'order-detail__delivery-opt--active' : ''}}"
+          data-method="pickup"
+          bindtap="onDeliveryMethodChange"
+        >
+          <view class="order-detail__radio {{deliveryMethod === 'pickup' ? 'order-detail__radio--checked' : ''}}"></view>
+          <text>自提</text>
+        </view>
       </view>
-    </block>
-    <block wx:else>
-      <view class="order-detail__address">
-        <text class="order-detail__address-name">{{order.addressName}}  {{order.addressPhone}}</text>
-        <text class="order-detail__address-line">{{order.addressStr}}</text>
+    </view>
+
+    <!-- Delivery address (editable) -->
+    <view wx:if="{{deliveryMethod === 'delivery'}}" class="order-detail__card">
+      <view class="order-detail__card-title-row">
+        <text class="order-detail__card-title-inline">收货地址</text>
+        <text class="order-detail__card-action" bindtap="onEditAddress">编辑</text>
       </view>
-    </block>
-  </view>
+      <view class="order-detail__address" wx:if="{{selectedAddress && selectedAddress.name}}">
+        <text class="order-detail__address-name">{{selectedAddress.name}}  {{selectedAddress.phone}}</text>
+        <text class="order-detail__address-line">{{selectedAddress.streetAddress || selectedAddress.detail}}, {{selectedAddress.city}} {{selectedAddress.state || selectedAddress.province}} {{selectedAddress.postcode || selectedAddress.district}}</text>
+      </view>
+      <view class="order-detail__address" wx:else>
+        <text class="order-detail__address-line order-detail__address-line--empty" bindtap="onEditAddress">请选择邮寄地址</text>
+      </view>
+    </view>
+
+    <!-- Pickup address -->
+    <view wx:if="{{deliveryMethod === 'pickup'}}" class="order-detail__card">
+      <view class="order-detail__card-title-row">
+        <text class="order-detail__card-title-inline">自提地址</text>
+        <text class="order-detail__card-action" bindtap="onCopyPickupAddr">复制</text>
+      </view>
+      <view class="order-detail__pickup-info">
+        <text class="order-detail__pickup-name">Fairway Beast 高尔夫球馆</text>
+        <text class="order-detail__pickup-addr">114/16 Orion Rd, Lane Cove West, NSW 2066</text>
+        <text class="order-detail__pickup-phone">电话：0468686091</text>
+      </view>
+    </view>
+
+    <!-- Save delivery button -->
+    <view class="order-detail__save-delivery" bindtap="onSaveDelivery">
+      <text>{{savingDelivery ? '保存中...' : '保存配送信息'}}</text>
+    </view>
+  </block>
+
+  <!-- Non-pending: read-only delivery/address display -->
+  <block wx:else>
+    <view class="order-detail__card">
+      <view class="order-detail__card-title">{{order.deliveryMethod === 'pickup' ? '自提' : '收货信息'}}</view>
+      <block wx:if="{{order.deliveryMethod === 'pickup'}}">
+        <view class="order-detail__address">
+          <text class="order-detail__address-line">自提免运费</text>
+        </view>
+      </block>
+      <block wx:else>
+        <view class="order-detail__address">
+          <text class="order-detail__address-name">{{order.addressName}}  {{order.addressPhone}}</text>
+          <text class="order-detail__address-line">{{order.addressStr}}</text>
+        </view>
+      </block>
+    </view>
+  </block>
 
   <!-- Shipping info (if shipped) -->
   <view class="order-detail__card" wx:if="{{order.trackingNumber}}">

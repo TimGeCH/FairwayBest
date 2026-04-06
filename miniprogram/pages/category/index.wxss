@@ -130,15 +130,6 @@
   line-height: 1;
 }
 
-/* ── Search bar ────────────────────────────────────────────── */
-
-.category__search {
-  padding: var(--spacing-4) var(--spacing-6);
-  background-color: var(--color-white);
-  border-bottom: 2rpx solid var(--color-border);
-  flex-shrink: 0;
-}
-
 /* ── Body: sidebar + content ────────────────────────────────── */
 
 .category__body {
@@ -208,7 +199,7 @@
   overflow-y: auto;
 }
 
-/* ── Sub-filter tags (hot / new / featured) ────────────────── */
+/* ── Sub-filter anchor buttons ──────────────────────────────── */
 
 .category__sub-filters {
   display: flex;
@@ -225,13 +216,33 @@
   border-radius: 32rpx;
   background-color: var(--color-bg-secondary);
   flex-shrink: 0;
-  transition: background-color 0.2s, color 0.2s;
 }
 
-.category__sub-filter-tag--active {
-  background-color: var(--color-black);
-  color: var(--color-white);
+/* ── Section dividers ──────────────────────────────────────── */
+
+.category__section {
+  margin-bottom: var(--spacing-10);
+}
+
+.category__section-header {
+  display: flex;
+  align-items: center;
+  gap: 16rpx;
+  margin-bottom: var(--spacing-8);
+}
+
+.category__section-line {
+  flex: 1;
+  height: 2rpx;
+  background-color: var(--color-border);
+}
+
+.category__section-title {
+  font-size: var(--font-size-sm);
   font-weight: var(--font-weight-bold);
+  letter-spacing: var(--letter-spacing-widest);
+  color: var(--color-text);
+  flex-shrink: 0;
 }
 
 .category__grid {

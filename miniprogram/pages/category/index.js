@@ -32,13 +32,13 @@ Page({
     sidebarItems: [],
     activeSideId: 'hot_recommend',
 
+    newProducts: [],
+    featuredProducts: [],
     filteredProducts: [],
     loadingData: true,
-    searchKeyword: '',
     showMoreMenu: false,
 
-    filterNew: false,
-    filterFeatured: false,
+    scrollToView: '',
   },
 
   _brands: [],
@@ -135,7 +135,7 @@ Page({
       return s.id === that.data.activeSideId;
     });
     if (!sideItem) {
-      that.setData({ filteredProducts: [] });
+      that.setData({ filteredProducts: [], newProducts: [], featuredProducts: [] });
       return;
     }
 
@@ -152,23 +152,22 @@ Page({
 
     cloudData.getProductsFiltered(options).then(function (products) {
       if (sideItem.type === 'hot') {
-        products = products.filter(function (p) { return p.isHot; });
+        var hotProducts = products.filter(function (p) { return p.isHot; });
+        var newProds = hotProducts.filter(function (p) { return p.isNew; });
+        var featProds = hotProducts.filter(function (p) { return p.isFeatured; });
 
-        if (that.data.filterNew) {
-          products = products.filter(function (p) { return p.isNew; });
-        }
-        if (that.data.filterFeatured) {
-          products = products.filter(function (p) { return p.isFeatured; });
-        }
-      }
-
-      var keyword = (that.data.searchKeyword || '').trim().toLowerCase();
-      if (keyword) {
-        products = products.filter(function (p) {
-          return (p.name || '').toLowerCase().indexOf(keyword) !== -1;
+        that.setData({
+          newProducts: _attachLabelDetails(newProds, that._labelMap),
+          featuredProducts: _attachLabelDetails(featProds, that._labelMap),
+          filteredProducts: [],
+        });
+      } else {
+        that.setData({
+          filteredProducts: _attachLabelDetails(products, that._labelMap),
+          newProducts: [],
+          featuredProducts: [],
         });
       }
-      that.setData({ filteredProducts: _attachLabelDetails(products, that._labelMap) });
     }).catch(function (err) {
       console.error('[category] filter failed:', err);
     });
@@ -177,7 +176,7 @@ Page({
   onTopCategoryTap: function (e) {
     var id = e.currentTarget.dataset.id;
     if (id === this.data.activeTopId) return;
-    this.setData({ activeTopId: id, activeSideId: 'hot_recommend', showMoreMenu: false, filterNew: false, filterFeatured: false });
+    this.setData({ activeTopId: id, activeSideId: 'hot_recommend', showMoreMenu: false });
     this._rebuildSidebar();
   },
 
@@ -192,24 +191,20 @@ Page({
   onSidebarTap: function (e) {
     var id = e.currentTarget.dataset.id;
     if (id === this.data.activeSideId) return;
-    this.setData({ activeSideId: id, filterNew: false, filterFeatured: false });
+    this.setData({ activeSideId: id });
     this._filterProducts();
   },
 
-  onToggleFilterNew: function () {
-    this.setData({ filterNew: !this.data.filterNew });
-    this._filterProducts();
+  onScrollToNew: function () {
+    this.setData({ scrollToView: '' });
+    var that = this;
+    setTimeout(function () { that.setData({ scrollToView: 'section-new' }); }, 50);
   },
 
-  onToggleFilterFeatured: function () {
-    this.setData({ filterFeatured: !this.data.filterFeatured });
-    this._filterProducts();
-  },
-
-  onSearch: function (e) {
-    var keyword = (e.detail.value || '').trim();
-    this.setData({ searchKeyword: keyword });
-    this._filterProducts();
+  onScrollToFeatured: function () {
+    this.setData({ scrollToView: '' });
+    var that = this;
+    setTimeout(function () { that.setData({ scrollToView: 'section-featured' }); }, 50);
   },
 
   onProductTap: function (e) {

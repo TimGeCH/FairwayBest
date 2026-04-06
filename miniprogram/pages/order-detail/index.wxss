@@ -52,6 +52,98 @@
   border-bottom: 2rpx solid var(--color-border-light);
 }
 
+/* ── Delivery method selection ──────────────────────────── */
+
+.order-detail__delivery-options {
+  display: flex;
+  gap: var(--spacing-10);
+}
+
+.order-detail__delivery-opt {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-4);
+  font-size: var(--font-size-sm);
+  color: var(--color-text-secondary);
+  letter-spacing: var(--letter-spacing-widest);
+}
+
+.order-detail__delivery-opt--active {
+  color: var(--color-text);
+  font-weight: var(--font-weight-bold);
+}
+
+.order-detail__radio {
+  width: 32rpx;
+  height: 32rpx;
+  border-radius: 50%;
+  border: 4rpx solid var(--color-border);
+  box-sizing: border-box;
+}
+
+.order-detail__radio--checked {
+  border-color: var(--color-black);
+  background-color: var(--color-black);
+  box-shadow: inset 0 0 0 4rpx var(--color-white);
+}
+
+.order-detail__card-title-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: var(--spacing-8);
+  padding-bottom: var(--spacing-6);
+  border-bottom: 2rpx solid var(--color-border-light);
+}
+
+.order-detail__card-title-inline {
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-bold);
+  letter-spacing: var(--letter-spacing-widest);
+  color: var(--color-text);
+}
+
+.order-detail__card-action {
+  font-size: var(--font-size-xs);
+  color: var(--color-text-secondary);
+  letter-spacing: var(--letter-spacing-widest);
+}
+
+.order-detail__pickup-info {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-2);
+}
+
+.order-detail__pickup-name {
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-bold);
+  color: var(--color-text);
+}
+
+.order-detail__pickup-addr {
+  font-size: var(--font-size-xs);
+  color: var(--color-text-secondary);
+  letter-spacing: var(--letter-spacing-wider);
+  line-height: var(--line-height-relaxed);
+}
+
+.order-detail__pickup-phone {
+  font-size: var(--font-size-xs);
+  color: var(--color-text-secondary);
+}
+
+.order-detail__save-delivery {
+  margin: var(--spacing-4) var(--spacing-8) var(--spacing-8);
+  background-color: var(--color-black);
+  color: var(--color-text-inverse);
+  text-align: center;
+  padding: 24rpx 0;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-bold);
+  letter-spacing: var(--letter-spacing-widest);
+}
+
 /* ── Address ────────────────────────────────────────────── */
 
 .order-detail__address {
@@ -71,6 +163,11 @@
   color: var(--color-text-secondary);
   letter-spacing: var(--letter-spacing-wider);
   line-height: var(--line-height-relaxed);
+}
+
+.order-detail__address-line--empty {
+  color: var(--color-text-placeholder);
+  padding: var(--spacing-4) 0;
 }
 
 /* ── Tracking ───────────────────────────────────────────── */

@@ -4,6 +4,7 @@
     "product-card": "/components/product-card/index",
     "section-header": "/components/section-header/index",
     "badge-tag": "/components/badge-tag/index",
-    "announcement-bar": "/components/announcement-bar/index"
+    "announcement-bar": "/components/announcement-bar/index",
+    "search-bar": "/components/search-bar/index"
   }
 }

@@ -528,6 +528,14 @@ function reviewOrder(orderId, rating, content) {
   return _callOrderApi('review', { _id: orderId, rating: rating, content: content });
 }
 
+function updateOrderDelivery(orderId, deliveryMethod, address) {
+  return _callOrderApi('updateDelivery', {
+    _id: orderId,
+    deliveryMethod: deliveryMethod,
+    address: address || null,
+  });
+}
+
 // ── PAYMENT ─────────────────────────────────────────────────────
 
 function _callPaymentApi(action, data) {
@@ -783,6 +791,7 @@ module.exports = {
   cancelOrder: cancelOrder,
   confirmReceipt: confirmReceipt,
   reviewOrder: reviewOrder,
+  updateOrderDelivery: updateOrderDelivery,
 
   // Payment
   createPayment: createPayment,

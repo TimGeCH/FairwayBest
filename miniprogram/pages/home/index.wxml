@@ -34,6 +34,38 @@
     </view>
   </view>
 
+  <!-- Search bar -->
+  <view class="home__search">
+    <search-bar placeholder="搜索商品..." bind:search="onSearch" />
+  </view>
+
+  <!-- Search results -->
+  <view wx:if="{{searchResults.length > 0}}" class="home__section">
+    <section-header title="搜索结果" />
+    <scroll-view
+      class="home__scroll home__scroll--snap"
+      scroll-x
+      enhanced
+      show-scrollbar="{{false}}"
+    >
+      <view class="home__scroll-inner">
+        <view
+          wx:for="{{searchResults}}"
+          wx:for-item="product"
+          wx:key="id"
+          class="home__product-item home__product-item--snap"
+        >
+          <product-card
+            product="{{product}}"
+            cardStyle="vertical"
+            bind:cardtap="onProductTap"
+            bind:addcart="onAddCart"
+          />
+        </view>
+      </view>
+    </scroll-view>
+  </view>
+
   <view
     wx:for="{{sections}}"
     wx:key="filterKey"
@@ -47,7 +79,7 @@
       bind:more="onViewMore"
     />
     <scroll-view
-      class="home__scroll"
+      class="home__scroll home__scroll--snap"
       scroll-x
       enhanced
       show-scrollbar="{{false}}"
@@ -57,7 +89,7 @@
           wx:for="{{item.products}}"
           wx:for-item="product"
           wx:key="id"
-          class="home__product-item"
+          class="home__product-item home__product-item--snap"
         >
           <product-card
             product="{{product}}"
