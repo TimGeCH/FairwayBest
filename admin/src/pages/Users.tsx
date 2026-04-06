@@ -11,19 +11,26 @@ import {
   Filter,
   User,
   Check,
+  Zap,
 } from 'lucide-react';
 import {
   fetchUsers,
   fetchProducts,
   fetchCategories,
   adminCreateOrder,
+  fetchPoints,
+  fetchPointsLog,
+  addPoints,
+  setPoints,
   type UserProfile,
   type Product,
   type Category,
   type Variant,
+  type PointsLogEntry,
 } from '../api';
 import { showToast } from '../utils/toast';
 import { useSWR } from '../utils/cache';
+import { useAuth } from '../contexts/AuthContext';
 
 interface OrderLineItem {
   productId: string;
@@ -56,6 +63,9 @@ export default function Users() {
   const [modalOpen, setModalOpen] = useState(false);
   const [selectedUser, setSelectedUser] = useState<UserProfile | null>(null);
 
+  const [pointsModalOpen, setPointsModalOpen] = useState(false);
+  const [pointsUser, setPointsUser] = useState<UserProfile | null>(null);
+
   const pageSize = 20;
 
   const userKey = `users:${page}:${searchTerm}`;
@@ -80,6 +90,11 @@ export default function Users() {
   function openCreateOrder(user: UserProfile) {
     setSelectedUser(user);
     setModalOpen(true);
+  }
+
+  function openPointsModal(user: UserProfile) {
+    setPointsUser(user);
+    setPointsModalOpen(true);
   }
 
   function formatDate(dateStr: string) {
@@ -162,7 +177,8 @@ export default function Users() {
                   <td className="p-4">
                     <span className="text-xs text-gray-500">{formatDate(user.createdAt)}</span>
                   </td>
-                  <td className="p-4 text-right">
+                  <td className="p-4">
+                    <div className="flex items-center justify-end gap-2">
                     <button
                       onClick={() => openCreateOrder(user)}
                       className="inline-flex items-center gap-2 px-4 py-2 bg-black text-white text-[10px] font-bold uppercase tracking-widest hover:bg-gray-800 transition-colors"
@@ -170,6 +186,14 @@ export default function Users() {
                       <ShoppingCart size={13} strokeWidth={2} />
                       代客下单
                     </button>
+                    <button
+                      onClick={() => openPointsModal(user)}
+                      className="inline-flex items-center gap-2 px-4 py-2 border border-gray-200 text-[10px] font-bold uppercase tracking-widest text-gray-600 hover:border-black hover:text-black transition-colors"
+                    >
+                      <Zap size={13} strokeWidth={2} />
+                      野兽能量
+                    </button>
+                    </div>
                   </td>
                 </tr>
               ))}
@@ -210,6 +234,13 @@ export default function Users() {
           user={selectedUser}
           onClose={() => { setModalOpen(false); setSelectedUser(null); }}
           onSuccess={() => { setModalOpen(false); setSelectedUser(null); showToast('代客订单创建成功'); }}
+        />
+      )}
+
+      {pointsModalOpen && pointsUser && (
+        <PointsModal
+          user={pointsUser}
+          onClose={() => { setPointsModalOpen(false); setPointsUser(null); }}
         />
       )}
     </div>
@@ -680,6 +711,246 @@ function CreateOrderModal({
               </button>
             </div>
           </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// Points (Beast Energy) Modal
+// ═══════════════════════════════════════════════════════════════════
+
+function PointsModal({ user, onClose }: { user: UserProfile; onClose: () => void }) {
+  const { username: adminUser } = useAuth();
+  const [currentPoints, setCurrentPoints] = useState(0);
+  const [log, setLog] = useState<PointsLogEntry[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  const [addAmount, setAddAmount] = useState('');
+  const [addReason, setAddReason] = useState('');
+  const [submittingAdd, setSubmittingAdd] = useState(false);
+
+  const [editPoints, setEditPoints] = useState('');
+  const [editReason, setEditReason] = useState('');
+  const [submittingEdit, setSubmittingEdit] = useState(false);
+
+  const [tab, setTab] = useState<'add' | 'edit'>('add');
+
+  useEffect(() => { loadData(); }, []);
+
+  async function loadData() {
+    setLoading(true);
+    try {
+      const [pRes, lRes] = await Promise.all([
+        fetchPoints(user._openid),
+        fetchPointsLog(user._openid),
+      ]);
+      if (pRes.success) setCurrentPoints(pRes.data.points);
+      if (lRes.success) setLog(lRes.data.list);
+    } catch (err) {
+      console.error('Failed to load points:', err);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function handleAdd(e: FormEvent) {
+    e.preventDefault();
+    const amount = Number(addAmount);
+    if (!amount) { showToast('请输入充值积分', 'error'); return; }
+    setSubmittingAdd(true);
+    try {
+      const res = await addPoints(user._openid, amount, addReason, adminUser || 'admin');
+      if (!res.success) throw new Error(res.errMsg);
+      setCurrentPoints(res.data.newPoints);
+      setAddAmount('');
+      setAddReason('');
+      showToast(`已${amount > 0 ? '充值' : '扣除'} ${Math.abs(amount)} 积分`);
+      loadData();
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : '操作失败', 'error');
+    } finally {
+      setSubmittingAdd(false);
+    }
+  }
+
+  async function handleEdit(e: FormEvent) {
+    e.preventDefault();
+    const pts = Number(editPoints);
+    if (isNaN(pts) || pts < 0) { showToast('请输入有效积分值', 'error'); return; }
+    setSubmittingEdit(true);
+    try {
+      const res = await setPoints(user._openid, pts, editReason || '管理员手动修改', adminUser || 'admin');
+      if (!res.success) throw new Error(res.errMsg);
+      setCurrentPoints(res.data.newPoints);
+      setEditPoints('');
+      setEditReason('');
+      showToast('积分已修改');
+      loadData();
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : '操作失败', 'error');
+    } finally {
+      setSubmittingEdit(false);
+    }
+  }
+
+  function formatDate(dateStr: string) {
+    if (!dateStr) return '—';
+    const d = new Date(dateStr);
+    if (isNaN(d.getTime())) return '—';
+    return d.toLocaleString('zh-CN', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' });
+  }
+
+  function typeLabel(type: string) {
+    if (type === 'add') return '充值';
+    if (type === 'deduct') return '扣除';
+    return '修改';
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center">
+      <div className="absolute inset-0 bg-black/50" onClick={onClose} />
+      <div className="relative bg-white w-[560px] max-h-[85vh] flex flex-col border border-gray-200 shadow-2xl">
+        {/* Header */}
+        <div className="flex items-center justify-between px-6 py-4 border-b border-gray-200">
+          <div className="flex items-center gap-3">
+            <Zap size={18} strokeWidth={1.5} />
+            <h2 className="text-sm font-bold uppercase tracking-widest">野兽能量</h2>
+          </div>
+          <button onClick={onClose} className="text-gray-400 hover:text-black transition-colors">
+            <X size={18} strokeWidth={2} />
+          </button>
+        </div>
+
+        {/* User info + current points */}
+        <div className="px-6 py-4 bg-gray-50 border-b border-gray-200">
+          <div className="flex items-center gap-3 mb-3">
+            {user.avatarTempUrl ? (
+              <img src={user.avatarTempUrl} alt="" className="w-7 h-7 rounded-full object-cover" />
+            ) : (
+              <div className="w-7 h-7 rounded-full bg-gray-200 flex items-center justify-center">
+                <User size={12} className="text-gray-400" />
+              </div>
+            )}
+            <span className="text-xs font-bold text-black">{user.nickname || '未设置昵称'}</span>
+            <span className="text-[10px] font-mono text-gray-400 tracking-wider">{user._openid}</span>
+          </div>
+          <div className="flex items-baseline gap-2">
+            <span className="text-3xl font-bold text-black">{loading ? '...' : currentPoints}</span>
+            <span className="text-xs text-gray-500 tracking-widest">野兽能量</span>
+          </div>
+        </div>
+
+        {/* Tabs: Add / Edit */}
+        <div className="flex border-b border-gray-200">
+          <button
+            onClick={() => setTab('add')}
+            className={`flex-1 py-3 text-xs font-bold uppercase tracking-widest transition-colors ${tab === 'add' ? 'text-black border-b-2 border-black' : 'text-gray-400'}`}
+          >
+            充值 / 扣除
+          </button>
+          <button
+            onClick={() => setTab('edit')}
+            className={`flex-1 py-3 text-xs font-bold uppercase tracking-widest transition-colors ${tab === 'edit' ? 'text-black border-b-2 border-black' : 'text-gray-400'}`}
+          >
+            直接修改
+          </button>
+        </div>
+
+        {/* Form */}
+        <div className="px-6 py-4 border-b border-gray-100">
+          {tab === 'add' ? (
+            <form onSubmit={handleAdd} className="space-y-3">
+              <div className="flex gap-3">
+                <input
+                  type="number"
+                  placeholder="积分数量（正数充值，负数扣除）"
+                  value={addAmount}
+                  onChange={e => setAddAmount(e.target.value)}
+                  className="flex-1 px-3 py-2 border border-gray-200 text-sm focus:outline-none focus:border-black transition-colors"
+                />
+                <button
+                  type="submit"
+                  disabled={submittingAdd}
+                  className="px-5 py-2 bg-black text-white text-xs font-bold uppercase tracking-widest hover:bg-gray-800 transition-colors disabled:opacity-40"
+                >
+                  {submittingAdd ? '...' : '确认'}
+                </button>
+              </div>
+              <input
+                type="text"
+                placeholder="备注原因（选填）"
+                value={addReason}
+                onChange={e => setAddReason(e.target.value)}
+                className="w-full px-3 py-2 border border-gray-200 text-xs focus:outline-none focus:border-black transition-colors"
+              />
+            </form>
+          ) : (
+            <form onSubmit={handleEdit} className="space-y-3">
+              <div className="flex gap-3">
+                <input
+                  type="number"
+                  placeholder="设置积分为..."
+                  value={editPoints}
+                  onChange={e => setEditPoints(e.target.value)}
+                  min="0"
+                  className="flex-1 px-3 py-2 border border-gray-200 text-sm focus:outline-none focus:border-black transition-colors"
+                />
+                <button
+                  type="submit"
+                  disabled={submittingEdit}
+                  className="px-5 py-2 bg-black text-white text-xs font-bold uppercase tracking-widest hover:bg-gray-800 transition-colors disabled:opacity-40"
+                >
+                  {submittingEdit ? '...' : '确认'}
+                </button>
+              </div>
+              <input
+                type="text"
+                placeholder="备注原因（选填）"
+                value={editReason}
+                onChange={e => setEditReason(e.target.value)}
+                className="w-full px-3 py-2 border border-gray-200 text-xs focus:outline-none focus:border-black transition-colors"
+              />
+            </form>
+          )}
+        </div>
+
+        {/* Log */}
+        <div className="flex-1 overflow-y-auto">
+          <div className="px-6 py-3 border-b border-gray-100">
+            <span className="text-[10px] font-bold text-gray-500 uppercase tracking-widest">操作记录</span>
+          </div>
+          {loading ? (
+            <div className="p-6 text-center text-gray-400 text-xs">加载中...</div>
+          ) : log.length === 0 ? (
+            <div className="p-6 text-center text-gray-300 text-xs uppercase tracking-widest">暂无记录</div>
+          ) : (
+            <div className="divide-y divide-gray-100">
+              {log.map((entry) => (
+                <div key={entry._id} className="px-6 py-3 flex items-center justify-between">
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center gap-2 mb-1">
+                      <span className={`text-xs font-bold ${entry.amount >= 0 ? 'text-green-600' : 'text-red-500'}`}>
+                        {entry.amount >= 0 ? '+' : ''}{entry.amount}
+                      </span>
+                      <span className="text-[10px] px-1.5 py-0.5 bg-gray-100 text-gray-500 font-bold uppercase tracking-wider">
+                        {typeLabel(entry.type)}
+                      </span>
+                    </div>
+                    <div className="text-[10px] text-gray-400">
+                      {entry.oldPoints} → {entry.newPoints}
+                      {entry.reason && <span className="ml-2">· {entry.reason}</span>}
+                    </div>
+                  </div>
+                  <div className="text-right flex-shrink-0 ml-4">
+                    <div className="text-[10px] text-gray-400">{formatDate(entry.createdAt)}</div>
+                    <div className="text-[10px] text-gray-300">{entry.adminUser}</div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       </div>
     </div>

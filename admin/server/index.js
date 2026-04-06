@@ -891,6 +891,53 @@ app.post("/api/orders/admin-create", async (req, res) => {
   }
 });
 
+// ── Points (Beast Energy) API ───────────────────────────────────
+
+app.get("/api/points/:openid", async (req, res) => {
+  try {
+    const result = await callOrderApi({ action: "adminGetPoints", data: { openid: req.params.openid } });
+    res.json(result);
+  } catch (err) {
+    res.status(500).json({ success: false, errMsg: err.message });
+  }
+});
+
+app.get("/api/points/:openid/log", async (req, res) => {
+  try {
+    const result = await callOrderApi({
+      action: "adminGetPointsLog",
+      data: { openid: req.params.openid, page: Number(req.query.page) || 1 },
+    });
+    res.json(result);
+  } catch (err) {
+    res.status(500).json({ success: false, errMsg: err.message });
+  }
+});
+
+app.post("/api/points/:openid/add", async (req, res) => {
+  try {
+    const result = await callOrderApi({
+      action: "adminAddPoints",
+      data: { openid: req.params.openid, ...req.body },
+    });
+    res.json(result);
+  } catch (err) {
+    res.status(500).json({ success: false, errMsg: err.message });
+  }
+});
+
+app.put("/api/points/:openid/set", async (req, res) => {
+  try {
+    const result = await callOrderApi({
+      action: "adminSetPoints",
+      data: { openid: req.params.openid, ...req.body },
+    });
+    res.json(result);
+  } catch (err) {
+    res.status(500).json({ success: false, errMsg: err.message });
+  }
+});
+
 // ── Shipping API ────────────────────────────────────────────────
 
 async function callShippingApi(body) {

@@ -528,6 +528,12 @@ function reviewOrder(orderId, rating, content) {
   return _callOrderApi('review', { _id: orderId, rating: rating, content: content });
 }
 
+function getMyPoints() {
+  return _callOrderApi('getMyPoints', {}).then(function (data) {
+    return (data && data.points) || 0;
+  });
+}
+
 function updateOrderDelivery(orderId, deliveryMethod, address) {
   return _callOrderApi('updateDelivery', {
     _id: orderId,
@@ -821,6 +827,9 @@ module.exports = {
 
   // Shipping
   getShippingRules: getShippingRules,
+
+  // Points (Beast Energy)
+  getMyPoints: getMyPoints,
 
   // Static fallback data
   announcements: announcements,

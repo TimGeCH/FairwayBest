@@ -63,6 +63,18 @@ exports.main = async (event, context) => {
       case 'adminGetUsers':
         return await adminGetUsers(data);
 
+      // ── Points management ─────────────────────────────────────
+      case 'adminGetPoints':
+        return await adminGetPoints(data);
+      case 'adminAddPoints':
+        return await adminAddPoints(data);
+      case 'adminSetPoints':
+        return await adminSetPoints(data);
+      case 'adminGetPointsLog':
+        return await adminGetPointsLog(data);
+      case 'getMyPoints':
+        return await getMyPoints(wxContext.OPENID);
+
       // ── Scheduled / maintenance actions ────────────────────────
       case 'autoCloseExpiredOrders':
         return await autoCloseExpiredOrders(data);
@@ -767,6 +779,104 @@ async function autoCloseExpiredOrders(data) {
   await closeBatch();
   console.log('[orderApi] autoCloseExpiredOrders: closed', totalClosed, 'orders (timeout:', timeoutMinutes, 'min)');
   return ok({ closed: totalClosed, timeoutMinutes: timeoutMinutes });
+}
+
+// ── Points management ────────────────────────────────────────────
+
+var POINTS_LOG = 'points_log';
+
+async function getMyPoints(openid) {
+  if (!openid) return fail('Not logged in');
+  var res = await db.collection('users').where({ _openid: openid }).limit(1).get();
+  var user = (res.data || [])[0];
+  return ok({ points: (user && user.points) || 0 });
+}
+
+async function adminGetPoints(data) {
+  if (!data || !data.openid) return fail('Missing openid');
+  var res = await db.collection('users').where({ _openid: data.openid }).limit(1).get();
+  var user = (res.data || [])[0];
+  return ok({ points: (user && user.points) || 0 });
+}
+
+async function adminAddPoints(data) {
+  if (!data || !data.openid) return fail('Missing openid');
+  var amount = Number(data.amount);
+  if (!amount || amount === 0) return fail('Invalid amount');
+
+  var res = await db.collection('users').where({ _openid: data.openid }).limit(1).get();
+  var user = (res.data || [])[0];
+  if (!user) return fail('User not found');
+
+  var oldPoints = user.points || 0;
+  var newPoints = oldPoints + amount;
+  if (newPoints < 0) return fail('Points cannot be negative');
+
+  await db.collection('users').doc(user._id).update({
+    data: { points: newPoints },
+  });
+
+  await db.collection(POINTS_LOG).add({
+    data: {
+      _openid: data.openid,
+      type: amount > 0 ? 'add' : 'deduct',
+      amount: amount,
+      oldPoints: oldPoints,
+      newPoints: newPoints,
+      reason: data.reason || '',
+      adminUser: data.adminUser || 'admin',
+      createdAt: db.serverDate(),
+    },
+  });
+
+  return ok({ oldPoints: oldPoints, newPoints: newPoints });
+}
+
+async function adminSetPoints(data) {
+  if (!data || !data.openid) return fail('Missing openid');
+  var newPoints = Number(data.points);
+  if (isNaN(newPoints) || newPoints < 0) return fail('Invalid points value');
+
+  var res = await db.collection('users').where({ _openid: data.openid }).limit(1).get();
+  var user = (res.data || [])[0];
+  if (!user) return fail('User not found');
+
+  var oldPoints = user.points || 0;
+
+  await db.collection('users').doc(user._id).update({
+    data: { points: newPoints },
+  });
+
+  await db.collection(POINTS_LOG).add({
+    data: {
+      _openid: data.openid,
+      type: 'set',
+      amount: newPoints - oldPoints,
+      oldPoints: oldPoints,
+      newPoints: newPoints,
+      reason: data.reason || '管理员手动修改',
+      adminUser: data.adminUser || 'admin',
+      createdAt: db.serverDate(),
+    },
+  });
+
+  return ok({ oldPoints: oldPoints, newPoints: newPoints });
+}
+
+async function adminGetPointsLog(data) {
+  if (!data || !data.openid) return fail('Missing openid');
+  var page = data.page || 1;
+  var pageSize = Math.min(data.pageSize || 20, 50);
+  var skip = (page - 1) * pageSize;
+
+  var res = await db.collection(POINTS_LOG)
+    .where({ _openid: data.openid })
+    .orderBy('createdAt', 'desc')
+    .skip(skip)
+    .limit(pageSize)
+    .get();
+
+  return ok({ list: res.data || [] });
 }
 
 // ── Helpers ─────────────────────────────────────────────────────

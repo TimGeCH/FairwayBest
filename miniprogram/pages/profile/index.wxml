@@ -86,6 +86,23 @@
     </view>
   </view>
 
+  <!-- ── Beast Energy (Points) ── -->
+  <view class="profile__energy-card">
+    <view class="profile__energy-header">
+      <text class="profile__energy-title">⚡ 野兽能量</text>
+    </view>
+    <view class="profile__energy-body">
+      <view class="profile__energy-value-wrap">
+        <text class="profile__energy-value">{{beastEnergy}}</text>
+        <text class="profile__energy-unit">点</text>
+      </view>
+    </view>
+    <view class="profile__energy-footer">
+      <text class="profile__energy-hint-title">如何获得野兽能量？</text>
+      <text class="profile__energy-hint-desc">野兽能量可通过线下活动及比赛获得，10点野兽能量可对应$1的消费优惠</text>
+    </view>
+  </view>
+
   <!-- ── Menu ── -->
   <view class="profile__menu">
     <view

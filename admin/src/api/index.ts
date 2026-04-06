@@ -411,6 +411,44 @@ export async function adminCreateOrder(data: {
   });
 }
 
+// ── Points (Beast Energy) ────────────────────────────────────────
+
+export interface PointsLogEntry {
+  _id: string;
+  _openid: string;
+  type: 'add' | 'deduct' | 'set';
+  amount: number;
+  oldPoints: number;
+  newPoints: number;
+  reason: string;
+  adminUser: string;
+  createdAt: string;
+}
+
+export async function fetchPoints(openid: string): Promise<ApiResponse<{ points: number }>> {
+  return request(`/api/points/${openid}`);
+}
+
+export async function fetchPointsLog(openid: string, page?: number): Promise<ApiResponse<{ list: PointsLogEntry[] }>> {
+  return request(`/api/points/${openid}/log?page=${page || 1}`);
+}
+
+export async function addPoints(openid: string, amount: number, reason: string, adminUser: string): Promise<ApiResponse<{ oldPoints: number; newPoints: number }>> {
+  return request(`/api/points/${openid}/add`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ amount, reason, adminUser }),
+  });
+}
+
+export async function setPoints(openid: string, points: number, reason: string, adminUser: string): Promise<ApiResponse<{ oldPoints: number; newPoints: number }>> {
+  return request(`/api/points/${openid}/set`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ points, reason, adminUser }),
+  });
+}
+
 // ── Payment ─────────────────────────────────────────────────────
 
 export async function fetchExchangeRate(): Promise<ApiResponse<{ rate: number; mock: boolean }>> {

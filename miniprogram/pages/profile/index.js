@@ -8,6 +8,7 @@ Page({
     editNickname: '',
     saving: false,
     loginReady: false,
+    beastEnergy: 0,
     pendingPaymentCount: 0,
     shippedCount: 0,
     receivedCount: 0,
@@ -41,6 +42,7 @@ Page({
       if (profile) this._applyProfile(profile);
     }.bind(this));
     this._loadOrderCounts();
+    this._loadBeastEnergy();
   },
 
   onHide: function () {
@@ -129,6 +131,13 @@ Page({
     }).catch(function () {
       that.setData({ saving: false });
       wx.showToast({ title: '保存失败', icon: 'none' });
+    });
+  },
+
+  _loadBeastEnergy: function () {
+    var that = this;
+    cloudData.getMyPoints().then(function (points) {
+      that.setData({ beastEnergy: points || 0 });
     });
   },
 
