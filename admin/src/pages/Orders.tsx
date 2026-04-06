@@ -335,7 +335,7 @@ export default function Orders() {
           onClose={() => { setDetailOrder(null); setDetailLoading(false); }}
           onStatusChange={handleStatusChange}
           onShip={(id) => { setShippingOrderId(id); }}
-          onRefresh={(id) => { openDetail(id); loadOrders(); }}
+          onRefresh={(id) => { openDetail(id); softRefresh(); }}
         />
       )}
     </div>
