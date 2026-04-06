@@ -80,6 +80,8 @@ exports.main = async (event, context) => {
         return await payWithPoints(data, wxContext.OPENID);
 
       // ── Scheduled / maintenance actions ────────────────────────
+      case 'refundPointsOrder':
+        return await refundPointsOrder(data);
       case 'autoCloseExpiredOrders':
         return await autoCloseExpiredOrders(data);
 
@@ -958,6 +960,51 @@ async function payWithPoints(data, openid) {
   await deductStock(data.orderId);
 
   return ok({ paid: true, pointsUsed: pointsNeeded, remainingPoints: newPoints });
+}
+
+// ── Refund Points Order (admin) ─────────────────────────────────
+
+async function refundPointsOrder(data) {
+  if (!data || !data.orderId) return fail('Missing orderId');
+
+  var order = (await db.collection(COLLECTION).doc(data.orderId).get()).data;
+  if (!order) return fail('Order not found');
+  if (order.paymentMethod !== 'points') return fail('Not a points payment order');
+  if (order.status === 'refunded') return fail('Already refunded');
+
+  var refundPoints = Math.ceil(order.totalAmount || 0);
+  if (refundPoints <= 0) return fail('Invalid refund amount');
+
+  var userOpenid = order._openid;
+  var userRes = await db.collection('users').where({ _openid: userOpenid }).limit(1).get();
+  var user = (userRes.data || [])[0];
+  if (!user) return fail('User not found');
+
+  var currentPoints = user.points || 0;
+  var newPoints = currentPoints + refundPoints;
+
+  await db.collection('users').doc(user._id).update({
+    data: { points: newPoints },
+  });
+
+  await db.collection(POINTS_LOG).add({
+    data: {
+      _openid: userOpenid,
+      type: 'refund',
+      amount: refundPoints,
+      oldPoints: currentPoints,
+      newPoints: newPoints,
+      reason: '退款 订单' + (order.orderNo || data.orderId),
+      adminUser: data.adminUser || 'system',
+      createdAt: db.serverDate(),
+    },
+  });
+
+  await db.collection(COLLECTION).doc(data.orderId).update({
+    data: { status: 'refunded', statusLabel: '已退款' },
+  });
+
+  return ok({ refunded: true, refundPoints: refundPoints, newPoints: newPoints });
 }
 
 // ── Helpers ─────────────────────────────────────────────────────

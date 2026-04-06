@@ -1127,6 +1127,19 @@ app.post('/api/payment/refund', async (req, res) => {
   }
 });
 
+app.post('/api/payment/refund-points', async (req, res) => {
+  try {
+    const result = await callCloudFunction('orderApi', {
+      action: 'refundPointsOrder',
+      data: { orderId: req.body.orderId, adminUser: req.body.adminUser || 'admin' },
+    });
+    res.json(result);
+  } catch (err) {
+    console.error('[POST /api/payment/refund-points]', err.message);
+    res.status(500).json({ success: false, errMsg: err.message });
+  }
+});
+
 app.post('/api/payment/webhook', async (req, res) => {
   try {
     const result = await callPaymentApi({

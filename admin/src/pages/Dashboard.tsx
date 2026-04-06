@@ -44,12 +44,29 @@ export default function Dashboard() {
   const topProducts = dashData?.topProducts ?? [];
   const recentOrders = stats?.recentOrders ?? [];
 
+  const netCash = stats ? stats.cashRevenue - stats.refundedCash : 0;
+  const netPoints = stats ? stats.pointsRevenue - stats.refundedPoints : 0;
+
   const statCards = [
     {
-      label: '总收入',
-      value: stats ? `$${stats.totalRevenue.toLocaleString('en-AU', { minimumFractionDigits: 2 })}` : '—',
-      sub: stats && stats.todayRevenue > 0 ? `今日 +$${stats.todayRevenue.toFixed(2)}` : undefined,
+      label: '现金收入 (AUD)',
+      value: stats ? `$${netCash.toLocaleString('en-AU', { minimumFractionDigits: 2 })}` : '—',
+      sub: stats ? [
+        stats.todayCash > 0 ? `今日 +$${stats.todayCash.toFixed(2)}` : null,
+        stats.refundedCash > 0 ? `已退 $${stats.refundedCash.toFixed(2)}` : null,
+      ].filter(Boolean).join('  ') || undefined : undefined,
       icon: <DollarSign size={20} strokeWidth={1.5} />,
+      subColor: stats && stats.refundedCash > 0 ? 'mixed' as const : 'green' as const,
+    },
+    {
+      label: '能量收入',
+      value: stats ? `⚡${Math.round(netPoints)}` : '—',
+      sub: stats ? [
+        stats.todayPoints > 0 ? `今日 +${Math.round(stats.todayPoints)}` : null,
+        stats.refundedPoints > 0 ? `已退 ${Math.round(stats.refundedPoints)}` : null,
+      ].filter(Boolean).join('  ') || undefined : undefined,
+      icon: <Zap size={20} strokeWidth={1.5} />,
+      subColor: 'amber' as const,
     },
     {
       label: '总订单数',
@@ -61,13 +78,6 @@ export default function Dashboard() {
       label: '商品总数',
       value: stats ? String(stats.productCount) : '—',
       icon: <Package size={20} strokeWidth={1.5} />,
-    },
-    {
-      label: '客单价',
-      value: stats && stats.orderCount > 0 && stats.totalRevenue > 0
-        ? `$${(stats.totalRevenue / stats.orderCount).toFixed(2)}`
-        : '—',
-      icon: <TrendingUp size={20} strokeWidth={1.5} />,
     },
   ];
 
@@ -87,20 +97,24 @@ export default function Dashboard() {
 
       {/* Stats Grid */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-        {statCards.map((stat, index) => (
-          <div key={index} className="bg-white p-6 border border-gray-200 flex items-center gap-4">
-            <div className="w-12 h-12 flex items-center justify-center bg-gray-100 text-black">
-              {stat.icon}
+        {statCards.map((stat, index) => {
+          const sc = 'subColor' in stat ? stat.subColor : 'green';
+          const subCls = sc === 'amber' ? 'text-amber-600' : sc === 'mixed' ? 'text-gray-500' : 'text-green-600';
+          return (
+            <div key={index} className="bg-white p-6 border border-gray-200 flex items-center gap-4">
+              <div className="w-12 h-12 flex items-center justify-center bg-gray-100 text-black">
+                {stat.icon}
+              </div>
+              <div>
+                <p className="text-[10px] text-gray-500 font-bold uppercase tracking-widest mb-1">{stat.label}</p>
+                <h3 className="text-xl font-bold text-black">{stat.value}</h3>
+                {stat.sub && (
+                  <p className={`text-[10px] font-bold mt-0.5 ${subCls}`}>{stat.sub}</p>
+                )}
+              </div>
             </div>
-            <div>
-              <p className="text-[10px] text-gray-500 font-bold uppercase tracking-widest mb-1">{stat.label}</p>
-              <h3 className="text-xl font-bold text-black">{stat.value}</h3>
-              {stat.sub && (
-                <p className="text-[10px] text-green-600 font-bold mt-0.5">{stat.sub}</p>
-              )}
-            </div>
-          </div>
-        ))}
+          );
+        })}
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">

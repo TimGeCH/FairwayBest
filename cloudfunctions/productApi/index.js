@@ -465,8 +465,12 @@ async function getStats() {
   const productCount = await db.collection(COLLECTION).count();
 
   var orderCount = 0;
-  var totalRevenue = 0;
-  var todayRevenue = 0;
+  var cashRevenue = 0;
+  var pointsRevenue = 0;
+  var refundedCash = 0;
+  var refundedPoints = 0;
+  var todayCash = 0;
+  var todayPoints = 0;
   var todayOrders = 0;
   var recentOrders = [];
 
@@ -475,25 +479,27 @@ async function getStats() {
     orderCount = oc.total;
   } catch (e) {}
 
-  var paidStatuses = ['paid', 'shipped', 'received', 'reviewed'];
+  var activeStatuses = ['paid', 'shipped', 'received', 'reviewed'];
+  var MAX_LIMIT = 100;
 
   try {
-    var MAX_LIMIT = 100;
-    var paidCount = await db.collection('orders')
-      .where({ status: _.in(paidStatuses) })
+    var activeCount = await db.collection('orders')
+      .where({ status: _.in(activeStatuses) })
       .count();
-    var total = paidCount.total;
-    var batchTimes = Math.ceil(total / MAX_LIMIT);
-
-    for (var i = 0; i < batchTimes; i++) {
+    var batches = Math.ceil(activeCount.total / MAX_LIMIT);
+    for (var i = 0; i < batches; i++) {
       var batch = await db.collection('orders')
-        .where({ status: _.in(paidStatuses) })
-        .skip(i * MAX_LIMIT)
-        .limit(MAX_LIMIT)
-        .field({ totalAmount: true, createdAt: true, paymentMethod: true })
+        .where({ status: _.in(activeStatuses) })
+        .skip(i * MAX_LIMIT).limit(MAX_LIMIT)
+        .field({ totalAmount: true, paymentMethod: true })
         .get();
       for (var j = 0; j < batch.data.length; j++) {
-        totalRevenue += (batch.data[j].totalAmount || 0);
+        var amt = batch.data[j].totalAmount || 0;
+        if (batch.data[j].paymentMethod === 'points') {
+          pointsRevenue += amt;
+        } else {
+          cashRevenue += amt;
+        }
       }
     }
   } catch (e) {
@@ -501,15 +507,42 @@ async function getStats() {
   }
 
   try {
+    var refundCount = await db.collection('orders')
+      .where({ status: 'refunded' })
+      .count();
+    var rBatches = Math.ceil(refundCount.total / MAX_LIMIT);
+    for (var ri = 0; ri < rBatches; ri++) {
+      var rBatch = await db.collection('orders')
+        .where({ status: 'refunded' })
+        .skip(ri * MAX_LIMIT).limit(MAX_LIMIT)
+        .field({ totalAmount: true, paymentMethod: true })
+        .get();
+      for (var rj = 0; rj < rBatch.data.length; rj++) {
+        var rAmt = rBatch.data[rj].totalAmount || 0;
+        if (rBatch.data[rj].paymentMethod === 'points') {
+          refundedPoints += rAmt;
+        } else {
+          refundedCash += rAmt;
+        }
+      }
+    }
+  } catch (e) {}
+
+  try {
     var now = new Date();
     var todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
     var todayPaid = await db.collection('orders')
-      .where({ status: _.in(paidStatuses), createdAt: _.gte(todayStart) })
-      .field({ totalAmount: true })
+      .where({ status: _.in(activeStatuses), createdAt: _.gte(todayStart) })
+      .field({ totalAmount: true, paymentMethod: true })
       .get();
     todayOrders = todayPaid.data.length;
     for (var k = 0; k < todayPaid.data.length; k++) {
-      todayRevenue += (todayPaid.data[k].totalAmount || 0);
+      var tAmt = todayPaid.data[k].totalAmount || 0;
+      if (todayPaid.data[k].paymentMethod === 'points') {
+        todayPoints += tAmt;
+      } else {
+        todayCash += tAmt;
+      }
     }
   } catch (e) {}
 
@@ -526,11 +559,17 @@ async function getStats() {
     recentOrders = recent.data;
   } catch (e) {}
 
+  var r = function (v) { return Math.round(v * 100) / 100; };
   return ok({
     productCount: productCount.total,
     orderCount: orderCount,
-    totalRevenue: Math.round(totalRevenue * 100) / 100,
-    todayRevenue: Math.round(todayRevenue * 100) / 100,
+    cashRevenue: r(cashRevenue),
+    pointsRevenue: r(pointsRevenue),
+    refundedCash: r(refundedCash),
+    refundedPoints: r(refundedPoints),
+    totalRevenue: r(cashRevenue + pointsRevenue),
+    todayCash: r(todayCash),
+    todayPoints: r(todayPoints),
     todayOrders: todayOrders,
     recentOrders: recentOrders,
   });

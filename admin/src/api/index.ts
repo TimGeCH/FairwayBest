@@ -84,7 +84,12 @@ export interface StatsData {
   productCount: number;
   orderCount: number;
   totalRevenue: number;
-  todayRevenue: number;
+  cashRevenue: number;
+  pointsRevenue: number;
+  refundedCash: number;
+  refundedPoints: number;
+  todayCash: number;
+  todayPoints: number;
   todayOrders: number;
   recentOrders: Order[];
 }
@@ -480,6 +485,14 @@ export async function mockConfirmPayment(orderId: string): Promise<ApiResponse<{
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ orderId }),
+  });
+}
+
+export async function refundPointsOrder(orderId: string, adminUser?: string): Promise<ApiResponse<{ refunded: boolean; refundPoints: number; newPoints: number }>> {
+  return request('/api/payment/refund-points', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ orderId, adminUser }),
   });
 }
 

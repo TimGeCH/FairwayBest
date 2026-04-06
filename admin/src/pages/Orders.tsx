@@ -27,6 +27,7 @@ import {
   mockConfirmPayment,
   queryOmipayStatus,
   refundOrder,
+  refundPointsOrder,
   queryRefundStatus,
   autoCloseExpiredOrders,
   type Order,
@@ -481,12 +482,22 @@ function OrderDetailModal({
 
     setRefunding(true);
     try {
-      const res = await refundOrder(order._id);
-      if (res.success) {
-        showToast('退款申请已提交');
-        onRefresh(order._id);
+      if (order.paymentMethod === 'points') {
+        const res = await refundPointsOrder(order._id);
+        if (res.success) {
+          showToast(`已退还 ${res.data.refundPoints} 点野兽能量`);
+          onRefresh(order._id);
+        } else {
+          showToast(res.errMsg || '退款失败', 'error');
+        }
       } else {
-        showToast(res.errMsg || '退款失败', 'error');
+        const res = await refundOrder(order._id);
+        if (res.success) {
+          showToast('退款申请已提交');
+          onRefresh(order._id);
+        } else {
+          showToast(res.errMsg || '退款失败', 'error');
+        }
       }
     } catch (err) {
       showToast('退款失败', 'error');
@@ -1023,14 +1034,17 @@ function OrderDetailModal({
               手动确认付款
             </button>
           )}
-          {['paid', 'shipped', 'received'].includes(order.status) && order.omipay?.orderNo && !order.omipay?.refundNo && (
+          {['paid', 'shipped', 'received'].includes(order.status) && (
+            (order.paymentMethod === 'points') ||
+            (order.omipay?.orderNo && !order.omipay?.refundNo)
+          ) && (
             <button
               onClick={handleRefund}
               disabled={refunding}
               className="flex items-center gap-2 px-5 py-2.5 border border-red-300 text-red-600 text-xs font-bold uppercase tracking-widest hover:border-red-500 transition-colors disabled:opacity-40"
             >
               <RotateCcw size={13} />
-              {refunding ? '处理中...' : '申请退款'}
+              {refunding ? '处理中...' : (order.paymentMethod === 'points' ? '退还能量' : '申请退款')}
             </button>
           )}
           {order.omipay?.refundNo && (
