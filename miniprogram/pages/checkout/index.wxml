@@ -51,15 +51,11 @@
   <view wx:if="{{deliveryMethod === 'pickup'}}" class="checkout__card">
     <view class="checkout__card-header">
       <text class="checkout__card-title">自提地址</text>
+      <text class="checkout__card-action" bindtap="onCopyPickupAddr">复制</text>
     </view>
     <view class="checkout__pickup-info">
       <text class="checkout__pickup-name">Fairway Beast 高尔夫球馆</text>
-      <view class="checkout__pickup-addr-row">
-        <text class="checkout__pickup-addr">114/16 Orion Rd, Lane Cove West, NSW 2066</text>
-        <view class="checkout__pickup-copy" bindtap="onCopyPickupAddr">
-          <text class="checkout__pickup-copy-text">复制地址</text>
-        </view>
-      </view>
+      <text class="checkout__pickup-addr">114/16 Orion Rd, Lane Cove West, NSW 2066</text>
       <text class="checkout__pickup-phone">电话：0468686091</text>
     </view>
   </view>

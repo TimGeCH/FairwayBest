@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { Plus, Edit2, Trash2, Check, X, Zap, Trash } from 'lucide-react';
+import { Plus, Edit2, Trash2, Check, X, Trash } from 'lucide-react';
 import {
   createShippingRule,
   updateShippingRule,
@@ -219,10 +219,9 @@ export default function Shipping() {
           <button
             onClick={handleBatchCreate}
             disabled={batchLoading}
-            className="flex items-center gap-2 px-4 py-2.5 border border-gray-300 text-xs font-bold uppercase tracking-widest text-gray-600 hover:bg-gray-100 transition-colors disabled:opacity-50"
+            className="px-4 py-2.5 border border-gray-300 text-xs font-bold uppercase tracking-widest text-gray-600 hover:bg-gray-100 transition-colors disabled:opacity-50"
           >
-            <Zap size={14} strokeWidth={2} />
-            {batchLoading ? '生成中...' : '一键生成全部城市 ($30)'}
+            {batchLoading ? '生成中...' : '生成模板'}
           </button>
           {rules.length > 0 && (
             <button
