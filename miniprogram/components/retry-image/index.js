@@ -1,10 +1,9 @@
 Component({
   options: {
+    virtualHost: true,
     addGlobalClass: true,
     styleIsolation: 'apply-shared',
   },
-
-  externalClasses: ['custom-class'],
 
   properties: {
     src: { type: String, value: '' },
