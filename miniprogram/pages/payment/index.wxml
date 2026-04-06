@@ -58,6 +58,14 @@
         <view class="payment__radio {{paymentMethod === 'points' ? 'payment__radio--active' : ''}}"></view>
       </view>
     </view>
+
+    <!-- Points insufficient warning -->
+    <view class="payment__points-warn" wx:if="{{paymentMethod === 'points' && pointsInsufficient}}">
+      <text class="payment__points-warn-title">⚡ 能量不足（需要 {{pointsNeeded}} 点，当前 {{beastEnergy}} 点）</text>
+      <text class="payment__points-warn-text">请联系客服充值：</text>
+      <text class="payment__points-warn-text">客服一：FairwayBeast</text>
+      <text class="payment__points-warn-text">客服二：Jfan0403</text>
+    </view>
   </view>
 
   <!-- Exchange rate hint -->
@@ -70,8 +78,8 @@
   <view class="payment__spacer"></view>
   <view class="payment__bottom">
     <view class="payment__bottom-secondary" bindtap="onBackToOrders">暂不付款</view>
-    <view class="payment__bottom-primary {{paying ? 'payment__bottom-primary--disabled' : ''}}" bindtap="onPay">
-      {{paying ? '处理中...' : (paymentMethod === 'wechat' ? '微信支付 $' + order.totalDisplay : '野兽能量支付 ' + order.totalDisplay + ' 点')}}
+    <view class="payment__bottom-primary {{paying || (paymentMethod === 'points' && pointsInsufficient) ? 'payment__bottom-primary--disabled' : ''}}" bindtap="onPay">
+      {{paying ? '处理中...' : (paymentMethod === 'wechat' ? '微信支付 $' + order.totalDisplay : (pointsInsufficient ? '能量不足' : '野兽能量支付 ' + order.totalDisplay + ' 点'))}}
     </view>
   </view>
 </view>

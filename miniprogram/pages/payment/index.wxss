@@ -250,6 +250,35 @@
 
 .payment__bottom-primary--disabled {
   opacity: 0.5;
+  background-color: #999 !important;
+}
+
+/* ── Points insufficient warning ──────────────────────────── */
+
+.payment__points-warn {
+  margin-top: 20rpx;
+  padding: 24rpx;
+  background-color: #fef3c7;
+  border: 2rpx solid #fbbf24;
+  border-radius: 8rpx;
+  display: flex;
+  flex-direction: column;
+  gap: 6rpx;
+}
+
+.payment__points-warn-title {
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-bold);
+  color: #92400e;
+  letter-spacing: var(--letter-spacing-wide);
+  margin-bottom: 8rpx;
+}
+
+.payment__points-warn-text {
+  font-size: var(--font-size-xs);
+  color: #78350f;
+  letter-spacing: var(--letter-spacing-wide);
+  line-height: 1.6;
 }
 
 /* ── Loading ─────────────────────────────────────────────── */

@@ -100,6 +100,7 @@
     <view class="profile__energy-footer">
       <text class="profile__energy-hint-title">如何获得野兽能量？</text>
       <text class="profile__energy-hint-desc">野兽能量可通过线下活动及比赛获得，1点野兽能量可对应$1的消费优惠</text>
+      <text class="profile__energy-hint-desc">野兽能量仅限个人使用，不允许转卖，提现，赠送，更多详情请联系客服</text>
     </view>
   </view>
 

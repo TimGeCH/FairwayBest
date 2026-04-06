@@ -11,6 +11,8 @@ Page({
     paymentCreated: false,
     pollCount: 0,
     beastEnergy: 0,
+    pointsInsufficient: false,
+    pointsNeeded: 0,
   },
 
   _orderId: '',
@@ -55,6 +57,7 @@ Page({
         loading: false,
       });
       that._updateEstimatedCNY();
+      that._updatePointsInsufficient();
     }).catch(function (err) {
       console.error('[payment] load order failed:', err);
       that.setData({ loading: false });
@@ -84,9 +87,17 @@ Page({
     var that = this;
     cloudData.getMyPoints().then(function (points) {
       that.setData({ beastEnergy: points || 0 });
+      that._updatePointsInsufficient();
     }).catch(function (err) {
       console.error('[payment] loadBeastEnergy failed:', err);
     });
+  },
+
+  _updatePointsInsufficient: function () {
+    var order = this.data.order;
+    if (!order) return;
+    var needed = Math.ceil(order.totalAmount || 0);
+    this.setData({ pointsInsufficient: this.data.beastEnergy < needed, pointsNeeded: needed });
   },
 
   onSelectPayment: function (e) {
@@ -101,6 +112,8 @@ Page({
       that._startWechatPay();
       return;
     }
+
+    if (that.data.pointsInsufficient) return;
 
     that._startPointsPay();
   },
