@@ -18,7 +18,38 @@ Component({
     }
   },
 
+  data: {
+    _displaySrc: '',
+  },
+
+  observers: {
+    'product.image': function (val) {
+      this._retryCount = 0;
+      this.setData({ _displaySrc: val || '' });
+    },
+  },
+
+  lifetimes: {
+    attached: function () {
+      this._retryCount = 0;
+      this.setData({ _displaySrc: this.data.product.image || '' });
+    },
+  },
+
   methods: {
+    onImgError: function () {
+      var that = this;
+      if (that._retryCount >= 3) return;
+      that._retryCount++;
+      var count = that._retryCount;
+      var src = that.data.product.image;
+      if (!src) return;
+      setTimeout(function () {
+        var sep = src.indexOf('?') === -1 ? '?' : '&';
+        that.setData({ _displaySrc: src + sep + '_retry=' + count + '_' + Date.now() });
+      }, count * 1500);
+    },
+
     onTapCard() {
       this.triggerEvent('cardtap', { product: this.data.product })
     },
