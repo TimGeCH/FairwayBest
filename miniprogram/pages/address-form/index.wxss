@@ -79,6 +79,14 @@
   color: var(--color-text-placeholder);
 }
 
+.address-form__picker--disabled {
+  opacity: 0.5;
+}
+
+.address-form__input--custom {
+  margin-top: var(--spacing-4);
+}
+
 .address-form__switch-row {
   display: flex;
   align-items: center;

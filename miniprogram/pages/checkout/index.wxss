@@ -72,23 +72,11 @@
   border-width: 10rpx;
 }
 
-.checkout__delivery-info {
-  display: flex;
-  flex-direction: column;
-  gap: var(--spacing-1);
-}
-
 .checkout__delivery-label {
   font-size: var(--font-size-sm);
   font-weight: var(--font-weight-bold);
   color: var(--color-text);
   letter-spacing: var(--letter-spacing-widest);
-}
-
-.checkout__delivery-desc {
-  font-size: var(--font-size-2xs);
-  color: var(--color-text-tertiary);
-  letter-spacing: var(--letter-spacing-wider);
 }
 
 .checkout__shipping-zone {
@@ -103,15 +91,53 @@
   letter-spacing: var(--letter-spacing-wider);
 }
 
-.checkout__pickup-notice {
-  padding: var(--spacing-8) 0;
+.checkout__pickup-info {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-2);
 }
 
-.checkout__pickup-notice-text {
+.checkout__pickup-name {
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-bold);
+  color: var(--color-text);
+  margin-bottom: var(--spacing-2);
+}
+
+.checkout__pickup-addr-row {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-6);
+}
+
+.checkout__pickup-addr {
+  flex: 1;
   font-size: var(--font-size-sm);
   color: var(--color-text-secondary);
   letter-spacing: var(--letter-spacing-wider);
   line-height: var(--line-height-relaxed);
+}
+
+.checkout__pickup-copy {
+  flex-shrink: 0;
+  padding: var(--spacing-2) var(--spacing-6);
+  border: 2rpx solid var(--color-border);
+  display: flex;
+  align-items: center;
+}
+
+.checkout__pickup-copy-text {
+  font-size: var(--font-size-2xs);
+  font-weight: var(--font-weight-bold);
+  color: var(--color-text-secondary);
+  letter-spacing: var(--letter-spacing-wider);
+}
+
+.checkout__pickup-phone {
+  font-size: var(--font-size-sm);
+  color: var(--color-text-secondary);
+  letter-spacing: var(--letter-spacing-wider);
+  margin-top: var(--spacing-2);
 }
 
 /* ---- Address ---- */

@@ -11,10 +11,7 @@
         bindtap="onDeliveryMethodChange"
       >
         <view class="checkout__delivery-radio {{deliveryMethod === 'delivery' ? 'checkout__delivery-radio--active' : ''}}"></view>
-        <view class="checkout__delivery-info">
-          <text class="checkout__delivery-label">邮寄</text>
-          <text class="checkout__delivery-desc">根据收货城市计算运费</text>
-        </view>
+        <text class="checkout__delivery-label">邮寄</text>
       </view>
       <view
         class="checkout__delivery-option {{deliveryMethod === 'pickup' ? 'checkout__delivery-option--active' : ''}}"
@@ -22,10 +19,7 @@
         bindtap="onDeliveryMethodChange"
       >
         <view class="checkout__delivery-radio {{deliveryMethod === 'pickup' ? 'checkout__delivery-radio--active' : ''}}"></view>
-        <view class="checkout__delivery-info">
-          <text class="checkout__delivery-label">自提</text>
-          <text class="checkout__delivery-desc">免运费</text>
-        </view>
+        <text class="checkout__delivery-label">自提</text>
       </view>
     </view>
   </view>
@@ -53,10 +47,20 @@
     </view>
   </view>
 
-  <!-- Pickup notice -->
+  <!-- Pickup address -->
   <view wx:if="{{deliveryMethod === 'pickup'}}" class="checkout__card">
-    <view class="checkout__pickup-notice">
-      <text class="checkout__pickup-notice-text">自提免运费，下单后请联系客服确认取货时间</text>
+    <view class="checkout__card-header">
+      <text class="checkout__card-title">自提地址</text>
+    </view>
+    <view class="checkout__pickup-info">
+      <text class="checkout__pickup-name">Fairway Beast 高尔夫球馆</text>
+      <view class="checkout__pickup-addr-row">
+        <text class="checkout__pickup-addr">114/16 Orion Rd, Lane Cove West, NSW 2066</text>
+        <view class="checkout__pickup-copy" bindtap="onCopyPickupAddr">
+          <text class="checkout__pickup-copy-text">复制地址</text>
+        </view>
+      </view>
+      <text class="checkout__pickup-phone">电话：0468686091</text>
     </view>
   </view>
 

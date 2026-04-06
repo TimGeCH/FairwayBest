@@ -6,9 +6,8 @@ function matchShippingFee(cityName, rules) {
   if (!normalized) return _defaultFee(rules);
   for (var i = 0; i < rules.length; i++) {
     if (rules[i].isDefault) continue;
-    var aliases = rules[i].aliases || [];
-    for (var j = 0; j < aliases.length; j++) {
-      if (aliases[j].toLowerCase() === normalized) return rules[i].fee;
+    if ((rules[i].zoneName || '').toLowerCase() === normalized) {
+      return rules[i].fee;
     }
   }
   return _defaultFee(rules);
@@ -99,14 +98,10 @@ Page({
       var normalized = (city || '').trim().toLowerCase();
       for (var i = 0; i < rules.length; i++) {
         if (rules[i].isDefault) continue;
-        var aliases = rules[i].aliases || [];
-        for (var j = 0; j < aliases.length; j++) {
-          if (aliases[j].toLowerCase() === normalized) {
-            zoneName = rules[i].zoneName;
-            break;
-          }
+        if ((rules[i].zoneName || '').toLowerCase() === normalized) {
+          zoneName = rules[i].zoneName;
+          break;
         }
-        if (zoneName) break;
       }
       if (!zoneName) {
         for (var k = 0; k < rules.length; k++) {
@@ -122,6 +117,15 @@ Page({
       grandTotal: grandTotal,
       grandTotalDisplay: grandTotal.toFixed(2),
       matchedZoneName: zoneName,
+    });
+  },
+
+  onCopyPickupAddr: function () {
+    wx.setClipboardData({
+      data: '114/16 Orion Rd, Lane Cove West, NSW 2066',
+      success: function () {
+        wx.showToast({ title: '地址已复制', icon: 'success' });
+      },
     });
   },
 

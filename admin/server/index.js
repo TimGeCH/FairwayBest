@@ -940,6 +940,26 @@ app.put("/api/shipping/:id", async (req, res) => {
   }
 });
 
+app.post("/api/shipping/batch-add", async (req, res) => {
+  try {
+    const result = await callShippingApi({ action: "batchAdd", data: req.body });
+    res.json(result);
+  } catch (err) {
+    console.error("[POST /api/shipping/batch-add]", err.message);
+    res.status(500).json({ success: false, errMsg: err.message });
+  }
+});
+
+app.delete("/api/shipping/all", async (req, res) => {
+  try {
+    const result = await callShippingApi({ action: "deleteAll" });
+    res.json(result);
+  } catch (err) {
+    console.error("[DELETE /api/shipping/all]", err.message);
+    res.status(500).json({ success: false, errMsg: err.message });
+  }
+});
+
 app.delete("/api/shipping/:id", async (req, res) => {
   try {
     const result = await callShippingApi({

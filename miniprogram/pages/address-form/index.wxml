@@ -15,16 +15,8 @@
         <text class="address-form__label">街道地址 / STREET ADDRESS</text>
         <textarea class="address-form__textarea" placeholder="Unit/Apt, Street number and name" value="{{formData.streetAddress}}" data-key="streetAddress" bindinput="onInput" />
       </view>
-      <view class="address-form__row">
-        <view class="address-form__field address-form__field--half">
-          <text class="address-form__label">城市 / SUBURB</text>
-          <input class="address-form__input" placeholder="Suburb or city" value="{{formData.city}}" data-key="city" bindinput="onInput" />
-        </view>
-        <view class="address-form__field address-form__field--half">
-          <text class="address-form__label">邮编 / POSTCODE</text>
-          <input class="address-form__input" type="number" placeholder="Postcode" value="{{formData.postcode}}" data-key="postcode" bindinput="onInput" maxlength="4" />
-        </view>
-      </view>
+
+      <!-- State picker -->
       <view class="address-form__field">
         <text class="address-form__label">州 / STATE</text>
         <picker mode="selector" range="{{stateList}}" value="{{statePickerIndex}}" bindchange="onStatePick">
@@ -33,6 +25,31 @@
           </view>
         </picker>
       </view>
+
+      <!-- City picker (linked to state) -->
+      <view class="address-form__row">
+        <view class="address-form__field address-form__field--half">
+          <text class="address-form__label">城市 / SUBURB</text>
+          <block wx:if="{{cityList.length > 0}}">
+            <picker mode="selector" range="{{cityList}}" value="{{cityPickerIndex}}" bindchange="onCityPick">
+              <view class="address-form__picker {{formData.city || isCustomCity ? '' : 'address-form__picker--placeholder'}}">
+                {{isCustomCity ? '其他 / Other' : (formData.city || 'Select city')}}
+              </view>
+            </picker>
+            <input wx:if="{{isCustomCity}}" class="address-form__input address-form__input--custom" placeholder="Enter suburb/city" value="{{formData.city}}" data-key="city" bindinput="onInput" />
+          </block>
+          <block wx:else>
+            <view class="address-form__picker address-form__picker--placeholder address-form__picker--disabled">
+              请先选择州 / Select state first
+            </view>
+          </block>
+        </view>
+        <view class="address-form__field address-form__field--half">
+          <text class="address-form__label">邮编 / POSTCODE</text>
+          <input class="address-form__input" type="number" placeholder="Postcode" value="{{formData.postcode}}" data-key="postcode" bindinput="onInput" maxlength="4" />
+        </view>
+      </view>
+
       <view class="address-form__switch-row">
         <text class="address-form__switch-label">设为默认收货地址</text>
         <switch class="address-form__switch" checked="{{formData.isDefault}}" bindchange="onSwitchChange" color="#000000" />

@@ -558,7 +558,7 @@ export async function deleteAdminAccount(id: string): Promise<ApiResponse<{ dele
 export interface ShippingRule {
   _id: string;
   zoneName: string;
-  aliases: string[];
+  aliases?: string[];
   fee: number;
   isDefault: boolean;
   sortOrder: number;
@@ -591,6 +591,18 @@ export async function deleteShippingRule(id: string): Promise<ApiResponse<{ dele
 
 export async function initShippingDefaults(): Promise<ApiResponse<{ message: string }>> {
   return request('/api/shipping/init-defaults', { method: 'POST' });
+}
+
+export async function batchAddShippingRules(cities: string[], fee: number): Promise<ApiResponse<{ added: number; skipped: number }>> {
+  return request('/api/shipping/batch-add', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ cities, fee }),
+  });
+}
+
+export async function deleteAllShippingRules(): Promise<ApiResponse<{ deleted: number }>> {
+  return request('/api/shipping/all', { method: 'DELETE' });
 }
 
 // ── Helpers ─────────────────────────────────────────────────────

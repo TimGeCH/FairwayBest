@@ -194,30 +194,24 @@ async function _validateShippingFee(address, clientFee) {
   var rulesRes = await db.collection('shipping_rules').orderBy('sortOrder', 'asc').limit(100).get();
   var rules = rulesRes.data || [];
 
+  if (rules.length === 0) return clientFee;
+
   var serverFee = 0;
   var matched = false;
 
   for (var i = 0; i < rules.length; i++) {
     if (rules[i].isDefault) continue;
-    var aliases = rules[i].aliases || [];
-    for (var j = 0; j < aliases.length; j++) {
-      if (aliases[j].toLowerCase() === city) {
-        serverFee = rules[i].fee;
-        matched = true;
-        break;
-      }
+    if ((rules[i].zoneName || '').toLowerCase() === city) {
+      serverFee = rules[i].fee;
+      matched = true;
+      break;
     }
-    if (matched) break;
   }
 
   if (!matched) {
     for (var k = 0; k < rules.length; k++) {
       if (rules[k].isDefault) { serverFee = rules[k].fee; break; }
     }
-  }
-
-  if (rules.length === 0) {
-    return clientFee;
   }
 
   return serverFee;

@@ -13,9 +13,11 @@ import {
   fetchCategories,
   fetchBrands,
   fetchLabels,
+  fetchShippingRules,
   type Category,
   type Brand,
   type Label,
+  type ShippingRule,
 } from '../api';
 
 async function unwrap<T>(promise: Promise<{ success: boolean; data: T; errMsg?: string }>): Promise<T> {
@@ -58,4 +60,16 @@ export function useLabels() {
   const setData = useCallback((list: Label[]) => mutate(list), [mutate]);
   const invalidate = useCallback(() => { invalidateCache(LABEL_KEY); refresh(); }, [refresh]);
   return { labels: data ?? [], loading, refresh, softRefresh, mutate: setData, invalidate };
+}
+
+// ── Shipping Rules ──────────────────────────────────────────────
+
+const SHIPPING_KEY = 'shipping_rules';
+const shippingFetcher = () => unwrap(fetchShippingRules());
+
+export function useShippingRules() {
+  const { data, loading, refresh, softRefresh, mutate } = useSWR<ShippingRule[]>(SHIPPING_KEY, shippingFetcher);
+  const setData = useCallback((list: ShippingRule[]) => mutate(list), [mutate]);
+  const invalidate = useCallback(() => { invalidateCache(SHIPPING_KEY); refresh(); }, [refresh]);
+  return { rules: data ?? [], loading, refresh, softRefresh, mutate: setData, invalidate };
 }

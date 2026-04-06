@@ -2,6 +2,57 @@ var cloudData = require('../../utils/cloud-data');
 
 var AU_STATES = ['NSW', 'VIC', 'QLD', 'SA', 'WA', 'TAS', 'NT', 'ACT'];
 
+var STATE_CITIES = {
+  NSW: [
+    'Sydney', 'Newcastle', 'Wollongong', 'Central Coast', 'Coffs Harbour',
+    'Wagga Wagga', 'Albury', 'Port Macquarie', 'Tamworth', 'Orange',
+    'Dubbo', 'Bathurst', 'Lismore', 'Maitland', 'Armidale',
+    'Broken Hill', 'Griffith', 'Queanbeyan', 'Campbelltown', 'Penrith',
+    'Parramatta', 'Blacktown', 'Liverpool', 'Hurstville', 'Bankstown',
+    'Chatswood', 'Hornsby', 'Manly', 'Bondi', 'Randwick',
+  ],
+  VIC: [
+    'Melbourne', 'Geelong', 'Ballarat', 'Bendigo', 'Shepparton',
+    'Mildura', 'Warrnambool', 'Wodonga', 'Traralgon', 'Wangaratta',
+    'Horsham', 'Sale', 'Bairnsdale', 'Swan Hill', 'Echuca',
+    'Melton', 'Sunbury', 'Frankston', 'Dandenong', 'Box Hill',
+    'Ringwood', 'Werribee', 'Cranbourne', 'Pakenham', 'Caroline Springs',
+  ],
+  QLD: [
+    'Brisbane', 'Gold Coast', 'Sunshine Coast', 'Townsville', 'Cairns',
+    'Toowoomba', 'Mackay', 'Rockhampton', 'Bundaberg', 'Hervey Bay',
+    'Gladstone', 'Mount Isa', 'Redland City', 'Logan City', 'Ipswich',
+    'Caloundra', 'Noosa', 'Maroochydore', 'Palm Beach', 'Surfers Paradise',
+  ],
+  SA: [
+    'Adelaide', 'Mount Gambier', 'Whyalla', 'Murray Bridge', 'Port Augusta',
+    'Port Lincoln', 'Port Pirie', 'Victor Harbor', 'Gawler', 'Salisbury',
+    'Elizabeth', 'Morphett Vale', 'Modbury', 'Marion', 'Unley',
+  ],
+  WA: [
+    'Perth', 'Bunbury', 'Geraldton', 'Kalgoorlie', 'Albany',
+    'Karratha', 'Broome', 'Mandurah', 'Rockingham', 'Armadale',
+    'Joondalup', 'Fremantle', 'Midland', 'Cannington', 'Morley',
+  ],
+  TAS: [
+    'Hobart', 'Launceston', 'Devonport', 'Burnie', 'Kingston',
+    'Ulverstone', 'Wynyard', 'George Town', 'Smithton', 'Queenstown',
+  ],
+  NT: [
+    'Darwin', 'Alice Springs', 'Palmerston', 'Katherine', 'Nhulunbuy',
+    'Tennant Creek', 'Jabiru', 'Humpty Doo', 'Howard Springs',
+  ],
+  ACT: [
+    'Canberra', 'Belconnen', 'Woden Valley', 'Tuggeranong', 'Gungahlin',
+    'Weston Creek', 'Molonglo Valley', 'Queanbeyan East',
+  ],
+};
+
+function getCitiesForState(state) {
+  var cities = STATE_CITIES[state] || [];
+  return cities.concat(['其他 / Other']);
+}
+
 Page({
   data: {
     isEdit: false,
@@ -9,6 +60,9 @@ Page({
     saving: false,
     stateList: AU_STATES,
     statePickerIndex: -1,
+    cityList: [],
+    cityPickerIndex: -1,
+    isCustomCity: false,
     formData: {
       name: '',
       phone: '',
@@ -26,16 +80,28 @@ Page({
         var address = JSON.parse(decodeURIComponent(options.data));
         var stateVal = address.state || address.province || '';
         var stateIdx = AU_STATES.indexOf(stateVal);
+        var cityVal = address.city || '';
+
+        var cities = stateVal ? getCitiesForState(stateVal) : [];
+        var cityIdx = cities.indexOf(cityVal);
+        var isCustom = false;
+        if (cityVal && cityIdx === -1) {
+          isCustom = true;
+          cityIdx = cities.length - 1;
+        }
 
         this.setData({
           isEdit: true,
           editId: address._id || null,
           statePickerIndex: stateIdx >= 0 ? stateIdx : -1,
+          cityList: cities,
+          cityPickerIndex: cityIdx >= 0 ? cityIdx : -1,
+          isCustomCity: isCustom,
           formData: {
             name: address.name || '',
             phone: address.phone || '',
             streetAddress: address.streetAddress || address.detail || '',
-            city: address.city || '',
+            city: cityVal,
             state: stateVal,
             postcode: address.postcode || address.district || '',
             isDefault: !!address.isDefault,
@@ -53,10 +119,36 @@ Page({
 
   onStatePick: function (e) {
     var idx = Number(e.detail.value);
+    var state = AU_STATES[idx];
+    var cities = getCitiesForState(state);
     this.setData({
       statePickerIndex: idx,
-      'formData.state': AU_STATES[idx],
+      'formData.state': state,
+      cityList: cities,
+      cityPickerIndex: -1,
+      isCustomCity: false,
+      'formData.city': '',
     });
+  },
+
+  onCityPick: function (e) {
+    var idx = Number(e.detail.value);
+    var cities = this.data.cityList;
+    var picked = cities[idx];
+
+    if (picked === '其他 / Other') {
+      this.setData({
+        cityPickerIndex: idx,
+        isCustomCity: true,
+        'formData.city': '',
+      });
+    } else {
+      this.setData({
+        cityPickerIndex: idx,
+        isCustomCity: false,
+        'formData.city': picked,
+      });
+    }
   },
 
   onSwitchChange: function (e) {

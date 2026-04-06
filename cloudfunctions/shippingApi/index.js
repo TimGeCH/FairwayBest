@@ -4,70 +4,71 @@ cloud.init({ env: cloud.DYNAMIC_CURRENT_ENV });
 const db = cloud.database();
 const COLLECTION = 'shipping_rules';
 
+const AU_STATES = ['NSW', 'VIC', 'QLD', 'SA', 'WA', 'TAS', 'NT', 'ACT'];
+
+const STATE_CITIES = {
+  NSW: [
+    'Sydney', 'Newcastle', 'Wollongong', 'Central Coast', 'Coffs Harbour',
+    'Wagga Wagga', 'Albury', 'Port Macquarie', 'Tamworth', 'Orange',
+    'Dubbo', 'Bathurst', 'Lismore', 'Maitland', 'Armidale',
+    'Broken Hill', 'Griffith', 'Queanbeyan', 'Campbelltown', 'Penrith',
+    'Parramatta', 'Blacktown', 'Liverpool', 'Hurstville', 'Bankstown',
+    'Chatswood', 'Hornsby', 'Manly', 'Bondi', 'Randwick',
+  ],
+  VIC: [
+    'Melbourne', 'Geelong', 'Ballarat', 'Bendigo', 'Shepparton',
+    'Mildura', 'Warrnambool', 'Wodonga', 'Traralgon', 'Wangaratta',
+    'Horsham', 'Sale', 'Bairnsdale', 'Swan Hill', 'Echuca',
+    'Melton', 'Sunbury', 'Frankston', 'Dandenong', 'Box Hill',
+    'Ringwood', 'Werribee', 'Cranbourne', 'Pakenham', 'Caroline Springs',
+  ],
+  QLD: [
+    'Brisbane', 'Gold Coast', 'Sunshine Coast', 'Townsville', 'Cairns',
+    'Toowoomba', 'Mackay', 'Rockhampton', 'Bundaberg', 'Hervey Bay',
+    'Gladstone', 'Mount Isa', 'Redland City', 'Logan City', 'Ipswich',
+    'Caloundra', 'Noosa', 'Maroochydore', 'Palm Beach', 'Surfers Paradise',
+  ],
+  SA: [
+    'Adelaide', 'Mount Gambier', 'Whyalla', 'Murray Bridge', 'Port Augusta',
+    'Port Lincoln', 'Port Pirie', 'Victor Harbor', 'Gawler', 'Salisbury',
+    'Elizabeth', 'Morphett Vale', 'Modbury', 'Marion', 'Unley',
+  ],
+  WA: [
+    'Perth', 'Bunbury', 'Geraldton', 'Kalgoorlie', 'Albany',
+    'Karratha', 'Broome', 'Mandurah', 'Rockingham', 'Armadale',
+    'Joondalup', 'Fremantle', 'Midland', 'Cannington', 'Morley',
+  ],
+  TAS: [
+    'Hobart', 'Launceston', 'Devonport', 'Burnie', 'Kingston',
+    'Ulverstone', 'Wynyard', 'George Town', 'Smithton', 'Queenstown',
+  ],
+  NT: [
+    'Darwin', 'Alice Springs', 'Palmerston', 'Katherine', 'Nhulunbuy',
+    'Tennant Creek', 'Jabiru', 'Humpty Doo', 'Howard Springs',
+  ],
+  ACT: [
+    'Canberra', 'Belconnen', 'Woden Valley', 'Tuggeranong', 'Gungahlin',
+    'Weston Creek', 'Molonglo Valley', 'Queanbeyan East',
+  ],
+};
+
+var ALL_CITIES = [];
+AU_STATES.forEach(function (s) {
+  (STATE_CITIES[s] || []).forEach(function (c) {
+    ALL_CITIES.push(c);
+  });
+});
+
 const DEFAULT_ZONES = [
-  {
-    zoneName: 'Sydney / 悉尼',
-    aliases: ['Sydney', '悉尼', 'SYDNEY', 'sydney', 'Sydny'],
-    fee: 15,
-    isDefault: false,
-    sortOrder: 0,
-  },
-  {
-    zoneName: 'Melbourne / 墨尔本',
-    aliases: ['Melbourne', '墨尔本', 'MELBOURNE', 'melbourne', 'Melborne'],
-    fee: 15,
-    isDefault: false,
-    sortOrder: 1,
-  },
-  {
-    zoneName: 'Brisbane / 布里斯班',
-    aliases: ['Brisbane', '布里斯班', 'BRISBANE', 'brisbane'],
-    fee: 18,
-    isDefault: false,
-    sortOrder: 2,
-  },
-  {
-    zoneName: 'Perth / 珀斯',
-    aliases: ['Perth', '珀斯', 'PERTH', 'perth'],
-    fee: 20,
-    isDefault: false,
-    sortOrder: 3,
-  },
-  {
-    zoneName: 'Adelaide / 阿德莱德',
-    aliases: ['Adelaide', '阿德莱德', 'ADELAIDE', 'adelaide'],
-    fee: 18,
-    isDefault: false,
-    sortOrder: 4,
-  },
-  {
-    zoneName: 'Canberra / 堪培拉',
-    aliases: ['Canberra', '堪培拉', 'CANBERRA', 'canberra'],
-    fee: 18,
-    isDefault: false,
-    sortOrder: 5,
-  },
-  {
-    zoneName: 'Hobart / 霍巴特',
-    aliases: ['Hobart', '霍巴特', 'HOBART', 'hobart'],
-    fee: 22,
-    isDefault: false,
-    sortOrder: 6,
-  },
-  {
-    zoneName: 'Darwin / 达尔文',
-    aliases: ['Darwin', '达尔文', 'DARWIN', 'darwin'],
-    fee: 25,
-    isDefault: false,
-    sortOrder: 7,
-  },
-  {
-    zoneName: '偏远地区 / Remote Area',
-    aliases: [],
-    fee: 30,
-    isDefault: true,
-    sortOrder: 99,
-  },
+  { zoneName: 'Sydney', fee: 15, isDefault: false, sortOrder: 0 },
+  { zoneName: 'Melbourne', fee: 15, isDefault: false, sortOrder: 1 },
+  { zoneName: 'Brisbane', fee: 18, isDefault: false, sortOrder: 2 },
+  { zoneName: 'Perth', fee: 20, isDefault: false, sortOrder: 3 },
+  { zoneName: 'Adelaide', fee: 18, isDefault: false, sortOrder: 4 },
+  { zoneName: 'Canberra', fee: 18, isDefault: false, sortOrder: 5 },
+  { zoneName: 'Hobart', fee: 22, isDefault: false, sortOrder: 6 },
+  { zoneName: 'Darwin', fee: 25, isDefault: false, sortOrder: 7 },
+  { zoneName: '偏远地区 / Remote Area', fee: 30, isDefault: true, sortOrder: 99 },
 ];
 
 exports.main = async function (event) {
@@ -78,6 +79,8 @@ exports.main = async function (event) {
     switch (action) {
       case 'getRules':
         return await getRules();
+      case 'getStateCities':
+        return { success: true, data: { states: AU_STATES, stateCities: STATE_CITIES } };
       case 'addRule':
         return await addRule(data);
       case 'updateRule':
@@ -86,6 +89,10 @@ exports.main = async function (event) {
         return await deleteRule(data);
       case 'initDefaults':
         return await initDefaults();
+      case 'batchAdd':
+        return await batchAdd(data);
+      case 'deleteAll':
+        return await deleteAll();
       default:
         return { success: false, errMsg: 'Unknown action: ' + action };
     }
@@ -106,7 +113,6 @@ async function addRule(data) {
   }
   var doc = {
     zoneName: data.zoneName,
-    aliases: Array.isArray(data.aliases) ? data.aliases : [],
     fee: Number(data.fee) || 0,
     isDefault: !!data.isDefault,
     sortOrder: Number(data.sortOrder) || 0,
@@ -122,7 +128,6 @@ async function updateRule(data) {
   }
   var update = {};
   if (data.zoneName !== undefined) update.zoneName = data.zoneName;
-  if (data.aliases !== undefined) update.aliases = data.aliases;
   if (data.fee !== undefined) update.fee = Number(data.fee) || 0;
   if (data.isDefault !== undefined) update.isDefault = !!data.isDefault;
   if (data.sortOrder !== undefined) update.sortOrder = Number(data.sortOrder) || 0;
@@ -155,4 +160,45 @@ async function initDefaults() {
   });
   await Promise.all(tasks);
   return { success: true, data: { message: 'Initialized ' + DEFAULT_ZONES.length + ' default zones' } };
+}
+
+async function batchAdd(data) {
+  var cities = Array.isArray(data.cities) ? data.cities : [];
+  var fee = Number(data.fee) || 0;
+  if (cities.length === 0) return { success: false, errMsg: 'No cities provided' };
+
+  var existingRes = await db.collection(COLLECTION).limit(500).get();
+  var existingNames = new Set((existingRes.data || []).map(function (r) { return r.zoneName.toLowerCase(); }));
+
+  var toAdd = cities.filter(function (c) { return !existingNames.has(c.toLowerCase()); });
+  var sortBase = (existingRes.data || []).length;
+
+  var tasks = toAdd.map(function (city, idx) {
+    return db.collection(COLLECTION).add({
+      data: {
+        zoneName: city,
+        fee: fee,
+        isDefault: false,
+        sortOrder: sortBase + idx,
+        createdAt: db.serverDate(),
+      },
+    });
+  });
+  await Promise.all(tasks);
+  return { success: true, data: { added: toAdd.length, skipped: cities.length - toAdd.length } };
+}
+
+async function deleteAll() {
+  var count = 0;
+  async function removeBatch() {
+    var res = await db.collection(COLLECTION).limit(20).get();
+    if (!res.data || res.data.length === 0) return;
+    for (var i = 0; i < res.data.length; i++) {
+      await db.collection(COLLECTION).doc(res.data[i]._id).remove();
+      count++;
+    }
+    if (res.data.length === 20) await removeBatch();
+  }
+  await removeBatch();
+  return { success: true, data: { deleted: count } };
 }
