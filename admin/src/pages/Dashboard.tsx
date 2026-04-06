@@ -1,5 +1,6 @@
 import { useNavigate } from 'react-router-dom';
 import { DollarSign, ShoppingBag, Users, TrendingUp } from 'lucide-react';
+import RetryImage from '../components/RetryImage';
 import { fetchStats, fetchProducts, type Product, type StatsData } from '../api';
 import { useSWR } from '../utils/cache';
 
@@ -95,7 +96,7 @@ export default function Dashboard() {
               <div key={product._id} className="flex items-center gap-4">
                 <div className="w-16 aspect-[4/5] bg-gray-100 overflow-hidden flex-shrink-0">
                   {product.imageUrl ? (
-                    <img src={product.imageUrl} alt={product.name} className="w-full h-full object-cover" />
+                    <RetryImage src={product.imageUrl} alt={product.name} className="w-full h-full object-cover" />
                   ) : (
                     <div className="w-full h-full flex items-center justify-center text-gray-300 text-xs">N/A</div>
                   )}

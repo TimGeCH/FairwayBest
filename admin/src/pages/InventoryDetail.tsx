@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { ArrowLeft, Save, Package } from 'lucide-react';
+import RetryImage from '../components/RetryImage';
 import { fetchProduct, updateProduct, type Product, type Variant } from '../api';
 import { showToast } from '../utils/toast';
 import { useSWR, invalidateByPrefix } from '../utils/cache';
@@ -192,7 +193,7 @@ export default function InventoryDetail() {
       <div className="bg-white border border-gray-200 p-6">
         <div className="flex items-start gap-5">
           {product.imageUrl ? (
-            <img src={product.imageUrl} alt="" className="w-20 h-20 object-cover bg-gray-100 flex-shrink-0" />
+            <RetryImage src={product.imageUrl} alt="" className="w-20 h-20 object-cover bg-gray-100 flex-shrink-0" />
           ) : (
             <div className="w-20 h-20 bg-gray-100 flex items-center justify-center flex-shrink-0">
               <Package size={24} strokeWidth={1} className="text-gray-300" />

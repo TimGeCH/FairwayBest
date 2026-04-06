@@ -17,6 +17,8 @@
           mode="aspectFill"
           data-src="{{item}}"
           bindtap="onPreviewImage"
+          binderror="onImgError"
+          data-index="{{index}}"
         />
       </swiper-item>
     </swiper>
@@ -27,6 +29,8 @@
       mode="aspectFill"
       data-src="{{mainImages[0]}}"
       bindtap="onPreviewImage"
+      binderror="onImgError"
+      data-index="0"
     />
 
     <!-- Dot indicators for swiper -->

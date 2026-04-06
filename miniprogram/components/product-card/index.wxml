@@ -1,10 +1,10 @@
 <view class="product-card" bindtap="onTapCard">
   <view class="product-card__image-wrapper">
-    <image
-      class="product-card__image"
+    <retry-image
       src="{{product.image}}"
       mode="aspectFill"
-      lazy-load
+      lazy-load="{{true}}"
+      class-name="product-card__image"
     />
     <view class="product-card__badges">
       <block wx:for="{{product._labelDetails}}" wx:key="name">

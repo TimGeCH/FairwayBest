@@ -95,7 +95,7 @@
     <view class="order-detail__items">
       <view wx:for="{{order.items}}" wx:key="productNumId" class="order-detail__item">
         <view class="order-detail__item-image-wrap">
-          <image class="order-detail__item-image" src="{{item.image}}" mode="aspectFill" />
+          <retry-image src="{{item.image}}" mode="aspectFill" class-name="order-detail__item-image" />
         </view>
         <view class="order-detail__item-info">
           <text class="order-detail__item-name">{{item.name}}</text>

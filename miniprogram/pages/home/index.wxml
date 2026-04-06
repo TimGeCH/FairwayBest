@@ -14,7 +14,7 @@
     >
       <swiper-item wx:for="{{carouselProducts}}" wx:key="id">
         <view class="home__slide" data-id="{{item.id}}" bindtap="onCarouselTap">
-          <image class="home__slide-image" src="{{item.image}}" mode="aspectFill" />
+          <retry-image src="{{item.image}}" mode="aspectFill" class-name="home__slide-image" />
           <view class="home__slide-overlay">
             <view class="home__slide-tag">
               <text class="home__slide-tag-text">精选</text>

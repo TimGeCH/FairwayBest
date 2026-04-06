@@ -287,4 +287,22 @@ Page({
       urls: this.data.mainImages,
     });
   },
+
+  _imgRetry: {},
+  onImgError: function (e) {
+    var that = this;
+    var idx = e.currentTarget.dataset.index;
+    if (idx === undefined) return;
+    var key = 'img_' + idx;
+    var count = (that._imgRetry[key] || 0) + 1;
+    if (count > 3) return;
+    that._imgRetry[key] = count;
+    var src = that.data.mainImages[idx];
+    if (!src) return;
+    setTimeout(function () {
+      var sep = src.indexOf('?') === -1 ? '?' : '&';
+      var path = 'mainImages[' + idx + ']';
+      that.setData({ [path]: src.split('&_retry=')[0] + sep + '_retry=' + count + '_' + Date.now() });
+    }, count * 1500);
+  },
 });

@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Plus, Edit2, Trash2, Search, ChevronLeft, ChevronRight } from 'lucide-react';
+import RetryImage from '../components/RetryImage';
 import {
   fetchProducts,
   deleteProduct,
@@ -165,7 +166,7 @@ export default function Products() {
                     <td className="p-4">
                       <div className="w-12 aspect-[4/5] bg-gray-100 overflow-hidden">
                         {product.imageUrl ? (
-                          <img src={product.imageUrl} alt={product.name} className="w-full h-full object-cover" />
+                          <RetryImage src={product.imageUrl} alt={product.name} className="w-full h-full object-cover" />
                         ) : (
                           <div className="w-full h-full flex items-center justify-center text-gray-300 text-[9px]">N/A</div>
                         )}

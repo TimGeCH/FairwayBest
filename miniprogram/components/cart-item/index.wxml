@@ -1,9 +1,9 @@
 <view class="cart-item">
-  <image
-    class="cart-item__image"
+  <retry-image
     src="{{item.image}}"
     mode="aspectFill"
-    lazy-load
+    lazy-load="{{true}}"
+    class-name="cart-item__image"
   />
 
   <view class="cart-item__info">

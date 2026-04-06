@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef, useCallback, type FormEvent, type ChangeEvent } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { Plus, Trash2, ArrowLeft, X, GripVertical, ChevronDown, ChevronRight } from 'lucide-react';
+import RetryImage from '../components/RetryImage';
 import ReactQuill from 'react-quill-new';
 import 'react-quill-new/dist/quill.snow.css';
 import {
@@ -546,7 +547,7 @@ export default function ProductForm() {
                   className={`relative group cursor-grab active:cursor-grabbing transition-opacity ${dragIndex === index ? 'opacity-50' : ''}`}
                 >
                   <div className="w-36 aspect-[4/5] bg-gray-100 border border-gray-200 overflow-hidden">
-                    <img src={item.preview} alt={`主图 ${index + 1}`} className="w-full h-full object-cover" />
+                    <RetryImage src={item.preview} alt={`主图 ${index + 1}`} className="w-full h-full object-cover" />
                   </div>
                   {/* First image badge */}
                   {index === 0 && (

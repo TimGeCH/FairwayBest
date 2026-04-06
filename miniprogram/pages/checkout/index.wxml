@@ -68,7 +68,7 @@
     <view class="checkout__items">
       <view wx:for="{{cartItems}}" wx:key="cartItemId" class="checkout__item">
         <view class="checkout__item-image-wrap">
-          <image class="checkout__item-image" src="{{item.image}}" mode="aspectFill" />
+          <retry-image src="{{item.image}}" mode="aspectFill" class-name="checkout__item-image" />
         </view>
         <view class="checkout__item-info">
           <text class="checkout__item-name">{{item.name}}</text>

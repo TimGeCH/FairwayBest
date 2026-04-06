@@ -1,4 +1,5 @@
 import { useState, useEffect, type FormEvent } from 'react';
+import RetryImage from '../components/RetryImage';
 import {
   Search,
   ShoppingCart,
@@ -482,7 +483,7 @@ function CreateOrderModal({
                   <div className="flex items-center gap-3 flex-1 min-w-0">
                     <div className="w-10 h-10 bg-gray-100 flex-shrink-0 overflow-hidden">
                       {(specProduct.imageUrl || specProduct.imageUrls?.[0]) && (
-                        <img
+                        <RetryImage
                           src={specProduct.imageUrl || specProduct.imageUrls?.[0]}
                           alt=""
                           className="w-full h-full object-cover"
@@ -599,7 +600,7 @@ function CreateOrderModal({
                         >
                           <div className="w-10 h-10 bg-gray-100 flex-shrink-0 overflow-hidden">
                             {(product.imageUrl || product.imageUrls?.[0]) && (
-                              <img
+                              <RetryImage
                                 src={product.imageUrl || product.imageUrls?.[0]}
                                 alt=""
                                 className="w-full h-full object-cover"

@@ -4,7 +4,7 @@
   <view class="favorites__list" wx:if="{{favorites.length > 0 && !loading}}">
     <view wx:for="{{favorites}}" wx:key="_id" class="favorites__card">
       <view class="favorites__card-image" bindtap="onGoDetail" data-id="{{item.productNumId}}">
-        <image class="favorites__card-img" src="{{item.image}}" mode="aspectFill" />
+        <retry-image src="{{item.image}}" mode="aspectFill" class-name="favorites__card-img" />
       </view>
       <view class="favorites__card-info">
         <view class="favorites__card-top">

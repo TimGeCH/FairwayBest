@@ -1,0 +1,12 @@
+<image
+  wx:if="{{!failed}}"
+  class="retry-image custom-class {{className}}"
+  src="{{displaySrc}}"
+  mode="{{mode}}"
+  lazy-load="{{lazyLoad}}"
+  binderror="onImgError"
+  bindload="onImgLoad"
+/>
+<view wx:else class="retry-image retry-image--placeholder custom-class {{className}}">
+  <text class="retry-image__icon">🖼</text>
+</view>
