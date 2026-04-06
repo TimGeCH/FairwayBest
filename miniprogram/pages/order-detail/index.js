@@ -13,6 +13,7 @@ Page({
     deliveryMethod: 'delivery',
     selectedAddress: null,
     savingDelivery: false,
+    deliverySaved: false,
   },
 
   _orderId: '',
@@ -26,8 +27,11 @@ Page({
     if (this.data.isPending && this.data.deliveryMethod === 'delivery') {
       var that = this;
       cloudData.getDefaultAddress().then(function (addr) {
-        if (addr && (!that.data.selectedAddress || !that.data.selectedAddress.name)) {
-          that.setData({ selectedAddress: addr });
+        if (!addr) return;
+        var prev = that.data.selectedAddress;
+        var changed = !prev || prev._id !== addr._id || prev.name !== addr.name;
+        if (changed) {
+          that.setData({ selectedAddress: addr, deliverySaved: false });
         }
       });
     }
@@ -91,6 +95,7 @@ Page({
       var isPending = order.status === 'pending_payment';
       var deliveryMethod = order.deliveryMethod || 'delivery';
       var selectedAddress = (addr.name || addr.streetAddress) ? addr : null;
+      var deliverySaved = !isPending || (selectedAddress !== null) || deliveryMethod === 'pickup';
 
       that.setData({
         order: Object.assign({}, order, {
@@ -108,6 +113,7 @@ Page({
         isPending: isPending,
         deliveryMethod: deliveryMethod,
         selectedAddress: selectedAddress,
+        deliverySaved: deliverySaved,
       });
 
       if (isPending && !selectedAddress && deliveryMethod === 'delivery') {
@@ -125,7 +131,7 @@ Page({
   onDeliveryMethodChange: function (e) {
     var method = e.currentTarget.dataset.method;
     if (method === this.data.deliveryMethod) return;
-    this.setData({ deliveryMethod: method });
+    this.setData({ deliveryMethod: method, deliverySaved: false });
   },
 
   onEditAddress: function () {
@@ -149,7 +155,7 @@ Page({
 
     cloudData.updateOrderDelivery(that._orderId, method, addressData).then(function () {
       wx.showToast({ title: '已保存', icon: 'success' });
-      that.setData({ savingDelivery: false });
+      that.setData({ savingDelivery: false, deliverySaved: true });
       that._loadOrder();
     }).catch(function (err) {
       that.setData({ savingDelivery: false });
@@ -168,6 +174,15 @@ Page({
 
   onGoPayment: function () {
     var that = this;
+    if (!that.data.deliverySaved) {
+      wx.showModal({
+        title: '提示',
+        content: '尚未保存配送信息，请确认配送信息并点击"保存配送信息"后继续',
+        showCancel: false,
+        confirmText: '我知道了',
+      });
+      return;
+    }
     if (that.data.deliveryMethod === 'delivery') {
       var addr = that.data.selectedAddress;
       if (!addr || !addr.name) {

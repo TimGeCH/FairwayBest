@@ -302,13 +302,14 @@ async function updateOrderDelivery(data, openid) {
     return fail('Only pending payment orders can be updated');
   }
 
-  var updateData = { deliveryMethod: data.deliveryMethod };
+  var addressObj = null;
+  var shippingFee = 0;
 
   if (data.deliveryMethod === 'delivery') {
     if (!data.address || !data.address.name || !data.address.phone) {
       return fail('Delivery address is required');
     }
-    updateData.address = {
+    addressObj = {
       name: String(data.address.name || ''),
       phone: String(data.address.phone || ''),
       streetAddress: String(data.address.streetAddress || ''),
@@ -319,7 +320,6 @@ async function updateOrderDelivery(data, openid) {
 
     var rules = (await db.collection('shipping_rules').orderBy('sortOrder', 'asc').limit(100).get()).data || [];
     var city = (data.address.city || '').trim().toLowerCase();
-    var shippingFee = 0;
     var matched = false;
     for (var i = 0; i < rules.length; i++) {
       if (rules[i].isDefault) continue;
@@ -334,16 +334,19 @@ async function updateOrderDelivery(data, openid) {
         if (rules[j].isDefault) { shippingFee = rules[j].fee; break; }
       }
     }
-    updateData.shippingFee = shippingFee;
-    updateData.totalAmount = (order.subtotal || 0) + shippingFee;
-  } else {
-    updateData.address = null;
-    updateData.shippingFee = 0;
-    updateData.totalAmount = order.subtotal || 0;
   }
 
-  await db.collection(COLLECTION).doc(data._id).update({ data: updateData });
-  return ok({ updated: true, shippingFee: updateData.shippingFee, totalAmount: updateData.totalAmount });
+  var totalAmount = (order.subtotal || 0) + shippingFee;
+
+  await db.collection(COLLECTION).doc(data._id).update({
+    data: {
+      deliveryMethod: data.deliveryMethod,
+      address: _.set(addressObj),
+      shippingFee: shippingFee,
+      totalAmount: totalAmount,
+    },
+  });
+  return ok({ updated: true, shippingFee: shippingFee, totalAmount: totalAmount });
 }
 
 async function reviewOrder(data, openid) {

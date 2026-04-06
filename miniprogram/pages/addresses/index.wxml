@@ -16,7 +16,7 @@
       <text class="addresses__card-detail">{{item.streetAddress || item.detail}}, {{item.city}} {{item.state || item.province}} {{item.postcode || item.district}}</text>
 
       <view class="addresses__card-actions">
-        <view class="addresses__card-default" bindtap="onSetDefault" data-id="{{item.id}}">
+        <view class="addresses__card-default" bindtap="onSetDefault" data-id="{{item._id}}">
           <view class="addresses__radio {{item.isDefault ? 'addresses__radio--active' : ''}}"></view>
           <text class="addresses__card-default-text">设为默认</text>
         </view>
@@ -25,7 +25,7 @@
             <image class="addresses__card-btn-icon" src="/assets/icons/edit.svg" />
             <text class="addresses__card-btn-text">编辑</text>
           </view>
-          <view class="addresses__card-btn" bindtap="onDelete" data-id="{{item.id}}">
+          <view class="addresses__card-btn" bindtap="onDelete" data-id="{{item._id}}">
             <image class="addresses__card-btn-icon" src="/assets/icons/trash.svg" />
             <text class="addresses__card-btn-text">删除</text>
           </view>
