@@ -292,15 +292,15 @@ async function queryPaymentStatus(data, openid) {
   if (!order) return fail('Order not found');
   if (order._openid !== openid) return fail('Permission denied');
 
-  // If mock mode or already paid locally
-  if (order.status === 'paid') {
+  // If already paid AND omipay info is already synced, no need to query again
+  if (order.status === 'paid' && (!order.omipay || order.omipay.paymentStatus === 'PAID')) {
     return ok({
       status: 'paid',
       omipay: order.omipay || null,
     });
   }
 
-  // If we have an OmiPay order, query real status
+  // Query OmiPay for real-time status (covers both pending_payment AND paid-but-not-synced)
   if (!IS_MOCK && order.omipay && order.omipay.orderNo && !order.omipay.orderNo.startsWith('MOCK')) {
     var signParams = generateSign(OMIPAY_M_NUMBER, OMIPAY_SECRET_KEY);
     var params = new url.URLSearchParams({
@@ -314,23 +314,29 @@ async function queryPaymentStatus(data, openid) {
     var result = await httpGet(apiUrl);
 
     if (result.return_code === 'SUCCESS' && result.result_code === 'PAID') {
-      await updateOmipayFields(data.orderId, {
+      var omipayUpdate = {
         paymentStatus: 'PAID',
         amountCNY: result.pay_amount || 0,
         payCurrency: result.pay_currency || 'CNY',
         exchangeRate: result.exchange_rate || 0,
         payTime: result.pay_time || '',
         orderTime: result.order_time || '',
-      });
-      await db.collection('orders').doc(data.orderId).update({
-        data: {
-          status: 'paid',
-          statusLabel: '已付款',
-          paidAt: db.serverDate(),
-          paymentMethod: 'wechat',
-        },
-      });
-      return ok({ status: 'paid', omipay: order.omipay });
+      };
+      await updateOmipayFields(data.orderId, omipayUpdate);
+
+      if (order.status !== 'paid') {
+        await db.collection('orders').doc(data.orderId).update({
+          data: {
+            status: 'paid',
+            statusLabel: '已付款',
+            paidAt: db.serverDate(),
+            paymentMethod: 'wechat',
+          },
+        });
+      }
+
+      var updatedOmipay = Object.assign({}, order.omipay, omipayUpdate);
+      return ok({ status: 'paid', omipay: updatedOmipay });
     }
 
     return ok({

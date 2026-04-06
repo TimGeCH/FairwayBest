@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import {
   Search,
   Truck,
@@ -379,6 +379,20 @@ function OrderDetailModal({
   const [queryingRefund, setQueryingRefund] = useState(false);
   const [syncingPayment, setSyncingPayment] = useState(false);
   const [copiedOpenid, setCopiedOpenid] = useState(false);
+  const autoSyncedRef = useRef('');
+
+  useEffect(() => {
+    if (
+      order &&
+      order.status === 'pending_payment' &&
+      order.omipay?.orderNo &&
+      !order.omipay.orderNo.startsWith('MOCK') &&
+      autoSyncedRef.current !== order._id
+    ) {
+      autoSyncedRef.current = order._id;
+      handleSyncPayment();
+    }
+  }, [order?._id, order?.status]);
 
   function copyOpenid() {
     if (!order) return;
