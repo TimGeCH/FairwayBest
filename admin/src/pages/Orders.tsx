@@ -426,8 +426,10 @@ function OrderDetailModal({
 
   function handlePrint() {
     if (!order) return;
-    const addr = order.address || { name: '', phone: '', province: '', city: '', district: '', detail: '' };
-    const fullAddress = `${addr.province} ${addr.city} ${addr.district} ${addr.detail}`.trim();
+    const addr = order.address || { name: '', phone: '' };
+    const fullAddress = (addr.streetAddress || addr.detail)
+      ? `${addr.streetAddress || addr.detail || ''}, ${addr.city || ''} ${addr.state || addr.province || ''} ${addr.postcode || addr.district || ''}`.trim()
+      : `${addr.province || ''} ${addr.city || ''} ${addr.district || ''} ${addr.detail || ''}`.trim();
     const isAdmin = order.createdBy === 'admin';
     const now = new Date();
     const printTime = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
@@ -639,8 +641,10 @@ function OrderDetailModal({
 
   if (!order) return null;
 
-  const addr = order.address || { name: '', phone: '', province: '', city: '', district: '', detail: '' };
-  const fullAddress = `${addr.province} ${addr.city} ${addr.district} ${addr.detail}`.trim();
+  const addr = order.address || { name: '', phone: '' };
+  const fullAddress = (addr.streetAddress || addr.detail)
+    ? `${addr.streetAddress || addr.detail || ''}, ${addr.city || ''} ${addr.state || addr.province || ''} ${addr.postcode || addr.district || ''}`.trim()
+    : `${addr.province || ''} ${addr.city || ''} ${addr.district || ''} ${addr.detail || ''}`.trim();
 
   return (
     <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50">

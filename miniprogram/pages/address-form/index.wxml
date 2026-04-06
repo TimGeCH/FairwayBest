@@ -4,30 +4,34 @@
   <view class="address-form__body">
     <view class="address-form__card">
       <view class="address-form__field">
-        <text class="address-form__label">收货人</text>
-        <input class="address-form__input" placeholder="名字" value="{{formData.name}}" data-key="name" bindinput="onInput" />
+        <text class="address-form__label">收货人 / NAME</text>
+        <input class="address-form__input" placeholder="Full name" value="{{formData.name}}" data-key="name" bindinput="onInput" />
       </view>
       <view class="address-form__field">
-        <text class="address-form__label">手机号码</text>
-        <input class="address-form__input" type="number" placeholder="手机号" value="{{formData.phone}}" data-key="phone" bindinput="onInput" />
+        <text class="address-form__label">手机号码 / PHONE</text>
+        <input class="address-form__input" type="number" placeholder="Phone number" value="{{formData.phone}}" data-key="phone" bindinput="onInput" />
+      </view>
+      <view class="address-form__field">
+        <text class="address-form__label">街道地址 / STREET ADDRESS</text>
+        <textarea class="address-form__textarea" placeholder="Unit/Apt, Street number and name" value="{{formData.streetAddress}}" data-key="streetAddress" bindinput="onInput" />
       </view>
       <view class="address-form__row">
-        <view class="address-form__field address-form__field--third">
-          <text class="address-form__label">省份</text>
-          <input class="address-form__input" placeholder="省份" value="{{formData.province}}" data-key="province" bindinput="onInput" />
+        <view class="address-form__field address-form__field--half">
+          <text class="address-form__label">城市 / SUBURB</text>
+          <input class="address-form__input" placeholder="Suburb or city" value="{{formData.city}}" data-key="city" bindinput="onInput" />
         </view>
-        <view class="address-form__field address-form__field--third">
-          <text class="address-form__label">城市</text>
-          <input class="address-form__input" placeholder="城市" value="{{formData.city}}" data-key="city" bindinput="onInput" />
-        </view>
-        <view class="address-form__field address-form__field--third">
-          <text class="address-form__label">区县</text>
-          <input class="address-form__input" placeholder="区县" value="{{formData.district}}" data-key="district" bindinput="onInput" />
+        <view class="address-form__field address-form__field--half">
+          <text class="address-form__label">邮编 / POSTCODE</text>
+          <input class="address-form__input" type="number" placeholder="Postcode" value="{{formData.postcode}}" data-key="postcode" bindinput="onInput" maxlength="4" />
         </view>
       </view>
       <view class="address-form__field">
-        <text class="address-form__label">详细地址</text>
-        <textarea class="address-form__textarea" placeholder="小区楼栋/乡村名称" value="{{formData.detail}}" data-key="detail" bindinput="onInput" />
+        <text class="address-form__label">州 / STATE</text>
+        <picker mode="selector" range="{{stateList}}" value="{{statePickerIndex}}" bindchange="onStatePick">
+          <view class="address-form__picker {{formData.state ? '' : 'address-form__picker--placeholder'}}">
+            {{formData.state || 'Select state'}}
+          </view>
+        </picker>
       </view>
       <view class="address-form__switch-row">
         <text class="address-form__switch-label">设为默认收货地址</text>

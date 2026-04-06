@@ -109,7 +109,13 @@ async function createOrder(data, openid) {
   if (!Array.isArray(data.items) || data.items.length === 0) {
     return fail('Order must have at least one item');
   }
-  if (!data.address || !data.address.name) {
+
+  var deliveryMethod = data.deliveryMethod || 'delivery';
+  if (deliveryMethod !== 'delivery' && deliveryMethod !== 'pickup') {
+    return fail('Invalid delivery method');
+  }
+
+  if (deliveryMethod === 'delivery' && (!data.address || !data.address.name)) {
     return fail('Delivery address is required');
   }
 
@@ -132,11 +138,25 @@ async function createOrder(data, openid) {
   var subtotal = items.reduce(function (sum, i) {
     return sum + i.price * i.quantity;
   }, 0);
-  var shippingFee = Number(data.shippingFee) || 0;
+
+  var shippingFee = 0;
+  if (deliveryMethod === 'delivery') {
+    shippingFee = await _validateShippingFee(data.address, Number(data.shippingFee) || 0);
+  }
+
   var totalAmount = subtotal + shippingFee;
 
   var now = db.serverDate();
   var orderNo = generateOrderNo();
+
+  var addressDoc = deliveryMethod === 'delivery' ? {
+    name: String(data.address.name || ''),
+    phone: String(data.address.phone || ''),
+    streetAddress: String(data.address.streetAddress || data.address.detail || ''),
+    city: String(data.address.city || ''),
+    state: String(data.address.state || data.address.province || ''),
+    postcode: String(data.address.postcode || data.address.district || ''),
+  } : null;
 
   var doc = {
     _openid: openid,
@@ -147,14 +167,8 @@ async function createOrder(data, openid) {
     subtotal: subtotal,
     shippingFee: shippingFee,
     totalAmount: totalAmount,
-    address: {
-      name: String(data.address.name || ''),
-      phone: String(data.address.phone || ''),
-      province: String(data.address.province || ''),
-      city: String(data.address.city || ''),
-      district: String(data.address.district || ''),
-      detail: String(data.address.detail || ''),
-    },
+    deliveryMethod: deliveryMethod,
+    address: addressDoc,
     paymentMethod: data.paymentMethod || 'wechat',
     remark: data.remark || '',
     adminNote: '',
@@ -173,6 +187,40 @@ async function createOrder(data, openid) {
 
   var res = await db.collection(COLLECTION).add({ data: doc });
   return ok({ _id: res._id, orderNo: orderNo });
+}
+
+async function _validateShippingFee(address, clientFee) {
+  var city = (address && address.city) ? address.city.trim().toLowerCase() : '';
+  var rulesRes = await db.collection('shipping_rules').orderBy('sortOrder', 'asc').limit(100).get();
+  var rules = rulesRes.data || [];
+
+  var serverFee = 0;
+  var matched = false;
+
+  for (var i = 0; i < rules.length; i++) {
+    if (rules[i].isDefault) continue;
+    var aliases = rules[i].aliases || [];
+    for (var j = 0; j < aliases.length; j++) {
+      if (aliases[j].toLowerCase() === city) {
+        serverFee = rules[i].fee;
+        matched = true;
+        break;
+      }
+    }
+    if (matched) break;
+  }
+
+  if (!matched) {
+    for (var k = 0; k < rules.length; k++) {
+      if (rules[k].isDefault) { serverFee = rules[k].fee; break; }
+    }
+  }
+
+  if (rules.length === 0) {
+    return clientFee;
+  }
+
+  return serverFee;
 }
 
 async function getMyOrders(data, openid) {

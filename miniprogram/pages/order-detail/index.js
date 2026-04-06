@@ -41,8 +41,14 @@ Page({
         }
       }
       var addr = order.address || {};
-      var addressStr = (addr.province || '') + ' ' + (addr.city || '') + ' ' +
-        (addr.district || '') + ' ' + (addr.detail || '');
+      var addressStr = '';
+      if (addr.streetAddress || addr.state) {
+        addressStr = (addr.streetAddress || '') + ', ' +
+          (addr.city || '') + ' ' + (addr.state || '') + ' ' + (addr.postcode || '');
+      } else {
+        addressStr = (addr.province || '') + ' ' + (addr.city || '') + ' ' +
+          (addr.district || '') + ' ' + (addr.detail || '');
+      }
 
       var omipayDisplay = null;
       if (order.omipay && order.omipay.paymentStatus === 'PAID') {

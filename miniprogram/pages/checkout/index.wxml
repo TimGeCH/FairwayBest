@@ -1,6 +1,37 @@
 <view class="checkout">
-  <!-- Address -->
-  <view class="checkout__card checkout__address" bindtap="onEditAddress">
+  <!-- Delivery Method -->
+  <view class="checkout__card">
+    <view class="checkout__card-header">
+      <text class="checkout__card-title">配送方式</text>
+    </view>
+    <view class="checkout__delivery-options">
+      <view
+        class="checkout__delivery-option {{deliveryMethod === 'delivery' ? 'checkout__delivery-option--active' : ''}}"
+        data-method="delivery"
+        bindtap="onDeliveryMethodChange"
+      >
+        <view class="checkout__delivery-radio {{deliveryMethod === 'delivery' ? 'checkout__delivery-radio--active' : ''}}"></view>
+        <view class="checkout__delivery-info">
+          <text class="checkout__delivery-label">邮寄</text>
+          <text class="checkout__delivery-desc">根据收货城市计算运费</text>
+        </view>
+      </view>
+      <view
+        class="checkout__delivery-option {{deliveryMethod === 'pickup' ? 'checkout__delivery-option--active' : ''}}"
+        data-method="pickup"
+        bindtap="onDeliveryMethodChange"
+      >
+        <view class="checkout__delivery-radio {{deliveryMethod === 'pickup' ? 'checkout__delivery-radio--active' : ''}}"></view>
+        <view class="checkout__delivery-info">
+          <text class="checkout__delivery-label">自提</text>
+          <text class="checkout__delivery-desc">免运费</text>
+        </view>
+      </view>
+    </view>
+  </view>
+
+  <!-- Address (only for delivery) -->
+  <view wx:if="{{deliveryMethod === 'delivery'}}" class="checkout__card checkout__address" bindtap="onEditAddress">
     <view class="checkout__card-header">
       <text class="checkout__card-title">收货地址</text>
       <text class="checkout__card-action">编辑</text>
@@ -8,8 +39,8 @@
     <block wx:if="{{address}}">
       <view class="checkout__address-body">
         <text class="checkout__address-name">{{address.name}}  {{address.phone}}</text>
-        <text class="checkout__address-line">{{address.province}} {{address.city}} {{address.district}}</text>
-        <text class="checkout__address-line">{{address.detail}}</text>
+        <text class="checkout__address-line">{{address.streetAddress || address.detail}}</text>
+        <text class="checkout__address-line">{{address.city}} {{address.state || address.province}} {{address.postcode || address.district}}</text>
       </view>
     </block>
     <block wx:else>
@@ -17,6 +48,16 @@
         <text class="checkout__address-empty-text">请添加收货地址</text>
       </view>
     </block>
+    <view wx:if="{{matchedZoneName && address}}" class="checkout__shipping-zone">
+      <text class="checkout__shipping-zone-text">运费区域：{{matchedZoneName}} — ${{shippingFeeDisplay}}</text>
+    </view>
+  </view>
+
+  <!-- Pickup notice -->
+  <view wx:if="{{deliveryMethod === 'pickup'}}" class="checkout__card">
+    <view class="checkout__pickup-notice">
+      <text class="checkout__pickup-notice-text">自提免运费，下单后请联系客服确认取货时间</text>
+    </view>
   </view>
 
   <!-- Order items -->
@@ -45,7 +86,7 @@
       </view>
       <view class="checkout__summary-row">
         <text class="checkout__summary-label">运费</text>
-        <text class="checkout__summary-value">${{shippingFeeDisplay}}</text>
+        <text class="checkout__summary-value">{{deliveryMethod === 'pickup' ? '免运费' : '$' + shippingFeeDisplay}}</text>
       </view>
       <view class="checkout__summary-total">
         <text class="checkout__summary-total-label">总计</text>

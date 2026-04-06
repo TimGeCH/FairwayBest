@@ -1,17 +1,21 @@
 var cloudData = require('../../utils/cloud-data');
 
+var AU_STATES = ['NSW', 'VIC', 'QLD', 'SA', 'WA', 'TAS', 'NT', 'ACT'];
+
 Page({
   data: {
     isEdit: false,
     editId: null,
     saving: false,
+    stateList: AU_STATES,
+    statePickerIndex: -1,
     formData: {
       name: '',
       phone: '',
-      province: '',
+      streetAddress: '',
       city: '',
-      district: '',
-      detail: '',
+      state: '',
+      postcode: '',
       isDefault: false,
     },
   },
@@ -20,16 +24,20 @@ Page({
     if (options && options.data) {
       try {
         var address = JSON.parse(decodeURIComponent(options.data));
+        var stateVal = address.state || address.province || '';
+        var stateIdx = AU_STATES.indexOf(stateVal);
+
         this.setData({
           isEdit: true,
           editId: address._id || null,
+          statePickerIndex: stateIdx >= 0 ? stateIdx : -1,
           formData: {
             name: address.name || '',
             phone: address.phone || '',
-            province: address.province || '',
+            streetAddress: address.streetAddress || address.detail || '',
             city: address.city || '',
-            district: address.district || '',
-            detail: address.detail || '',
+            state: stateVal,
+            postcode: address.postcode || address.district || '',
             isDefault: !!address.isDefault,
           },
         });
@@ -43,14 +51,42 @@ Page({
     this.setData({ ['formData.' + key]: val });
   },
 
+  onStatePick: function (e) {
+    var idx = Number(e.detail.value);
+    this.setData({
+      statePickerIndex: idx,
+      'formData.state': AU_STATES[idx],
+    });
+  },
+
   onSwitchChange: function (e) {
     this.setData({ 'formData.isDefault': e.detail.value });
   },
 
   onSave: function () {
     var d = this.data.formData;
-    if (!d.name || !d.phone || !d.province || !d.city || !d.district || !d.detail) {
-      wx.showToast({ title: '请完善地址信息', icon: 'none' });
+    if (!d.name) {
+      wx.showToast({ title: 'Please enter name', icon: 'none' });
+      return;
+    }
+    if (!d.phone) {
+      wx.showToast({ title: 'Please enter phone', icon: 'none' });
+      return;
+    }
+    if (!d.streetAddress) {
+      wx.showToast({ title: 'Please enter street address', icon: 'none' });
+      return;
+    }
+    if (!d.city) {
+      wx.showToast({ title: 'Please enter suburb/city', icon: 'none' });
+      return;
+    }
+    if (!d.state) {
+      wx.showToast({ title: 'Please select state', icon: 'none' });
+      return;
+    }
+    if (!d.postcode) {
+      wx.showToast({ title: 'Please enter postcode', icon: 'none' });
       return;
     }
     if (this.data.saving) return;
@@ -65,7 +101,6 @@ Page({
       savePromise = cloudData.addAddress(d);
     }
 
-    // If this address is set as default, update all others
     if (d.isDefault && !this.data.isEdit) {
       savePromise = savePromise.then(function (res) {
         var newId = res && res._id;

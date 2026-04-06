@@ -13,7 +13,7 @@
         </view>
       </view>
 
-      <text class="addresses__card-detail">{{item.province}} {{item.city}} {{item.district}} {{item.detail}}</text>
+      <text class="addresses__card-detail">{{item.streetAddress || item.detail}}, {{item.city}} {{item.state || item.province}} {{item.postcode || item.district}}</text>
 
       <view class="addresses__card-actions">
         <view class="addresses__card-default" bindtap="onSetDefault" data-id="{{item.id}}">

@@ -14,6 +14,7 @@ import {
   Bookmark,
   Megaphone,
   Warehouse,
+  Truck,
   CheckCircle,
   XCircle,
   LogOut,
@@ -134,6 +135,12 @@ export default function AdminLayout() {
           <NavLink to="/orders" className={topNavLinkClass}>
             <ShoppingCart size={18} strokeWidth={1.5} />
             订单管理
+          </NavLink>
+
+          {/* 运费管理 */}
+          <NavLink to="/shipping" className={topNavLinkClass}>
+            <Truck size={18} strokeWidth={1.5} />
+            运费管理
           </NavLink>
 
           {/* 客户管理 */}

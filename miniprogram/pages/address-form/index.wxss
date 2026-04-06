@@ -51,15 +51,32 @@
   flex: 1;
 }
 
+.address-form__field--half {
+  flex: 1;
+}
+
 .address-form__textarea {
   width: 100%;
   border-bottom: 2rpx solid var(--color-border);
   padding: var(--spacing-6) 0;
   font-size: var(--font-size-sm);
   color: var(--color-text);
-  min-height: 160rpx;
+  min-height: 140rpx;
   line-height: 1.5;
   box-sizing: border-box;
+}
+
+.address-form__picker {
+  border-bottom: 2rpx solid var(--color-border);
+  padding: var(--spacing-6) 0;
+  font-size: var(--font-size-sm);
+  color: var(--color-text);
+  min-height: 72rpx;
+  line-height: 1.5;
+}
+
+.address-form__picker--placeholder {
+  color: var(--color-text-placeholder);
 }
 
 .address-form__switch-row {

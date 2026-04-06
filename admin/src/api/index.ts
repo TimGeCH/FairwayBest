@@ -336,14 +336,18 @@ export interface Order {
   subtotal: number;
   shippingFee: number;
   totalAmount: number;
+  deliveryMethod?: 'delivery' | 'pickup';
   address: {
     name: string;
     phone: string;
-    province: string;
-    city: string;
-    district: string;
-    detail: string;
-  };
+    province?: string;
+    city?: string;
+    district?: string;
+    detail?: string;
+    streetAddress?: string;
+    state?: string;
+    postcode?: string;
+  } | null;
   paymentMethod: string;
   remark: string;
   adminNote: string;
@@ -547,6 +551,46 @@ export async function createAdminAccount(username: string, role: 'owner' | 'admi
 
 export async function deleteAdminAccount(id: string): Promise<ApiResponse<{ deleted: boolean }>> {
   return request(`/api/admin-accounts/${id}`, { method: 'DELETE' });
+}
+
+// ── Shipping ────────────────────────────────────────────────────
+
+export interface ShippingRule {
+  _id: string;
+  zoneName: string;
+  aliases: string[];
+  fee: number;
+  isDefault: boolean;
+  sortOrder: number;
+  createdAt?: string;
+}
+
+export async function fetchShippingRules(): Promise<ApiResponse<ShippingRule[]>> {
+  return request('/api/shipping');
+}
+
+export async function createShippingRule(data: Omit<ShippingRule, '_id' | 'createdAt'>): Promise<ApiResponse<{ _id: string }>> {
+  return request('/api/shipping', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(data),
+  });
+}
+
+export async function updateShippingRule(id: string, data: Partial<Omit<ShippingRule, '_id' | 'createdAt'>>): Promise<ApiResponse<{ updated: boolean }>> {
+  return request(`/api/shipping/${id}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(data),
+  });
+}
+
+export async function deleteShippingRule(id: string): Promise<ApiResponse<{ deleted: boolean }>> {
+  return request(`/api/shipping/${id}`, { method: 'DELETE' });
+}
+
+export async function initShippingDefaults(): Promise<ApiResponse<{ message: string }>> {
+  return request('/api/shipping/init-defaults', { method: 'POST' });
 }
 
 // ── Helpers ─────────────────────────────────────────────────────

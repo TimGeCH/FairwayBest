@@ -1,24 +1,47 @@
 var cart = require('../../utils/cart');
 var cloudData = require('../../utils/cloud-data');
 
+function matchShippingFee(cityName, rules) {
+  var normalized = (cityName || '').trim().toLowerCase();
+  if (!normalized) return _defaultFee(rules);
+  for (var i = 0; i < rules.length; i++) {
+    if (rules[i].isDefault) continue;
+    var aliases = rules[i].aliases || [];
+    for (var j = 0; j < aliases.length; j++) {
+      if (aliases[j].toLowerCase() === normalized) return rules[i].fee;
+    }
+  }
+  return _defaultFee(rules);
+}
+
+function _defaultFee(rules) {
+  for (var i = 0; i < rules.length; i++) {
+    if (rules[i].isDefault) return rules[i].fee;
+  }
+  return 0;
+}
+
 Page({
   data: {
     cartItems: [],
     totalPrice: 0,
     totalPriceDisplay: '0.00',
-    shippingFee: 15,
-    shippingFeeDisplay: '15.00',
+    shippingFee: 0,
+    shippingFeeDisplay: '0.00',
     grandTotal: 0,
     grandTotalDisplay: '0.00',
     address: null,
     remark: '',
     submitting: false,
+    deliveryMethod: 'delivery',
+    shippingRules: [],
+    shippingLoaded: false,
+    matchedZoneName: '',
   },
 
   onLoad: function () {
     var items = cart.getCart();
     var totalPrice = cart.getTotalPrice();
-    var grandTotal = totalPrice + this.data.shippingFee;
 
     var formattedItems = items.map(function (item) {
       return Object.assign({}, item, {
@@ -30,22 +53,76 @@ Page({
       cartItems: formattedItems,
       totalPrice: totalPrice,
       totalPriceDisplay: totalPrice.toFixed(2),
-      shippingFeeDisplay: this.data.shippingFee.toFixed(2),
-      grandTotal: grandTotal,
-      grandTotalDisplay: grandTotal.toFixed(2),
     });
 
     var that = this;
+
+    cloudData.getShippingRules().then(function (rules) {
+      that.setData({ shippingRules: rules || [], shippingLoaded: true });
+      that._recalcShipping();
+    }).catch(function (err) {
+      console.warn('[checkout] Failed to load shipping rules:', err);
+      that.setData({ shippingLoaded: true });
+      that._recalcShipping();
+    });
+
     cloudData.getDefaultAddress().then(function (addr) {
       that.setData({ address: addr || null });
+      that._recalcShipping();
     }).catch(function () {});
   },
 
   onShow: function () {
     var that = this;
     cloudData.getDefaultAddress().then(function (addr) {
-      if (addr) that.setData({ address: addr });
+      if (addr) {
+        that.setData({ address: addr });
+        that._recalcShipping();
+      }
     }).catch(function () {});
+  },
+
+  onDeliveryMethodChange: function (e) {
+    this.setData({ deliveryMethod: e.currentTarget.dataset.method });
+    this._recalcShipping();
+  },
+
+  _recalcShipping: function () {
+    var fee = 0;
+    var zoneName = '';
+
+    if (this.data.deliveryMethod === 'delivery') {
+      var rules = this.data.shippingRules;
+      var city = this.data.address ? this.data.address.city : '';
+      fee = matchShippingFee(city, rules);
+
+      var normalized = (city || '').trim().toLowerCase();
+      for (var i = 0; i < rules.length; i++) {
+        if (rules[i].isDefault) continue;
+        var aliases = rules[i].aliases || [];
+        for (var j = 0; j < aliases.length; j++) {
+          if (aliases[j].toLowerCase() === normalized) {
+            zoneName = rules[i].zoneName;
+            break;
+          }
+        }
+        if (zoneName) break;
+      }
+      if (!zoneName) {
+        for (var k = 0; k < rules.length; k++) {
+          if (rules[k].isDefault) { zoneName = rules[k].zoneName; break; }
+        }
+      }
+    }
+
+    var grandTotal = this.data.totalPrice + fee;
+    this.setData({
+      shippingFee: fee,
+      shippingFeeDisplay: fee.toFixed(2),
+      grandTotal: grandTotal,
+      grandTotalDisplay: grandTotal.toFixed(2),
+      matchedZoneName: zoneName,
+    });
   },
 
   onEditAddress: function () {
@@ -59,9 +136,12 @@ Page({
   onSubmitOrder: function () {
     var that = this;
     if (that.data.submitting) return;
-    if (!that.data.address || !that.data.address.name) {
-      wx.showToast({ title: '请先添加收货地址', icon: 'none' });
-      return;
+
+    if (that.data.deliveryMethod === 'delivery') {
+      if (!that.data.address || !that.data.address.name) {
+        wx.showToast({ title: '请先添加收货地址', icon: 'none' });
+        return;
+      }
     }
     if (that.data.cartItems.length === 0) {
       wx.showToast({ title: '购物车为空', icon: 'none' });
@@ -89,8 +169,9 @@ Page({
           quantity: item.quantity,
         };
       }),
-      address: that.data.address,
+      address: that.data.deliveryMethod === 'delivery' ? that.data.address : null,
       shippingFee: that.data.shippingFee,
+      deliveryMethod: that.data.deliveryMethod,
       remark: that.data.remark,
     };
 

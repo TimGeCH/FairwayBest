@@ -737,6 +737,25 @@ var mockAddress = {
   detail: '科技园南路XX号',
 };
 
+// ── SHIPPING ─────────────────────────────────────────────────────
+
+function _callShippingApi(action, data) {
+  return wx.cloud.callFunction({
+    name: 'shippingApi',
+    data: { action: action, data: data || {} },
+  }).then(function (res) {
+    var result = res.result;
+    if (!result.success) {
+      throw new Error(result.errMsg || 'Shipping API error');
+    }
+    return result.data;
+  });
+}
+
+function getShippingRules() {
+  return _callShippingApi('getRules');
+}
+
 module.exports = {
   // Auth / user
   loginUser: loginUser,
@@ -790,6 +809,9 @@ module.exports = {
   updateProduct: updateProduct,
   deleteProduct: deleteProduct,
   listProducts: listProducts,
+
+  // Shipping
+  getShippingRules: getShippingRules,
 
   // Static fallback data
   announcements: announcements,

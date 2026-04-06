@@ -891,6 +891,68 @@ app.post("/api/orders/admin-create", async (req, res) => {
   }
 });
 
+// ── Shipping API ────────────────────────────────────────────────
+
+async function callShippingApi(body) {
+  return callCloudFunction("shippingApi", body);
+}
+
+app.get("/api/shipping", async (req, res) => {
+  try {
+    const result = await callShippingApi({ action: "getRules" });
+    res.json(result);
+  } catch (err) {
+    console.error("[GET /api/shipping]", err.message);
+    res.status(500).json({ success: false, errMsg: err.message });
+  }
+});
+
+app.post("/api/shipping/init-defaults", async (req, res) => {
+  try {
+    const result = await callShippingApi({ action: "initDefaults" });
+    res.json(result);
+  } catch (err) {
+    console.error("[POST /api/shipping/init-defaults]", err.message);
+    res.status(500).json({ success: false, errMsg: err.message });
+  }
+});
+
+app.post("/api/shipping", async (req, res) => {
+  try {
+    const result = await callShippingApi({ action: "addRule", data: req.body });
+    res.json(result);
+  } catch (err) {
+    console.error("[POST /api/shipping]", err.message);
+    res.status(500).json({ success: false, errMsg: err.message });
+  }
+});
+
+app.put("/api/shipping/:id", async (req, res) => {
+  try {
+    const result = await callShippingApi({
+      action: "updateRule",
+      data: { _id: req.params.id, ...req.body },
+    });
+    res.json(result);
+  } catch (err) {
+    console.error("[PUT /api/shipping/:id]", err.message);
+    res.status(500).json({ success: false, errMsg: err.message });
+  }
+});
+
+app.delete("/api/shipping/:id", async (req, res) => {
+  try {
+    const result = await callShippingApi({
+      action: "deleteRule",
+      data: { _id: req.params.id },
+    });
+    res.json(result);
+  } catch (err) {
+    console.error("[DELETE /api/shipping/:id]", err.message);
+    res.status(500).json({ success: false, errMsg: err.message });
+  }
+});
+
 // ── Users API ───────────────────────────────────────────────────
 
 app.get("/api/users", async (req, res) => {

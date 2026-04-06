@@ -5,13 +5,20 @@
     <text class="order-detail__order-no">订单号: {{order.orderNo}}</text>
   </view>
 
-  <!-- Address -->
+  <!-- Delivery method + Address -->
   <view class="order-detail__card">
-    <view class="order-detail__card-title">收货信息</view>
-    <view class="order-detail__address">
-      <text class="order-detail__address-name">{{order.addressName}}  {{order.addressPhone}}</text>
-      <text class="order-detail__address-line">{{order.addressStr}}</text>
-    </view>
+    <view class="order-detail__card-title">{{order.deliveryMethod === 'pickup' ? '自提' : '收货信息'}}</view>
+    <block wx:if="{{order.deliveryMethod === 'pickup'}}">
+      <view class="order-detail__address">
+        <text class="order-detail__address-line">自提免运费</text>
+      </view>
+    </block>
+    <block wx:else>
+      <view class="order-detail__address">
+        <text class="order-detail__address-name">{{order.addressName}}  {{order.addressPhone}}</text>
+        <text class="order-detail__address-line">{{order.addressStr}}</text>
+      </view>
+    </block>
   </view>
 
   <!-- Shipping info (if shipped) -->
@@ -51,7 +58,7 @@
     </view>
     <view class="order-detail__price-row">
       <text class="order-detail__price-label">运费</text>
-      <text class="order-detail__price-value">${{order.shippingFeeDisplay}}</text>
+      <text class="order-detail__price-value">{{order.deliveryMethod === 'pickup' ? '免运费' : '$' + order.shippingFeeDisplay}}</text>
     </view>
     <view class="order-detail__price-total">
       <text class="order-detail__price-total-label">合计</text>
