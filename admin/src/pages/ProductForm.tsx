@@ -760,20 +760,36 @@ export default function ProductForm() {
 
           {/* ── 商品状态 ── */}
           <div className="space-y-4">
-            <label className="text-xs font-bold uppercase tracking-widest text-black">商品标记 (多选)</label>
-            <div className="flex flex-wrap gap-6">
+            <label className="text-xs font-bold uppercase tracking-widest text-black">商品标记</label>
+            <div className="flex flex-wrap items-center gap-6">
               <label className="flex items-center gap-2 cursor-pointer">
-                <input type="checkbox" checked={isNew} onChange={e => setIsNew(e.target.checked)} className="w-4 h-4 accent-black" />
+                <input
+                  type="checkbox"
+                  checked={isNew}
+                  onChange={e => {
+                    const checked = e.target.checked;
+                    setIsNew(checked);
+                    if (!checked) { setIsHot(false); setIsFeatured(false); }
+                  }}
+                  className="w-4 h-4 accent-black"
+                />
                 <span className="text-sm text-gray-700">新品上市</span>
               </label>
-              <label className="flex items-center gap-2 cursor-pointer">
-                <input type="checkbox" checked={isHot} onChange={e => setIsHot(e.target.checked)} className="w-4 h-4 accent-black" />
-                <span className="text-sm text-gray-700">热门推荐</span>
-              </label>
-              <label className="flex items-center gap-2 cursor-pointer">
-                <input type="checkbox" checked={isFeatured} onChange={e => setIsFeatured(e.target.checked)} className="w-4 h-4 accent-black" />
-                <span className="text-sm text-gray-700">精选商品</span>
-              </label>
+              {isNew && (
+                <select
+                  value={isHot ? 'hot' : isFeatured ? 'featured' : ''}
+                  onChange={e => {
+                    const v = e.target.value;
+                    setIsHot(v === 'hot');
+                    setIsFeatured(v === 'featured');
+                  }}
+                  className="px-3 py-1.5 border border-gray-200 text-sm focus:outline-none focus:border-black transition-colors bg-white"
+                >
+                  <option value="">选择分类</option>
+                  <option value="hot">热门推荐</option>
+                  <option value="featured">精选商品</option>
+                </select>
+              )}
             </div>
           </div>
 
