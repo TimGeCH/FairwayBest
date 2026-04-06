@@ -45,17 +45,17 @@
         <view class="payment__radio {{paymentMethod === 'wechat' ? 'payment__radio--active' : ''}}"></view>
       </view>
       <view
-        class="payment__method {{paymentMethod === 'aud' ? 'payment__method--active' : ''}}"
-        data-method="aud" bindtap="onSelectPayment"
+        class="payment__method {{paymentMethod === 'points' ? 'payment__method--active' : ''}}"
+        data-method="points" bindtap="onSelectPayment"
       >
-        <view class="payment__method-badge payment__method-badge--aud">
-          <text class="payment__method-badge-text">AUD</text>
+        <view class="payment__method-badge payment__method-badge--points">
+          <text class="payment__method-badge-text">⚡</text>
         </view>
         <view class="payment__method-info">
-          <text class="payment__method-label">澳币结算</text>
-          <text class="payment__method-desc">联系客服线下转账</text>
+          <text class="payment__method-label">野兽能量支付</text>
+          <text class="payment__method-desc">当前可用: {{beastEnergy}} 点</text>
         </view>
-        <view class="payment__radio {{paymentMethod === 'aud' ? 'payment__radio--active' : ''}}"></view>
+        <view class="payment__radio {{paymentMethod === 'points' ? 'payment__radio--active' : ''}}"></view>
       </view>
     </view>
   </view>
@@ -71,7 +71,7 @@
   <view class="payment__bottom">
     <view class="payment__bottom-secondary" bindtap="onBackToOrders">暂不付款</view>
     <view class="payment__bottom-primary {{paying ? 'payment__bottom-primary--disabled' : ''}}" bindtap="onPay">
-      {{paying ? '处理中...' : (paymentMethod === 'wechat' ? '微信支付 $' + order.totalDisplay : '联系客服付款')}}
+      {{paying ? '处理中...' : (paymentMethod === 'wechat' ? '微信支付 $' + order.totalDisplay : '野兽能量支付 ' + order.totalDisplay + ' 点')}}
     </view>
   </view>
 </view>

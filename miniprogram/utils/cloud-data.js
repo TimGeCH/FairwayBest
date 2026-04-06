@@ -534,6 +534,10 @@ function getMyPoints() {
   });
 }
 
+function payWithPoints(orderId) {
+  return _callOrderApi('payWithPoints', { orderId: orderId });
+}
+
 function updateOrderDelivery(orderId, deliveryMethod, address) {
   return _callOrderApi('updateDelivery', {
     _id: orderId,
@@ -830,6 +834,7 @@ module.exports = {
 
   // Points (Beast Energy)
   getMyPoints: getMyPoints,
+  payWithPoints: payWithPoints,
 
   // Static fallback data
   announcements: announcements,

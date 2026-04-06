@@ -10,6 +10,7 @@ Page({
     estimatedCNY: '',
     paymentCreated: false,
     pollCount: 0,
+    beastEnergy: 0,
   },
 
   _orderId: '',
@@ -19,6 +20,7 @@ Page({
     this._orderId = options.orderId || '';
     this._loadOrder();
     this._loadExchangeRate();
+    this._loadBeastEnergy();
   },
 
   onUnload: function () {
@@ -78,6 +80,13 @@ Page({
     this.setData({ estimatedCNY: cny });
   },
 
+  _loadBeastEnergy: function () {
+    var that = this;
+    cloudData.getMyPoints().then(function (points) {
+      that.setData({ beastEnergy: points || 0 });
+    });
+  },
+
   onSelectPayment: function (e) {
     this.setData({ paymentMethod: e.currentTarget.dataset.method });
   },
@@ -91,16 +100,72 @@ Page({
       return;
     }
 
-    // AUD manual settlement
-    that.setData({ paying: true });
+    that._startPointsPay();
+  },
+
+  _startPointsPay: function () {
+    var that = this;
+    var total = that.data.order.totalAmount || 0;
+    var needed = Math.ceil(total);
+
+    if (that.data.beastEnergy < needed) {
+      wx.showModal({
+        title: '野兽能量不足',
+        content: '当前拥有 ' + that.data.beastEnergy + ' 点，需要 ' + needed + ' 点。\n\n请联系客服充值：\n客服一：FairwayBeast\n客服二：Jfan0403',
+        confirmText: '复制客服号',
+        cancelText: '关闭',
+        success: function (res) {
+          if (res.confirm) {
+            wx.setClipboardData({
+              data: 'FairwayBeast',
+              success: function () {
+                wx.showToast({ title: '已复制客服微信号', icon: 'success' });
+              },
+            });
+          }
+        },
+      });
+      return;
+    }
+
     wx.showModal({
-      title: '澳币结算',
-      content: '请先联系客服确认汇率和付款方式，客服确认后将为您更新订单状态。',
-      confirmText: '我知道了',
-      showCancel: false,
-      success: function () {
-        that.setData({ paying: false });
-        wx.redirectTo({ url: '/pages/orders/index?tab=pending_payment' });
+      title: '确认支付',
+      content: '将使用 ' + needed + ' 点野兽能量支付此订单',
+      confirmText: '确认支付',
+      cancelText: '取消',
+      success: function (res) {
+        if (!res.confirm) return;
+        that.setData({ paying: true });
+        wx.showLoading({ title: '支付中...' });
+
+        cloudData.payWithPoints(that._orderId).then(function (data) {
+          wx.hideLoading();
+          that.setData({ paying: false, beastEnergy: data.remainingPoints || 0 });
+          wx.showToast({ title: '支付成功', icon: 'success', duration: 2000 });
+          setTimeout(function () {
+            wx.redirectTo({ url: '/pages/orders/index?tab=paid' });
+          }, 1500);
+        }).catch(function (err) {
+          wx.hideLoading();
+          that.setData({ paying: false });
+          var msg = (err && err.message) || '支付失败';
+          if (msg.indexOf('INSUFFICIENT_POINTS') !== -1) {
+            var parts = msg.split(':');
+            wx.showModal({
+              title: '野兽能量不足',
+              content: '当前拥有 ' + (parts[1] || '0') + ' 点，需要 ' + (parts[2] || needed) + ' 点。\n\n请联系客服充值：\n客服一：FairwayBeast\n客服二：Jfan0403',
+              confirmText: '复制客服号',
+              cancelText: '关闭',
+              success: function (r) {
+                if (r.confirm) {
+                  wx.setClipboardData({ data: 'FairwayBeast' });
+                }
+              },
+            });
+          } else {
+            wx.showToast({ title: msg, icon: 'none' });
+          }
+        });
       },
     });
   },

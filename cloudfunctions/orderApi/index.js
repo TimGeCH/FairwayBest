@@ -74,6 +74,8 @@ exports.main = async (event, context) => {
         return await adminGetPointsLog(data);
       case 'getMyPoints':
         return await getMyPoints(wxContext.OPENID);
+      case 'payWithPoints':
+        return await payWithPoints(data, wxContext.OPENID);
 
       // ── Scheduled / maintenance actions ────────────────────────
       case 'autoCloseExpiredOrders':
@@ -877,6 +879,60 @@ async function adminGetPointsLog(data) {
     .get();
 
   return ok({ list: res.data || [] });
+}
+
+async function payWithPoints(data, openid) {
+  if (!data || !data.orderId) return fail('Missing orderId');
+  if (!openid) return fail('Not logged in');
+
+  var orderRes = await db.collection(COLLECTION).doc(data.orderId).get();
+  var order = orderRes.data;
+  if (!order) return fail('Order not found');
+  if (order._openid !== openid) return fail('Not your order');
+  if (order.status !== STATUS.PENDING_PAYMENT) return fail('Order is not pending payment');
+
+  var totalAmount = order.totalAmount || 0;
+  var pointsNeeded = Math.ceil(totalAmount);
+
+  var userRes = await db.collection('users').where({ _openid: openid }).limit(1).get();
+  var user = (userRes.data || [])[0];
+  if (!user) return fail('User not found');
+
+  var currentPoints = user.points || 0;
+  if (currentPoints < pointsNeeded) {
+    return fail('INSUFFICIENT_POINTS:' + currentPoints + ':' + pointsNeeded);
+  }
+
+  var newPoints = currentPoints - pointsNeeded;
+  await db.collection('users').doc(user._id).update({
+    data: { points: newPoints },
+  });
+
+  await db.collection(POINTS_LOG).add({
+    data: {
+      _openid: openid,
+      type: 'deduct',
+      amount: -pointsNeeded,
+      oldPoints: currentPoints,
+      newPoints: newPoints,
+      reason: '野兽能量支付 订单' + (order.orderNo || data.orderId),
+      adminUser: 'system',
+      createdAt: db.serverDate(),
+    },
+  });
+
+  await db.collection(COLLECTION).doc(data.orderId).update({
+    data: {
+      status: STATUS.PAID,
+      statusLabel: STATUS_LABEL[STATUS.PAID],
+      paidAt: db.serverDate(),
+      paymentMethod: 'points',
+    },
+  });
+
+  await deductStock(data.orderId);
+
+  return ok({ paid: true, pointsUsed: pointsNeeded, remainingPoints: newPoints });
 }
 
 // ── Helpers ─────────────────────────────────────────────────────

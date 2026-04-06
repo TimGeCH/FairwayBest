@@ -136,6 +136,11 @@
   background-color: var(--color-aud-blue);
 }
 
+.payment__method-badge--points {
+  background: linear-gradient(135deg, #1a1a1a 0%, #2d2518 100%);
+  border: 1rpx solid rgba(195, 163, 104, 0.3);
+}
+
 .payment__method-badge-text {
   font-size: var(--font-size-2xs);
   font-weight: var(--font-weight-bold);
