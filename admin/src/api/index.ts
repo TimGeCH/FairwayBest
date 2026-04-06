@@ -84,6 +84,9 @@ export interface StatsData {
   productCount: number;
   orderCount: number;
   totalRevenue: number;
+  todayRevenue: number;
+  todayOrders: number;
+  recentOrders: Order[];
 }
 
 async function request<T>(url: string, options?: RequestInit): Promise<ApiResponse<T>> {

@@ -1,8 +1,28 @@
 import { useNavigate } from 'react-router-dom';
-import { DollarSign, ShoppingBag, Users, TrendingUp } from 'lucide-react';
+import { DollarSign, ShoppingBag, Package, TrendingUp, Zap, Eye } from 'lucide-react';
 import RetryImage from '../components/RetryImage';
-import { fetchStats, fetchProducts, type Product, type StatsData } from '../api';
+import { fetchStats, type Product, type StatsData, type Order, fetchProducts } from '../api';
 import { useSWR } from '../utils/cache';
+
+function getStatusStyle(status: string): string {
+  switch (status) {
+    case 'pending_payment': return 'text-red-600 bg-red-50 border-red-200';
+    case 'paid': return 'text-blue-700 bg-blue-50 border-blue-200';
+    case 'shipped': return 'text-yellow-700 bg-yellow-50 border-yellow-200';
+    case 'received': return 'text-green-700 bg-green-50 border-green-200';
+    case 'reviewed': return 'text-gray-600 bg-gray-50 border-gray-200';
+    case 'refunded': return 'text-orange-600 bg-orange-50 border-orange-200';
+    case 'cancelled': return 'text-gray-400 bg-gray-50 border-gray-200';
+    default: return 'text-gray-500 bg-gray-50 border-gray-200';
+  }
+}
+
+function formatDate(dateStr: string) {
+  if (!dateStr) return '—';
+  const d = new Date(dateStr);
+  if (isNaN(d.getTime())) return dateStr;
+  return `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+}
 
 export default function Dashboard() {
   const navigate = useNavigate();
@@ -22,12 +42,33 @@ export default function Dashboard() {
   );
   const stats = dashData?.stats ?? null;
   const topProducts = dashData?.topProducts ?? [];
+  const recentOrders = stats?.recentOrders ?? [];
 
   const statCards = [
-    { label: '总收入', value: stats ? `$${stats.totalRevenue.toLocaleString('zh-CN', { minimumFractionDigits: 2 })}` : '—', icon: <DollarSign size={20} strokeWidth={1.5} /> },
-    { label: '总订单数', value: stats ? String(stats.orderCount) : '—', icon: <ShoppingBag size={20} strokeWidth={1.5} /> },
-    { label: '商品总数', value: stats ? String(stats.productCount) : '—', icon: <Users size={20} strokeWidth={1.5} /> },
-    { label: '转化率', value: '—', icon: <TrendingUp size={20} strokeWidth={1.5} /> },
+    {
+      label: '总收入',
+      value: stats ? `$${stats.totalRevenue.toLocaleString('en-AU', { minimumFractionDigits: 2 })}` : '—',
+      sub: stats && stats.todayRevenue > 0 ? `今日 +$${stats.todayRevenue.toFixed(2)}` : undefined,
+      icon: <DollarSign size={20} strokeWidth={1.5} />,
+    },
+    {
+      label: '总订单数',
+      value: stats ? String(stats.orderCount) : '—',
+      sub: stats && stats.todayOrders > 0 ? `今日 +${stats.todayOrders}` : undefined,
+      icon: <ShoppingBag size={20} strokeWidth={1.5} />,
+    },
+    {
+      label: '商品总数',
+      value: stats ? String(stats.productCount) : '—',
+      icon: <Package size={20} strokeWidth={1.5} />,
+    },
+    {
+      label: '客单价',
+      value: stats && stats.orderCount > 0 && stats.totalRevenue > 0
+        ? `$${(stats.totalRevenue / stats.orderCount).toFixed(2)}`
+        : '—',
+      icon: <TrendingUp size={20} strokeWidth={1.5} />,
+    },
   ];
 
   if (loading) {
@@ -42,16 +83,6 @@ export default function Dashboard() {
     <div className="space-y-8 font-sans">
       <div className="flex justify-between items-center">
         <h1 className="text-xl font-bold text-black uppercase tracking-widest">数据概览</h1>
-        <div className="flex gap-4">
-          <select className="bg-white border border-gray-200 text-black py-2 px-4 text-xs uppercase tracking-widest font-bold focus:outline-none focus:border-black transition-colors">
-            <option>最近 7 天</option>
-            <option>最近 30 天</option>
-            <option>今年</option>
-          </select>
-          <button className="bg-black text-white py-2 px-6 text-xs uppercase tracking-widest font-bold hover:bg-gray-800 transition-colors">
-            下载报告
-          </button>
-        </div>
       </div>
 
       {/* Stats Grid */}
@@ -64,13 +95,16 @@ export default function Dashboard() {
             <div>
               <p className="text-[10px] text-gray-500 font-bold uppercase tracking-widest mb-1">{stat.label}</p>
               <h3 className="text-xl font-bold text-black">{stat.value}</h3>
+              {stat.sub && (
+                <p className="text-[10px] text-green-600 font-bold mt-0.5">{stat.sub}</p>
+              )}
             </div>
           </div>
         ))}
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Placeholder for Recent Orders */}
+        {/* Recent Orders */}
         <div className="lg:col-span-2 bg-white border border-gray-200 overflow-hidden">
           <div className="p-6 border-b border-gray-200 flex justify-between items-center">
             <h3 className="text-sm font-bold text-black uppercase tracking-widest">最新订单</h3>
@@ -81,9 +115,54 @@ export default function Dashboard() {
               查看全部
             </button>
           </div>
-          <div className="p-8 text-center text-gray-500 text-xs uppercase tracking-widest">
-            订单数据对接中...
-          </div>
+          {recentOrders.length > 0 ? (
+            <table className="w-full">
+              <thead>
+                <tr className="border-b border-gray-100">
+                  <th className="text-left p-4 text-[10px] text-gray-400 font-bold uppercase tracking-widest">订单号</th>
+                  <th className="text-left p-4 text-[10px] text-gray-400 font-bold uppercase tracking-widest">金额</th>
+                  <th className="text-left p-4 text-[10px] text-gray-400 font-bold uppercase tracking-widest">状态</th>
+                  <th className="text-left p-4 text-[10px] text-gray-400 font-bold uppercase tracking-widest">时间</th>
+                  <th className="text-right p-4 text-[10px] text-gray-400 font-bold uppercase tracking-widest"></th>
+                </tr>
+              </thead>
+              <tbody>
+                {recentOrders.map((order: Order) => {
+                  const isPointsPay = order.paymentMethod === 'points';
+                  return (
+                    <tr key={order._id} className="border-b border-gray-50 hover:bg-gray-50 transition-colors">
+                      <td className="p-4 text-xs font-mono text-black font-bold tracking-wider">{order.orderNo}</td>
+                      <td className="p-4 text-xs font-bold text-black">
+                        {isPointsPay ? (
+                          <span className="text-amber-600">⚡{order.totalAmount.toFixed(0)}</span>
+                        ) : (
+                          `$${order.totalAmount.toFixed(2)}`
+                        )}
+                      </td>
+                      <td className="p-4">
+                        <span className={`inline-block px-2 py-1 text-[9px] font-bold uppercase tracking-widest border ${getStatusStyle(order.status)}`}>
+                          {order.statusLabel}
+                        </span>
+                      </td>
+                      <td className="p-4 text-xs text-gray-500">{formatDate(order.createdAt)}</td>
+                      <td className="p-4 text-right">
+                        <button
+                          onClick={() => navigate('/orders')}
+                          className="text-gray-400 hover:text-black transition-colors"
+                        >
+                          <Eye size={14} />
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          ) : (
+            <div className="p-8 text-center text-gray-400 text-xs uppercase tracking-widest">
+              暂无订单数据
+            </div>
+          )}
         </div>
 
         {/* Top Products */}

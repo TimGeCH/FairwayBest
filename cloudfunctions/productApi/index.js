@@ -464,19 +464,75 @@ async function deleteBrand(data) {
 async function getStats() {
   const productCount = await db.collection(COLLECTION).count();
 
-  let orderCount = 0;
-  let totalRevenue = 0;
+  var orderCount = 0;
+  var totalRevenue = 0;
+  var todayRevenue = 0;
+  var todayOrders = 0;
+  var recentOrders = [];
+
   try {
-    const oc = await db.collection('orders').count();
+    var oc = await db.collection('orders').count();
     orderCount = oc.total;
+  } catch (e) {}
+
+  var paidStatuses = ['paid', 'shipped', 'received', 'reviewed'];
+
+  try {
+    var MAX_LIMIT = 100;
+    var paidCount = await db.collection('orders')
+      .where({ status: _.in(paidStatuses) })
+      .count();
+    var total = paidCount.total;
+    var batchTimes = Math.ceil(total / MAX_LIMIT);
+
+    for (var i = 0; i < batchTimes; i++) {
+      var batch = await db.collection('orders')
+        .where({ status: _.in(paidStatuses) })
+        .skip(i * MAX_LIMIT)
+        .limit(MAX_LIMIT)
+        .field({ totalAmount: true, createdAt: true, paymentMethod: true })
+        .get();
+      for (var j = 0; j < batch.data.length; j++) {
+        totalRevenue += (batch.data[j].totalAmount || 0);
+      }
+    }
   } catch (e) {
-    // orders collection may not exist yet
+    console.error('[getStats] revenue calc error:', e);
   }
+
+  try {
+    var now = new Date();
+    var todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    var todayPaid = await db.collection('orders')
+      .where({ status: _.in(paidStatuses), createdAt: _.gte(todayStart) })
+      .field({ totalAmount: true })
+      .get();
+    todayOrders = todayPaid.data.length;
+    for (var k = 0; k < todayPaid.data.length; k++) {
+      todayRevenue += (todayPaid.data[k].totalAmount || 0);
+    }
+  } catch (e) {}
+
+  try {
+    var recent = await db.collection('orders')
+      .orderBy('createdAt', 'desc')
+      .limit(5)
+      .field({
+        orderNo: true, status: true, statusLabel: true,
+        totalAmount: true, createdAt: true, paymentMethod: true,
+        items: true, createdBy: true,
+      })
+      .get();
+    recentOrders = recent.data;
+  } catch (e) {}
 
   return ok({
     productCount: productCount.total,
     orderCount: orderCount,
-    totalRevenue: totalRevenue,
+    totalRevenue: Math.round(totalRevenue * 100) / 100,
+    todayRevenue: Math.round(todayRevenue * 100) / 100,
+    todayOrders: todayOrders,
+    recentOrders: recentOrders,
   });
 }
 
