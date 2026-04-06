@@ -469,9 +469,14 @@ function OrderDetailModal({
     const amountStr = order.paymentMethod === 'points'
       ? `⚡${order.totalAmount.toFixed(0)} 点野兽能量`
       : `A$${order.totalAmount.toFixed(2)}`;
-    const confirmed = window.confirm(
-      `确认退款？\n订单号: ${order.orderNo}\n金额: ${amountStr}`
-    );
+
+    let msg = `确认退款？\n订单号: ${order.orderNo}\n金额: ${amountStr}`;
+    if (order.status === 'shipped') {
+      msg = `⚠️ 该订单已发货，退款前请确认商品已退回或安排退回，否则可能钱货两空！\n\n${msg}`;
+    } else if (order.status === 'received') {
+      msg = `⚠️ 该订单客户已确认收货，退款前请确认商品已退回或安排退回，否则可能钱货两空！\n\n${msg}`;
+    }
+    const confirmed = window.confirm(msg);
     if (!confirmed) return;
 
     setRefunding(true);
@@ -1018,7 +1023,7 @@ function OrderDetailModal({
               手动确认付款
             </button>
           )}
-          {order.status === 'paid' && order.omipay?.orderNo && !order.omipay?.refundNo && (
+          {['paid', 'shipped', 'received'].includes(order.status) && order.omipay?.orderNo && !order.omipay?.refundNo && (
             <button
               onClick={handleRefund}
               disabled={refunding}
