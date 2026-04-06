@@ -80,7 +80,7 @@ const LIST_FIELDS = {
   _id: true, id: true, name: true, price: true, salePrice: true, unit: true,
   category: true, brand: true, labels: true, image: true, images: true,
   inCarousel: true, isListed: true, isNew: true, isHot: true, isFeatured: true,
-  stock: true, createdAt: true, updatedAt: true,
+  stock: true, variants: true, createdAt: true, updatedAt: true,
 };
 
 const INVENTORY_FIELDS = {
