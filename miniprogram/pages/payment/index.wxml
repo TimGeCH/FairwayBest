@@ -62,7 +62,7 @@
     <!-- Points insufficient warning -->
     <view class="payment__points-warn" wx:if="{{paymentMethod === 'points' && pointsInsufficient}}">
       <text class="payment__points-warn-title">⚡ 能量不足（需要 {{pointsNeeded}} 点，当前 {{beastEnergy}} 点）</text>
-      <text class="payment__points-warn-text">请联系客服充值：</text>
+      <text class="payment__points-warn-text">请联系客服获取更多野兽能量：</text>
       <text class="payment__points-warn-text">客服一：FairwayBeast</text>
       <text class="payment__points-warn-text">客服二：Jfan0403</text>
     </view>

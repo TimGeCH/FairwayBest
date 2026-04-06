@@ -121,7 +121,7 @@ Page({
   _showInsufficientModal: function (current, needed) {
     wx.showModal({
       title: '野兽能量不足',
-      content: '当前拥有 ' + current + ' 点，需要 ' + needed + ' 点。\n\n请联系客服充值：\n客服一：FairwayBeast\n客服二：Jfan0403',
+      content: '当前拥有 ' + current + ' 点，需要 ' + needed + ' 点。\n\n请联系客服获取更多野兽能量：\n客服一：FairwayBeast\n客服二：Jfan0403',
       confirmText: '复制客服号',
       cancelText: '关闭',
       success: function (res) {

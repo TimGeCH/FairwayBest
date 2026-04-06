@@ -893,15 +893,6 @@ app.post("/api/orders/admin-create", async (req, res) => {
 
 // ── Points (Beast Energy) API ───────────────────────────────────
 
-app.get("/api/points/:openid", async (req, res) => {
-  try {
-    const result = await callOrderApi({ action: "adminGetPoints", data: { openid: req.params.openid } });
-    res.json(result);
-  } catch (err) {
-    res.status(500).json({ success: false, errMsg: err.message });
-  }
-});
-
 app.get("/api/points/log/all", async (req, res) => {
   try {
     const result = await callOrderApi({
@@ -948,6 +939,15 @@ app.put("/api/points/:openid/set", async (req, res) => {
       action: "adminSetPoints",
       data: { openid: req.params.openid, ...req.body },
     });
+    res.json(result);
+  } catch (err) {
+    res.status(500).json({ success: false, errMsg: err.message });
+  }
+});
+
+app.get("/api/points/:openid", async (req, res) => {
+  try {
+    const result = await callOrderApi({ action: "adminGetPoints", data: { openid: req.params.openid } });
     res.json(result);
   } catch (err) {
     res.status(500).json({ success: false, errMsg: err.message });
