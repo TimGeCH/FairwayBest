@@ -152,6 +152,21 @@ Page({
     });
   },
 
+  onCopyMemberCode: function () {
+    var app = getApp();
+    var openid = app.globalData.openid || '';
+    if (!openid) {
+      wx.showToast({ title: '请先登录', icon: 'none' });
+      return;
+    }
+    wx.setClipboardData({
+      data: openid,
+      success: function () {
+        wx.showToast({ title: '会员码已复制', icon: 'success' });
+      },
+    });
+  },
+
   // ── Navigation ───────────────────────────────────────────────
   onViewAllOrders: function () {
     wx.navigateTo({ url: '/pages/orders/index?tab=all' });

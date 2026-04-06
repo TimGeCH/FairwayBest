@@ -37,6 +37,10 @@
       bindblur="onNicknameBlur"
     />
 
+    <view class="profile__member-code" bindtap="onCopyMemberCode">
+      <text class="profile__member-code-text">复制会员码</text>
+    </view>
+
   </view>
 
   <!-- ── Orders ── -->

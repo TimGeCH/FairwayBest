@@ -10,6 +10,7 @@ import {
   ChevronRight,
   Filter,
   User,
+  Check,
 } from 'lucide-react';
 import {
   fetchUsers,
@@ -19,6 +20,7 @@ import {
   type UserProfile,
   type Product,
   type Category,
+  type Variant,
 } from '../api';
 import { showToast } from '../utils/toast';
 import { useSWR } from '../utils/cache';
@@ -31,6 +33,19 @@ interface OrderLineItem {
   price: number;
   quantity: number;
   variant: string;
+  variantPath?: string[];
+}
+
+function hasVariants(product: Product): boolean {
+  return Array.isArray(product.variants) && product.variants.length > 0 &&
+    product.variants.some((v) => v.id || (v.children && v.children.length > 0));
+}
+
+function getLeafVariant(path: Variant[]): Variant | null {
+  if (path.length === 0) return null;
+  const last = path[path.length - 1];
+  if (!last.children || last.children.length === 0) return last;
+  return null;
 }
 
 export default function Users() {
@@ -225,6 +240,9 @@ function CreateOrderModal({
   const [adminNote, setAdminNote] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
+  const [specProduct, setSpecProduct] = useState<Product | null>(null);
+  const [specPath, setSpecPath] = useState<Variant[]>([]);
+
   useEffect(() => {
     loadData();
   }, []);
@@ -254,7 +272,16 @@ function CreateOrderModal({
     return true;
   });
 
-  function addToOrder(product: Product) {
+  function onProductClick(product: Product) {
+    if (hasVariants(product)) {
+      setSpecProduct(product);
+      setSpecPath([]);
+    } else {
+      addSimpleProduct(product);
+    }
+  }
+
+  function addSimpleProduct(product: Product) {
     setOrderItems((prev) => {
       const existing = prev.find((i) => i.productId === product._id && !i.variant);
       if (existing) {
@@ -271,12 +298,74 @@ function CreateOrderModal({
           productNumId: product.id,
           name: product.name,
           image: product.image || '',
-          price: product.price,
+          price: product.salePrice && product.salePrice > 0 ? product.salePrice : product.price,
           quantity: 1,
           variant: '',
         },
       ];
     });
+  }
+
+  function onSelectSpec(level: number, variant: Variant) {
+    const newPath = specPath.slice(0, level);
+    const alreadySelected = specPath[level]?.id === variant.id;
+    if (alreadySelected) {
+      setSpecPath(newPath);
+    } else {
+      newPath.push(variant);
+      setSpecPath(newPath);
+    }
+  }
+
+  function getSpecLevels(): Variant[][] {
+    if (!specProduct) return [];
+    const levels: Variant[][] = [specProduct.variants];
+    for (const selected of specPath) {
+      if (selected.children && selected.children.length > 0) {
+        levels.push(selected.children);
+      } else {
+        break;
+      }
+    }
+    return levels;
+  }
+
+  function confirmSpec() {
+    if (!specProduct) return;
+    const leaf = getLeafVariant(specPath);
+    if (!leaf) {
+      showToast('请选择完整规格', 'error');
+      return;
+    }
+    const variantLabel = specPath.map((v) => v.name).join(' / ');
+    const price = leaf.price || specProduct.price;
+
+    setOrderItems((prev) => {
+      const existing = prev.find((i) => i.productId === specProduct._id && i.variant === variantLabel);
+      if (existing) {
+        return prev.map((i) =>
+          i.productId === specProduct._id && i.variant === variantLabel
+            ? { ...i, quantity: i.quantity + 1 }
+            : i,
+        );
+      }
+      return [
+        ...prev,
+        {
+          productId: specProduct._id,
+          productNumId: specProduct.id,
+          name: specProduct.name,
+          image: specProduct.image || '',
+          price,
+          quantity: 1,
+          variant: variantLabel,
+          variantPath: specPath.map((v) => v.name),
+        },
+      ];
+    });
+
+    setSpecProduct(null);
+    setSpecPath([]);
   }
 
   function updateQuantity(index: number, delta: number) {
@@ -314,12 +403,13 @@ function CreateOrderModal({
     }
   }
 
+  const specLevels = getSpecLevels();
+  const specLeaf = getLeafVariant(specPath);
+
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center">
-      {/* Backdrop */}
       <div className="absolute inset-0 bg-black/50" onClick={onClose} />
 
-      {/* Modal */}
       <div className="relative bg-white w-[900px] max-h-[90vh] flex flex-col border border-gray-200 shadow-2xl">
         {/* Header */}
         <div className="flex items-center justify-between px-6 py-4 border-b border-gray-200">
@@ -346,81 +436,168 @@ function CreateOrderModal({
         </div>
 
         <div className="flex-1 overflow-hidden flex">
-          {/* Left: Product browser */}
+          {/* Left: Product browser / Spec selector */}
           <div className="flex-1 border-r border-gray-200 flex flex-col overflow-hidden">
-            <div className="p-4 border-b border-gray-100 space-y-3">
-              <div className="flex gap-2">
-                <div className="relative flex-1">
-                  <Search size={13} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
-                  <input
-                    type="text"
-                    placeholder="搜索商品名称..."
-                    value={productSearch}
-                    onChange={(e) => setProductSearch(e.target.value)}
-                    className="w-full pl-8 pr-3 py-2 border border-gray-200 text-xs focus:outline-none focus:border-black transition-colors"
-                  />
-                </div>
-                <div className="relative">
-                  <Filter size={13} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
-                  <select
-                    value={categoryFilter}
-                    onChange={(e) => setCategoryFilter(e.target.value)}
-                    className="pl-8 pr-6 py-2 border border-gray-200 text-xs focus:outline-none focus:border-black transition-colors appearance-none bg-white"
+            {specProduct ? (
+              /* ── Variant / Spec selection panel ── */
+              <div className="flex flex-col h-full">
+                <div className="p-4 border-b border-gray-100 flex items-center gap-3">
+                  <button
+                    onClick={() => { setSpecProduct(null); setSpecPath([]); }}
+                    className="text-gray-400 hover:text-black transition-colors"
                   >
-                    <option value="">全部品类</option>
-                    {categories.map((cat) => (
-                      <option key={cat._id ?? cat.id} value={cat.name}>
-                        {cat.name}
-                      </option>
-                    ))}
-                  </select>
+                    <ChevronLeft size={16} />
+                  </button>
+                  <div className="flex items-center gap-3 flex-1 min-w-0">
+                    <div className="w-10 h-10 bg-gray-100 flex-shrink-0 overflow-hidden">
+                      {(specProduct.imageUrl || specProduct.imageUrls?.[0]) && (
+                        <img
+                          src={specProduct.imageUrl || specProduct.imageUrls?.[0]}
+                          alt=""
+                          className="w-full h-full object-cover"
+                        />
+                      )}
+                    </div>
+                    <div className="min-w-0">
+                      <div className="text-xs font-bold text-black truncate">{specProduct.name}</div>
+                      <div className="text-[10px] text-gray-400">
+                        ${specLeaf ? specLeaf.price.toFixed(2) : specProduct.price.toFixed(2)}
+                        {specLeaf && <span className="ml-2 text-gray-500">库存: {specLeaf.stock}</span>}
+                      </div>
+                    </div>
+                  </div>
                 </div>
-              </div>
-            </div>
 
-            <div className="flex-1 overflow-y-auto">
-              {productLoading ? (
-                <div className="p-8 text-center text-gray-400 text-xs uppercase tracking-widest">
-                  加载商品中...
-                </div>
-              ) : filteredProducts.length === 0 ? (
-                <div className="p-8 text-center text-gray-400 text-xs uppercase tracking-widest">
-                  无匹配商品
-                </div>
-              ) : (
-                <div className="divide-y divide-gray-100">
-                  {filteredProducts.map((product) => (
-                    <div
-                      key={product._id}
-                      className="flex items-center gap-3 px-4 py-3 hover:bg-gray-50 transition-colors"
-                    >
-                      <div className="w-10 h-10 bg-gray-100 flex-shrink-0 overflow-hidden">
-                        {(product.imageUrl || product.imageUrls?.[0]) && (
-                          <img
-                            src={product.imageUrl || product.imageUrls?.[0]}
-                            alt=""
-                            className="w-full h-full object-cover"
-                          />
-                        )}
+                <div className="flex-1 overflow-y-auto p-4 space-y-5">
+                  {specLevels.map((levelVariants, levelIdx) => (
+                    <div key={levelIdx}>
+                      <div className="text-[10px] font-bold text-gray-500 uppercase tracking-widest mb-2">
+                        规格 {levelIdx + 1}
                       </div>
-                      <div className="flex-1 min-w-0">
-                        <div className="text-xs font-bold text-black truncate">{product.name}</div>
-                        <div className="text-[10px] text-gray-400 uppercase tracking-wider">
-                          ${product.price.toFixed(2)}
-                          {product.category && ` · ${product.category}`}
-                        </div>
+                      <div className="flex flex-wrap gap-2">
+                        {levelVariants.map((v) => {
+                          const isSelected = specPath[levelIdx]?.id === v.id;
+                          return (
+                            <button
+                              key={v.id}
+                              onClick={() => onSelectSpec(levelIdx, v)}
+                              className={`px-3 py-1.5 text-xs border transition-colors ${
+                                isSelected
+                                  ? 'border-black bg-black text-white font-bold'
+                                  : 'border-gray-200 text-gray-600 hover:border-black'
+                              }`}
+                            >
+                              {v.name}
+                              {(!v.children || v.children.length === 0) && (
+                                <span className="ml-1 text-[10px] opacity-60">${v.price.toFixed(2)}</span>
+                              )}
+                            </button>
+                          );
+                        })}
                       </div>
-                      <button
-                        onClick={() => addToOrder(product)}
-                        className="flex-shrink-0 w-7 h-7 bg-black text-white flex items-center justify-center hover:bg-gray-700 transition-colors"
-                      >
-                        <Plus size={14} strokeWidth={2} />
-                      </button>
                     </div>
                   ))}
+
+                  {specPath.length > 0 && (
+                    <div className="text-[10px] text-gray-500 mt-2">
+                      已选: {specPath.map((v) => v.name).join(' → ')}
+                      {!specLeaf && <span className="ml-2 text-amber-600">请继续选择</span>}
+                    </div>
+                  )}
                 </div>
-              )}
-            </div>
+
+                <div className="p-4 border-t border-gray-200">
+                  <button
+                    onClick={confirmSpec}
+                    disabled={!specLeaf}
+                    className="w-full py-2.5 bg-black text-white text-xs font-bold uppercase tracking-widest hover:bg-gray-800 transition-colors disabled:opacity-30 flex items-center justify-center gap-2"
+                  >
+                    <Check size={14} />
+                    确认规格并添加
+                  </button>
+                </div>
+              </div>
+            ) : (
+              /* ── Normal product list ── */
+              <>
+                <div className="p-4 border-b border-gray-100 space-y-3">
+                  <div className="flex gap-2">
+                    <div className="relative flex-1">
+                      <Search size={13} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+                      <input
+                        type="text"
+                        placeholder="搜索商品名称..."
+                        value={productSearch}
+                        onChange={(e) => setProductSearch(e.target.value)}
+                        className="w-full pl-8 pr-3 py-2 border border-gray-200 text-xs focus:outline-none focus:border-black transition-colors"
+                      />
+                    </div>
+                    <div className="relative">
+                      <Filter size={13} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+                      <select
+                        value={categoryFilter}
+                        onChange={(e) => setCategoryFilter(e.target.value)}
+                        className="pl-8 pr-6 py-2 border border-gray-200 text-xs focus:outline-none focus:border-black transition-colors appearance-none bg-white"
+                      >
+                        <option value="">全部品类</option>
+                        {categories.map((cat) => (
+                          <option key={cat._id ?? cat.id} value={cat.name}>
+                            {cat.name}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex-1 overflow-y-auto">
+                  {productLoading ? (
+                    <div className="p-8 text-center text-gray-400 text-xs uppercase tracking-widest">
+                      加载商品中...
+                    </div>
+                  ) : filteredProducts.length === 0 ? (
+                    <div className="p-8 text-center text-gray-400 text-xs uppercase tracking-widest">
+                      无匹配商品
+                    </div>
+                  ) : (
+                    <div className="divide-y divide-gray-100">
+                      {filteredProducts.map((product) => (
+                        <div
+                          key={product._id}
+                          className="flex items-center gap-3 px-4 py-3 hover:bg-gray-50 transition-colors"
+                        >
+                          <div className="w-10 h-10 bg-gray-100 flex-shrink-0 overflow-hidden">
+                            {(product.imageUrl || product.imageUrls?.[0]) && (
+                              <img
+                                src={product.imageUrl || product.imageUrls?.[0]}
+                                alt=""
+                                className="w-full h-full object-cover"
+                              />
+                            )}
+                          </div>
+                          <div className="flex-1 min-w-0">
+                            <div className="text-xs font-bold text-black truncate">{product.name}</div>
+                            <div className="text-[10px] text-gray-400 uppercase tracking-wider">
+                              ${product.price.toFixed(2)}
+                              {product.category && ` · ${product.category}`}
+                              {hasVariants(product) && (
+                                <span className="ml-1 text-amber-600 normal-case">· 多规格</span>
+                              )}
+                            </div>
+                          </div>
+                          <button
+                            onClick={() => onProductClick(product)}
+                            className="flex-shrink-0 w-7 h-7 bg-black text-white flex items-center justify-center hover:bg-gray-700 transition-colors"
+                          >
+                            <Plus size={14} strokeWidth={2} />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </>
+            )}
           </div>
 
           {/* Right: Order summary */}
@@ -440,7 +617,7 @@ function CreateOrderModal({
                 <div className="divide-y divide-gray-100">
                   {orderItems.map((item, idx) => (
                     <div key={`${item.productId}-${item.variant}-${idx}`} className="px-4 py-3">
-                      <div className="flex items-start justify-between gap-2 mb-2">
+                      <div className="flex items-start justify-between gap-2 mb-1">
                         <span className="text-xs font-bold text-black leading-snug line-clamp-2">
                           {item.name}
                         </span>
@@ -451,6 +628,9 @@ function CreateOrderModal({
                           <Trash2 size={13} />
                         </button>
                       </div>
+                      {item.variant && (
+                        <div className="text-[10px] text-gray-400 mb-1">{item.variant}</div>
+                      )}
                       <div className="flex items-center justify-between">
                         <span className="text-[10px] text-gray-500">${item.price.toFixed(2)}</span>
                         <div className="flex items-center gap-1">
