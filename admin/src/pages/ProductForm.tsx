@@ -769,7 +769,12 @@ export default function ProductForm() {
                   onChange={e => {
                     const checked = e.target.checked;
                     setIsNew(checked);
-                    if (!checked) { setIsHot(false); setIsFeatured(false); }
+                    if (checked) {
+                      if (!isHot && !isFeatured) setIsHot(true);
+                    } else {
+                      setIsHot(false);
+                      setIsFeatured(false);
+                    }
                   }}
                   className="w-4 h-4 accent-black"
                 />
@@ -777,7 +782,7 @@ export default function ProductForm() {
               </label>
               {isNew && (
                 <select
-                  value={isHot ? 'hot' : isFeatured ? 'featured' : ''}
+                  value={isHot ? 'hot' : isFeatured ? 'featured' : 'hot'}
                   onChange={e => {
                     const v = e.target.value;
                     setIsHot(v === 'hot');
@@ -785,7 +790,6 @@ export default function ProductForm() {
                   }}
                   className="px-3 py-1.5 border border-gray-200 text-sm focus:outline-none focus:border-black transition-colors bg-white"
                 >
-                  <option value="">选择分类</option>
                   <option value="hot">热门推荐</option>
                   <option value="featured">精选商品</option>
                 </select>
