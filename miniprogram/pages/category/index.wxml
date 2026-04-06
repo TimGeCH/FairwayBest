@@ -51,7 +51,7 @@
   </view>
 
   <view class="category__body">
-    <!-- Sidebar — special filters + brands -->
+    <!-- Sidebar — hot recommend + brands -->
     <scroll-view class="category__sidebar" scroll-y enhanced show-scrollbar="{{false}}">
       <view
         wx:for="{{sidebarItems}}"
@@ -69,6 +69,22 @@
 
     <!-- Product grid -->
     <scroll-view class="category__content" scroll-y enhanced show-scrollbar="{{false}}">
+      <!-- Sub-filter tags (only in hot recommend view) -->
+      <view wx:if="{{activeSideId === 'hot_recommend'}}" class="category__sub-filters">
+        <view
+          class="category__sub-filter-tag {{filterNew ? 'category__sub-filter-tag--active' : ''}}"
+          bindtap="onToggleFilterNew"
+        >
+          <text>新品</text>
+        </view>
+        <view
+          class="category__sub-filter-tag {{filterFeatured ? 'category__sub-filter-tag--active' : ''}}"
+          bindtap="onToggleFilterFeatured"
+        >
+          <text>精选</text>
+        </view>
+      </view>
+
       <view class="category__grid">
         <product-card
           wx:for="{{filteredProducts}}"

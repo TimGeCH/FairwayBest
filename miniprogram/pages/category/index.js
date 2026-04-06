@@ -30,12 +30,15 @@ Page({
     activeTopId: 'all',
 
     sidebarItems: [],
-    activeSideId: 'all_brands',
+    activeSideId: 'hot_recommend',
 
     filteredProducts: [],
     loadingData: true,
     searchKeyword: '',
     showMoreMenu: false,
+
+    filterNew: false,
+    filterFeatured: false,
   },
 
   _brands: [],
@@ -48,7 +51,6 @@ Page({
 
   _loadData: function () {
     var that = this;
-    var allItem = { id: 'all_brands', name: '全部', type: 'all' };
 
     Promise.all([
       cloudData.getCategories(),
@@ -66,21 +68,14 @@ Page({
         catList.map(function (c) { return { id: c.id, name: c.name }; })
       );
 
-      var brandItems = brandList.map(function (b) {
-        return { id: 'brand_' + b.id, name: b.name, brandName: b.name, type: 'brand' };
-      });
-
-      var sidebarItems = [allItem].concat(brandItems);
-
       that.setData({
         topCategories: topCategories,
-        sidebarItems: sidebarItems,
         activeTopId: 'all',
-        activeSideId: 'all_brands',
+        activeSideId: 'hot_recommend',
         loadingData: false,
       });
 
-      that._filterProducts();
+      that._rebuildSidebar();
     });
   },
 
@@ -102,7 +97,8 @@ Page({
     var that = this;
     var topId = that.data.activeTopId;
     var products = that._allProducts;
-    var allItem = { id: 'all_brands', name: '全部', type: 'all' };
+
+    var hotItem = { id: 'hot_recommend', name: '热销', type: 'hot' };
 
     var filteredByCategory = products;
     if (topId !== 'all') {
@@ -123,10 +119,10 @@ Page({
         return { id: 'brand_' + b.id, name: b.name, brandName: b.name, type: 'brand' };
       });
 
-    var sidebarItems = [allItem].concat(brandItems);
+    var sidebarItems = [hotItem].concat(brandItems);
 
     var currentExists = sidebarItems.some(function (s) { return s.id === that.data.activeSideId; });
-    var newSideId = currentExists ? that.data.activeSideId : 'all_brands';
+    var newSideId = currentExists ? that.data.activeSideId : 'hot_recommend';
 
     that.setData({ sidebarItems: sidebarItems, activeSideId: newSideId });
     that._filterProducts();
@@ -155,6 +151,17 @@ Page({
     }
 
     cloudData.getProductsFiltered(options).then(function (products) {
+      if (sideItem.type === 'hot') {
+        products = products.filter(function (p) { return p.isHot; });
+
+        if (that.data.filterNew) {
+          products = products.filter(function (p) { return p.isNew; });
+        }
+        if (that.data.filterFeatured) {
+          products = products.filter(function (p) { return p.isFeatured; });
+        }
+      }
+
       var keyword = (that.data.searchKeyword || '').trim().toLowerCase();
       if (keyword) {
         products = products.filter(function (p) {
@@ -170,7 +177,7 @@ Page({
   onTopCategoryTap: function (e) {
     var id = e.currentTarget.dataset.id;
     if (id === this.data.activeTopId) return;
-    this.setData({ activeTopId: id, activeSideId: 'all_brands', showMoreMenu: false });
+    this.setData({ activeTopId: id, activeSideId: 'hot_recommend', showMoreMenu: false, filterNew: false, filterFeatured: false });
     this._rebuildSidebar();
   },
 
@@ -185,7 +192,17 @@ Page({
   onSidebarTap: function (e) {
     var id = e.currentTarget.dataset.id;
     if (id === this.data.activeSideId) return;
-    this.setData({ activeSideId: id });
+    this.setData({ activeSideId: id, filterNew: false, filterFeatured: false });
+    this._filterProducts();
+  },
+
+  onToggleFilterNew: function () {
+    this.setData({ filterNew: !this.data.filterNew });
+    this._filterProducts();
+  },
+
+  onToggleFilterFeatured: function () {
+    this.setData({ filterFeatured: !this.data.filterFeatured });
     this._filterProducts();
   },
 

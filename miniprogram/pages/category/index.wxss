@@ -208,6 +208,32 @@
   overflow-y: auto;
 }
 
+/* ── Sub-filter tags (hot / new / featured) ────────────────── */
+
+.category__sub-filters {
+  display: flex;
+  align-items: center;
+  gap: 16rpx;
+  margin-bottom: var(--spacing-6);
+}
+
+.category__sub-filter-tag {
+  font-size: var(--font-size-sm);
+  letter-spacing: var(--letter-spacing-widest);
+  color: var(--color-text-secondary);
+  padding: 8rpx 24rpx;
+  border-radius: 32rpx;
+  background-color: var(--color-bg-secondary);
+  flex-shrink: 0;
+  transition: background-color 0.2s, color 0.2s;
+}
+
+.category__sub-filter-tag--active {
+  background-color: var(--color-black);
+  color: var(--color-white);
+  font-weight: var(--font-weight-bold);
+}
+
 .category__grid {
   display: grid;
   grid-template-columns: 1fr 1fr;

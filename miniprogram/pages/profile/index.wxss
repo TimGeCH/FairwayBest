@@ -11,7 +11,8 @@
 
 .profile__header {
   background-color: var(--color-black);
-  padding: 96rpx var(--spacing-12) var(--spacing-24);
+  padding: calc(constant(safe-area-inset-top) + 60rpx) var(--spacing-12) var(--spacing-24);
+  padding: calc(env(safe-area-inset-top) + 60rpx) var(--spacing-12) var(--spacing-24);
   display: flex;
   flex-direction: column;
   align-items: center;
