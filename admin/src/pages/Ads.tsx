@@ -181,22 +181,22 @@ export default function Ads() {
       <div className="bg-white border border-gray-200 overflow-hidden">
         <div className="p-4 border-b border-gray-100 bg-gray-50">
           <p className="text-[10px] text-gray-500 uppercase tracking-widest font-bold">
-            广告在首页顶部全屏轮播展示 · 支持自定义标题、颜色和外链
+            广告在首页顶部全屏轮播展示 · 推荐图片尺寸 750 x 1200 px（竖屏 5:8）· 支持自定义标题、颜色和外链
           </p>
         </div>
 
         {(showForm || editingId) && (
           <div className="p-6 border-b border-gray-200 bg-gray-50 space-y-5">
-            <div className="grid grid-cols-2 gap-6">
-              <div className="space-y-4">
+            <div className="grid grid-cols-[240px_1fr] gap-6">
+              <div className="space-y-3">
                 <div>
                   <label className="block text-[10px] font-bold uppercase tracking-widest text-gray-500 mb-2">
                     广告图片 *
                   </label>
                   <input ref={fileRef} type="file" accept="image/*" onChange={handleFileSelect} className="hidden" />
                   {previewUrl ? (
-                    <div className="relative group">
-                      <img src={previewUrl} alt="" className="w-full h-48 object-cover border border-gray-200" />
+                    <div className="relative group" style={{ aspectRatio: '5/8' }}>
+                      <img src={previewUrl} alt="" className="w-full h-full object-contain bg-black border border-gray-200" />
                       <button
                         onClick={() => fileRef.current?.click()}
                         className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-white text-xs font-bold uppercase tracking-widest"
@@ -207,12 +207,17 @@ export default function Ads() {
                   ) : (
                     <button
                       onClick={() => fileRef.current?.click()}
-                      className="w-full h-48 border-2 border-dashed border-gray-300 hover:border-black transition-colors flex flex-col items-center justify-center gap-2 text-gray-400 hover:text-black"
+                      className="w-full border-2 border-dashed border-gray-300 hover:border-black transition-colors flex flex-col items-center justify-center gap-2 text-gray-400 hover:text-black"
+                      style={{ aspectRatio: '5/8' }}
                     >
                       <Upload size={24} strokeWidth={1.5} />
                       <span className="text-xs font-bold uppercase tracking-widest">点击上传图片</span>
                     </button>
                   )}
+                  <p className="text-[10px] text-gray-400 mt-2 leading-relaxed">
+                    推荐尺寸: <span className="font-bold text-gray-600">750 x 1200 px</span><br />
+                    竖屏比例 5:8 · 支持 JPG / PNG
+                  </p>
                 </div>
               </div>
 
@@ -293,11 +298,11 @@ export default function Ads() {
                 <div key={id} className={`flex items-center gap-5 p-5 transition-colors hover:bg-gray-50 ${!ad.active ? 'opacity-50' : ''}`}>
                   <span className="text-gray-400 text-xs font-bold w-6 text-center">{index + 1}</span>
 
-                  <div className="w-32 h-20 flex-shrink-0 bg-gray-100 border border-gray-200 overflow-hidden">
+                  <div className="w-16 flex-shrink-0 bg-black border border-gray-200 overflow-hidden" style={{ aspectRatio: '5/8' }}>
                     {(ad.imageUrl || ad.image) ? (
                       <RetryImage src={ad.imageUrl || ad.image} alt={ad.title} className="w-full h-full object-cover" />
                     ) : (
-                      <div className="w-full h-full flex items-center justify-center text-gray-300 text-xs">No Image</div>
+                      <div className="w-full h-full flex items-center justify-center text-gray-300 text-xs">N/A</div>
                     )}
                   </div>
 

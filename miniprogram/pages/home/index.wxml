@@ -12,7 +12,7 @@
     >
       <swiper-item wx:for="{{adList}}" wx:key="_id">
         <view class="home-ad__slide" bindtap="onAdTap" data-url="{{item.linkUrl}}">
-          <retry-image src="{{item.image}}" mode="aspectFill" class-name="home-ad__slide-image" />
+          <retry-image src="{{item.image}}" mode="aspectFill" class-name="home-ad__image" />
           <view class="home-ad__slide-overlay">
             <view class="home-ad__slide-content">
               <text
