@@ -618,7 +618,7 @@ export default function ProductForm() {
                       type="button"
                       onClick={() => handleRecrop(index)}
                       title="重新裁剪"
-                      className="absolute top-0 right-0 w-6 h-6 bg-black/70 text-white flex items-center justify-center hover:bg-black transition-colors"
+                      className="absolute top-0 left-0 w-6 h-6 bg-black/70 text-white flex items-center justify-center hover:bg-black transition-colors"
                     >
                       <Crop size={12} />
                     </button>
