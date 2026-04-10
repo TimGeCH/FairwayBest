@@ -33,11 +33,8 @@ export default function Ads() {
       if (fileIds.length > 0) {
         try {
           const urlRes = await resolveFileUrls(fileIds);
-          if (urlRes.success) {
-            const urlMap: Record<string, string> = {};
-            (urlRes.data || []).forEach((item: { fileID: string; tempFileURL: string }) => {
-              if (item.tempFileURL) urlMap[item.fileID] = item.tempFileURL;
-            });
+          if (urlRes.success && urlRes.data) {
+            const urlMap = urlRes.data as Record<string, string>;
             return list.map(a => ({ ...a, imageUrl: urlMap[a.image] || a.image }));
           }
         } catch { /* fall through */ }
