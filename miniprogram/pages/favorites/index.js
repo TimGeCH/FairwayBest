@@ -16,6 +16,11 @@ Page({
   },
 
   _loadFavorites: function () {
+    var app = getApp();
+    if (app.globalData._isLoggedOut) {
+      this.setData({ favorites: [], loading: false });
+      return;
+    }
     var that = this;
     that.setData({ loading: true });
     cloudData.getFavorites().then(function (list) {

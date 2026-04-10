@@ -12,7 +12,14 @@ App({
       traceUser: true,
     });
 
-    _initLogin(this);
+    var loggedOut = false;
+    try { loggedOut = wx.getStorageSync('_loggedOut') === true; } catch (_) {}
+
+    if (!loggedOut) {
+      _initLogin(this);
+    } else {
+      this.globalData._isLoggedOut = true;
+    }
   },
 
   globalData: {
@@ -20,14 +27,32 @@ App({
     openid: null,
     userProfile: null,
     _loginCallbacks: [],
+    _isLoggedOut: false,
   },
 
   onLoginReady: function (cb) {
+    if (this.globalData._isLoggedOut) return;
     if (this.globalData.openid) {
       cb(this.globalData.userProfile);
     } else {
       this.globalData._loginCallbacks.push(cb);
     }
+  },
+
+  logout: function () {
+    this.globalData.openid = null;
+    this.globalData.userProfile = null;
+    this.globalData._isLoggedOut = true;
+    this.globalData._loginCallbacks = [];
+    cartUtil.resetForLogout();
+    try { wx.setStorageSync('_loggedOut', true); } catch (_) {}
+  },
+
+  reLogin: function (cb) {
+    this.globalData._isLoggedOut = false;
+    try { wx.removeStorageSync('_loggedOut'); } catch (_) {}
+    _initLogin(this);
+    if (cb) this.onLoginReady(cb);
   },
 });
 
@@ -47,6 +72,7 @@ function _initLogin(app) {
 
       app.globalData.openid = result.openid;
       app.globalData.userProfile = result.profile || null;
+      app.globalData._isLoggedOut = false;
 
       console.log('[login] ok — openid:', result.openid,
         '| isNewUser:', result.isNewUser,

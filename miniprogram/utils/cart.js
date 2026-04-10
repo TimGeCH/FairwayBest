@@ -180,6 +180,11 @@ function getTotalPrice() {
   }, 0);
 }
 
+function resetForLogout() {
+  _getApp().globalData.cart = [];
+  _cloudLoaded = false;
+}
+
 module.exports = {
   addToCart: addToCart,
   removeFromCart: removeFromCart,
@@ -190,4 +195,5 @@ module.exports = {
   getTotalPrice: getTotalPrice,
   loadCartFromCloud: loadCartFromCloud,
   isCloudLoaded: isCloudLoaded,
+  resetForLogout: resetForLogout,
 };

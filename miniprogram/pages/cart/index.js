@@ -14,6 +14,12 @@ Page({
       this.getTabBar().setData({ selected: 2 });
     }
 
+    var app = getApp();
+    if (app.globalData._isLoggedOut) {
+      this.setData({ cartItems: [], totalPrice: 0, totalItems: 0, isEmpty: true, loading: false });
+      return;
+    }
+
     if (!cart.isCloudLoaded()) {
       var that = this;
       that.setData({ loading: true });

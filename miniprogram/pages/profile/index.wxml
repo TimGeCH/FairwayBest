@@ -9,6 +9,7 @@
     <!-- Avatar: tap to pick WeChat avatar -->
     <view class="profile__avatar-wrap">
       <button
+        wx:if="{{loginReady}}"
         class="profile__avatar-btn"
         open-type="chooseAvatar"
         bindchooseavatar="onChooseAvatar"
@@ -26,27 +27,33 @@
           <image class="profile__avatar-edit-icon" src="/assets/icons/edit.svg" />
         </view>
       </button>
+      <view wx:else class="profile__avatar-initials" bindtap="onReLogin">
+        <text class="profile__avatar-initial-text">U</text>
+      </view>
     </view>
 
-    <!-- Nickname: looks like a label, tap to edit (WeChat suggests real name) -->
-    <input
-      class="profile__name-input"
-      type="nickname"
-      value="{{editNickname}}"
-      placeholder="{{loginReady ? '点击设置昵称' : '登录中...'}}"
-      placeholder-class="profile__name-placeholder"
-      bindinput="onNicknameChange"
-      bindblur="onNicknameBlur"
-    />
-
-    <view class="profile__member-code" bindtap="onCopyMemberCode">
-      <text class="profile__member-code-text">复制会员码</text>
-    </view>
+    <block wx:if="{{loginReady}}">
+      <input
+        class="profile__name-input"
+        type="nickname"
+        value="{{editNickname}}"
+        placeholder="点击设置昵称"
+        placeholder-class="profile__name-placeholder"
+        bindinput="onNicknameChange"
+        bindblur="onNicknameBlur"
+      />
+      <view class="profile__member-code" bindtap="onCopyMemberCode">
+        <text class="profile__member-code-text">复制会员码</text>
+      </view>
+    </block>
+    <block wx:else>
+      <text class="profile__name-input profile__name-placeholder" bindtap="onReLogin">点击登录</text>
+    </block>
 
   </view>
 
   <!-- ── Orders ── -->
-  <view wx:if="{{!loading}}" class="profile__orders">
+  <view wx:if="{{!loading && loginReady}}" class="profile__orders">
     <view class="profile__orders-top">
       <text class="profile__orders-title">我的订单</text>
       <text class="profile__orders-link" bindtap="onViewAllOrders">查看全部</text>
@@ -89,7 +96,7 @@
   </view>
 
   <!-- ── Beast Energy (Points) ── -->
-  <view wx:if="{{!loading}}" class="profile__energy-card">
+  <view wx:if="{{!loading && loginReady}}" class="profile__energy-card">
     <view class="profile__energy-header">
       <text class="profile__energy-title">⚡ 野兽能量</text>
     </view>
@@ -125,7 +132,8 @@
 
   <!-- ── Actions ── -->
   <view wx:if="{{!loading}}" class="profile__actions">
-    <button class="profile__btn profile__btn--outline" bindtap="onLogout">退出登录</button>
+    <button wx:if="{{loginReady}}" class="profile__btn profile__btn--outline" bindtap="onLogout">退出登录</button>
+    <button wx:else class="profile__btn profile__btn--primary" bindtap="onReLogin">登录</button>
   </view>
 
 </view>

@@ -16,6 +16,11 @@ Page({
   },
 
   _loadAddresses: function () {
+    var app = getApp();
+    if (app.globalData._isLoggedOut) {
+      this.setData({ addresses: [], loading: false });
+      return;
+    }
     var that = this;
     that.setData({ loading: true });
     cloudData.getAddresses().then(function (list) {
