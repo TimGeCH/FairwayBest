@@ -11,13 +11,15 @@
         data-id="{{item.id}}"
         bindtap="onTopCategoryTap"
       >
-        <view class="category__icon-wrap">
+        <!-- "全部" uses text circle, others use icon -->
+        <view class="category__icon-wrap {{item.id === 'all' ? 'category__icon-wrap--text' : ''}} {{activeTopId === item.id ? 'category__icon-wrap--active' : ''}}">
           <retry-image
-            wx:if="{{item.icon}}"
+            wx:if="{{item.icon && item.id !== 'all'}}"
             src="{{item.icon}}"
             mode="aspectFit"
             class-name="category__icon-img"
           />
+          <text wx:elif="{{item.id === 'all'}}" class="category__icon-text">全部</text>
           <text wx:else class="category__icon-placeholder">{{item.name[0]}}</text>
         </view>
         <text class="category__icon-name {{activeTopId === item.id ? 'category__icon-name--active' : ''}}">{{item.name}}</text>
@@ -25,7 +27,7 @@
       <!-- "更多" button when > 5 items -->
       <view
         wx:if="{{topCategories.length > 5}}"
-        class="category__icon-item"
+        class="category__icon-item category__icon-item--more"
         bindtap="onToggleMoreMenu"
       >
         <view class="category__icon-wrap">
@@ -47,13 +49,15 @@
         data-id="{{item.id}}"
         bindtap="onTopCategoryTap"
       >
-        <view class="category__dropdown-icon-wrap">
+        <!-- "全部" uses text circle, others use icon -->
+        <view class="category__dropdown-icon-wrap {{item.id === 'all' ? 'category__dropdown-icon-wrap--text' : ''}} {{activeTopId === item.id ? 'category__dropdown-icon-wrap--active' : ''}}">
           <retry-image
-            wx:if="{{item.icon}}"
+            wx:if="{{item.icon && item.id !== 'all'}}"
             src="{{item.icon}}"
             mode="aspectFit"
             class-name="category__dropdown-icon-img"
           />
+          <text wx:elif="{{item.id === 'all'}}" class="category__dropdown-icon-text">全部</text>
           <text wx:else class="category__dropdown-icon-placeholder">{{item.name[0]}}</text>
         </view>
         <text class="category__dropdown-text {{activeTopId === item.id ? 'category__dropdown-text--active' : ''}}">{{item.name}}</text>
