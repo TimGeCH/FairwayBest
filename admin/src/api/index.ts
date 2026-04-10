@@ -142,6 +142,7 @@ export async function fetchProducts(params?: {
   keyword?: string;
   category?: string;
   isListed?: string;
+  inCarousel?: string;
 }): Promise<ApiResponse<ProductListData>> {
   const query = new URLSearchParams();
   if (params?.page) query.set('page', String(params.page));
@@ -149,6 +150,7 @@ export async function fetchProducts(params?: {
   if (params?.keyword) query.set('keyword', params.keyword);
   if (params?.category) query.set('category', params.category);
   if (params?.isListed) query.set('isListed', params.isListed);
+  if (params?.inCarousel) query.set('inCarousel', params.inCarousel);
   query.set('withCount', 'true');
   const qs = query.toString();
   return request(`/api/products${qs ? '?' + qs : ''}`);
