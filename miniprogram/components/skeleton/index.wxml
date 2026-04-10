@@ -1,0 +1,75 @@
+<!-- Home skeleton -->
+<view wx:if="{{type === 'home'}}" class="sk">
+  <view class="sk__block" style="width:100%;height:400rpx;"></view>
+  <view class="sk__row" style="padding:24rpx 32rpx;gap:16rpx;">
+    <view class="sk__block sk__round" style="width:120rpx;height:60rpx;"></view>
+    <view class="sk__block sk__round" style="width:120rpx;height:60rpx;"></view>
+  </view>
+  <view class="sk__block" style="width:100%;height:500rpx;margin-top:16rpx;"></view>
+  <view class="sk__row" style="padding:32rpx;">
+    <view class="sk__block" style="width:200rpx;height:28rpx;"></view>
+  </view>
+  <view class="sk__row" style="padding:0 32rpx;gap:20rpx;">
+    <view class="sk__block" style="width:280rpx;height:380rpx;border-radius:8rpx;"></view>
+    <view class="sk__block" style="width:280rpx;height:380rpx;border-radius:8rpx;"></view>
+  </view>
+</view>
+
+<!-- Category skeleton -->
+<view wx:elif="{{type === 'category'}}" class="sk">
+  <view class="sk__row" style="padding:20rpx 24rpx;gap:16rpx;justify-content:space-around;">
+    <view class="sk__col" wx:for="{{5}}" wx:key="*this">
+      <view class="sk__block sk__circle" style="width:80rpx;height:80rpx;"></view>
+      <view class="sk__block" style="width:60rpx;height:20rpx;margin-top:8rpx;"></view>
+    </view>
+  </view>
+  <view class="sk__divider"></view>
+  <view class="sk__row" style="flex:1;overflow:hidden;">
+    <view style="width:176rpx;padding:16rpx 0;">
+      <view class="sk__block" style="width:120rpx;height:36rpx;margin:20rpx auto;" wx:for="{{6}}" wx:key="*this"></view>
+    </view>
+    <view style="flex:1;padding:24rpx;">
+      <view class="sk__row" style="gap:16rpx;margin-bottom:24rpx;">
+        <view class="sk__block sk__round" style="width:100rpx;height:48rpx;"></view>
+        <view class="sk__block sk__round" style="width:100rpx;height:48rpx;"></view>
+      </view>
+      <view style="display:grid;grid-template-columns:1fr 1fr;gap:20rpx;">
+        <view wx:for="{{4}}" wx:key="*this">
+          <view class="sk__block" style="width:100%;padding-top:125%;"></view>
+          <view class="sk__block" style="width:80%;height:22rpx;margin-top:12rpx;"></view>
+          <view class="sk__block" style="width:50%;height:22rpx;margin-top:8rpx;"></view>
+        </view>
+      </view>
+    </view>
+  </view>
+</view>
+
+<!-- Cart skeleton -->
+<view wx:elif="{{type === 'cart'}}" class="sk" style="padding:32rpx;">
+  <view class="sk__block" style="width:200rpx;height:32rpx;margin-bottom:32rpx;"></view>
+  <view wx:for="{{3}}" wx:key="*this" class="sk__row" style="gap:20rpx;margin-bottom:24rpx;">
+    <view class="sk__block" style="width:160rpx;height:160rpx;border-radius:8rpx;"></view>
+    <view style="flex:1;">
+      <view class="sk__block" style="width:80%;height:28rpx;"></view>
+      <view class="sk__block" style="width:50%;height:22rpx;margin-top:12rpx;"></view>
+      <view class="sk__block" style="width:120rpx;height:28rpx;margin-top:24rpx;"></view>
+    </view>
+  </view>
+</view>
+
+<!-- Profile skeleton -->
+<view wx:elif="{{type === 'profile'}}" class="sk">
+  <view style="display:flex;flex-direction:column;align-items:center;padding-top:160rpx;padding-bottom:48rpx;">
+    <view class="sk__block sk__circle" style="width:128rpx;height:128rpx;"></view>
+    <view class="sk__block" style="width:160rpx;height:32rpx;margin-top:24rpx;"></view>
+    <view class="sk__block sk__round" style="width:140rpx;height:40rpx;margin-top:16rpx;"></view>
+  </view>
+  <view style="padding:0 32rpx;">
+    <view class="sk__block" style="width:100%;height:140rpx;border-radius:8rpx;margin-bottom:24rpx;"></view>
+    <view class="sk__block" style="width:100%;height:200rpx;border-radius:8rpx;margin-bottom:24rpx;"></view>
+    <view wx:for="{{4}}" wx:key="*this" class="sk__row" style="padding:20rpx 0;gap:16rpx;">
+      <view class="sk__block sk__circle" style="width:40rpx;height:40rpx;"></view>
+      <view class="sk__block" style="width:160rpx;height:28rpx;"></view>
+    </view>
+  </view>
+</view>

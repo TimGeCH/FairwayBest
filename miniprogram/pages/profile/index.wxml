@@ -1,8 +1,10 @@
 <page-meta root-background-color="#ffffff" background-color="#ffffff" />
 <view class="profile">
 
+  <skeleton wx:if="{{loading}}" type="profile" />
+
   <!-- ── Header ── -->
-  <view class="profile__header">
+  <view wx:if="{{!loading}}" class="profile__header">
 
     <!-- Avatar: tap to pick WeChat avatar -->
     <view class="profile__avatar-wrap">
@@ -44,7 +46,7 @@
   </view>
 
   <!-- ── Orders ── -->
-  <view class="profile__orders">
+  <view wx:if="{{!loading}}" class="profile__orders">
     <view class="profile__orders-top">
       <text class="profile__orders-title">我的订单</text>
       <text class="profile__orders-link" bindtap="onViewAllOrders">查看全部</text>
@@ -87,7 +89,7 @@
   </view>
 
   <!-- ── Beast Energy (Points) ── -->
-  <view class="profile__energy-card">
+  <view wx:if="{{!loading}}" class="profile__energy-card">
     <view class="profile__energy-header">
       <text class="profile__energy-title">⚡ 野兽能量</text>
     </view>
@@ -105,7 +107,7 @@
   </view>
 
   <!-- ── Menu ── -->
-  <view class="profile__menu">
+  <view wx:if="{{!loading}}" class="profile__menu">
     <view
       wx:for="{{menuItems}}"
       wx:key="id"
@@ -122,7 +124,7 @@
   </view>
 
   <!-- ── Actions ── -->
-  <view class="profile__actions">
+  <view wx:if="{{!loading}}" class="profile__actions">
     <button class="profile__btn profile__btn--outline" bindtap="onLogout">退出登录</button>
   </view>
 

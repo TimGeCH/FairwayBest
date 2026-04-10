@@ -1,9 +1,11 @@
 <view class="home">
+  <skeleton wx:if="{{loading}}" type="home" />
+
   <!-- Announcement bar at very top -->
-  <announcement-bar announcements="{{announcements}}" />
+  <announcement-bar wx:if="{{!loading}}" announcements="{{announcements}}" />
 
   <!-- Primary ad carousel -->
-  <view wx:if="{{primaryAds.length > 0}}" class="home-ad">
+  <view wx:if="{{!loading && primaryAds.length > 0}}" class="home-ad">
     <swiper
       class="home-ad__swiper"
       autoplay
@@ -41,7 +43,7 @@
   </view>
 
   <!-- Secondary ads (horizontal cards) -->
-  <view wx:if="{{secondaryAds.length > 0}}" class="home-secondary">
+  <view wx:if="{{!loading && secondaryAds.length > 0}}" class="home-secondary">
     <view
       wx:for="{{secondaryAds}}"
       wx:key="_id"
@@ -70,7 +72,7 @@
   </view>
 
   <!-- Product carousel -->
-  <view class="home__carousel">
+  <view wx:if="{{!loading}}" class="home__carousel">
     <swiper
       class="home__swiper"
       autoplay
@@ -103,12 +105,12 @@
   </view>
 
   <!-- Search bar -->
-  <view class="home__search">
+  <view wx:if="{{!loading}}" class="home__search">
     <search-bar placeholder="搜索商品..." bind:search="onSearch" />
   </view>
 
   <!-- Search results -->
-  <view wx:if="{{searchResults.length > 0}}" class="home__section">
+  <view wx:if="{{!loading && searchResults.length > 0}}" class="home__section">
     <section-header title="搜索结果" />
     <scroll-view
       class="home__scroll home__scroll--snap"
@@ -134,5 +136,5 @@
     </scroll-view>
   </view>
 
-  <view class="home__bottom-spacer"></view>
+  <view wx:if="{{!loading}}" class="home__bottom-spacer"></view>
 </view>

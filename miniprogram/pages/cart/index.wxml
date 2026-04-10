@@ -1,8 +1,5 @@
 <view class="cart">
-  <view wx:if="{{loading}}" class="cart__loading">
-    <view class="cart__loading-spinner"></view>
-    <text class="cart__loading-text">加载购物车...</text>
-  </view>
+  <skeleton wx:if="{{loading}}" type="cart" />
 
   <view wx:elif="{{isEmpty}}" class="cart__empty">
     <view class="cart__empty-icon-box">

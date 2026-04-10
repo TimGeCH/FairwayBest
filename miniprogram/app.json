@@ -55,6 +55,7 @@
   "style": "v2",
   "lazyCodeLoading": "requiredComponents",
   "usingComponents": {
-    "retry-image": "/components/retry-image/index"
+    "retry-image": "/components/retry-image/index",
+    "skeleton": "/components/skeleton/index"
   }
 }

@@ -1,7 +1,8 @@
 import { useState, useEffect, useRef, useCallback, type FormEvent, type ChangeEvent } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { Plus, Trash2, ArrowLeft, X, GripVertical, ChevronDown, ChevronRight } from 'lucide-react';
+import { Plus, Trash2, ArrowLeft, X, GripVertical, ChevronDown, ChevronRight, Crop } from 'lucide-react';
 import RetryImage from '../components/RetryImage';
+import ImageCropper from '../components/ImageCropper';
 import ReactQuill from 'react-quill-new';
 import 'react-quill-new/dist/quill.snow.css';
 import {
@@ -232,6 +233,11 @@ export default function ProductForm() {
   const [mainImages, setMainImages] = useState<ImageItem[]>([]);
   const [dragIndex, setDragIndex] = useState<number | null>(null);
 
+  // Crop state: queue of files waiting to be cropped, plus the current one being cropped
+  const [cropQueue, setCropQueue] = useState<File[]>([]);
+  const [cropSrc, setCropSrc] = useState<string | null>(null);
+  const [recropIndex, setRecropIndex] = useState<number | null>(null);
+
   const [originalProduct, setOriginalProduct] = useState<Product | null>(null);
 
   // Set default category when categories load (for new product only)
@@ -357,13 +363,61 @@ export default function ProductForm() {
   // ── Main image handlers ──────────────────────────────────────────
   function handleMainImagesAdd(e: ChangeEvent<HTMLInputElement>) {
     const files = Array.from(e.target.files || []);
-    const newItems: ImageItem[] = files.map(f => ({
-      file: f,
-      preview: URL.createObjectURL(f),
-      isExisting: false,
-    }));
-    setMainImages(prev => [...prev, ...newItems]);
+    if (files.length === 0) return;
     e.target.value = '';
+    setCropQueue(files.slice(1));
+    setCropSrc(URL.createObjectURL(files[0]));
+    setRecropIndex(null);
+  }
+
+  function onCropDone(blob: Blob) {
+    const file = new File([blob], `crop_${Date.now()}.webp`, { type: 'image/webp' });
+    const preview = URL.createObjectURL(blob);
+
+    if (recropIndex !== null) {
+      setMainImages(prev => {
+        const next = [...prev];
+        const old = next[recropIndex];
+        if (old && !old.isExisting) URL.revokeObjectURL(old.preview);
+        next[recropIndex] = { file, preview, isExisting: false };
+        return next;
+      });
+      setRecropIndex(null);
+      setCropSrc(null);
+      return;
+    }
+
+    setMainImages(prev => [...prev, { file, preview, isExisting: false }]);
+
+    if (cropQueue.length > 0) {
+      const [next, ...rest] = cropQueue;
+      setCropQueue(rest);
+      if (cropSrc) URL.revokeObjectURL(cropSrc);
+      setCropSrc(URL.createObjectURL(next));
+    } else {
+      if (cropSrc) URL.revokeObjectURL(cropSrc);
+      setCropSrc(null);
+    }
+  }
+
+  function onCropCancel() {
+    if (cropSrc) URL.revokeObjectURL(cropSrc);
+    if (cropQueue.length > 0) {
+      const [next, ...rest] = cropQueue;
+      setCropQueue(rest);
+      setCropSrc(URL.createObjectURL(next));
+    } else {
+      setCropSrc(null);
+      setCropQueue([]);
+    }
+    setRecropIndex(null);
+  }
+
+  function handleRecrop(index: number) {
+    const item = mainImages[index];
+    if (!item) return;
+    setRecropIndex(index);
+    setCropSrc(item.preview);
   }
 
   function removeMainImage(index: number) {
@@ -559,6 +613,16 @@ export default function ProductForm() {
                   <div className="absolute bottom-1 left-1/2 -translate-x-1/2 text-white opacity-0 group-hover:opacity-80 transition-opacity">
                     <GripVertical size={16} />
                   </div>
+                  {!item.isExisting && (
+                    <button
+                      type="button"
+                      onClick={() => handleRecrop(index)}
+                      title="重新裁剪"
+                      className="absolute top-0 right-0 w-6 h-6 bg-black/70 text-white flex items-center justify-center hover:bg-black transition-colors"
+                    >
+                      <Crop size={12} />
+                    </button>
+                  )}
                   <button
                     type="button"
                     onClick={() => removeMainImage(index)}
@@ -880,6 +944,16 @@ export default function ProductForm() {
 
         </form>
       </div>
+
+      {/* Image Cropper Modal */}
+      {cropSrc && (
+        <ImageCropper
+          imageSrc={cropSrc}
+          aspect={4 / 5}
+          onCropDone={onCropDone}
+          onCancel={onCropCancel}
+        />
+      )}
     </div>
   );
 }

@@ -26,6 +26,7 @@ function _attachLabelDetails(products, labelMap) {
 
 Page({
   data: {
+    loading: true,
     primaryAds: [],
     secondaryAds: [],
     currentAd: 0,
@@ -41,7 +42,7 @@ Page({
   onLoad: function () {
     var that = this;
 
-    cloudData.getAds().then(function (ads) {
+    var adsReady = cloudData.getAds().then(function (ads) {
       var primary = [];
       var secondary = [];
       for (var i = 0; i < ads.length; i++) {
@@ -58,7 +59,7 @@ Page({
       that.setData({ announcements: texts });
     });
 
-    cloudData.getCarouselProducts().then(function (carouselProducts) {
+    var carouselReady = cloudData.getCarouselProducts().then(function (carouselProducts) {
       that.setData({ carouselProducts: carouselProducts });
     });
 
@@ -71,6 +72,12 @@ Page({
     }).catch(function (err) {
       console.error('[home] Failed to load data:', err);
     });
+
+    Promise.all([adsReady, carouselReady]).then(function () {
+      that.setData({ loading: false });
+    }).catch(function () {
+      that.setData({ loading: false });
+    });
   },
 
   onShow: function () {
@@ -78,6 +85,7 @@ Page({
       this.getTabBar().setData({ selected: 0 });
       this.getTabBar().updateCartBadge();
     }
+    wx.pageScrollTo({ scrollTop: 0, duration: 0 });
   },
 
   onAdChange: function (e) {

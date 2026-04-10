@@ -1,7 +1,9 @@
 <page-meta root-background-color="#ffffff" background-color="#ffffff" />
 <view class="category">
+  <skeleton wx:if="{{loadingData}}" type="category" />
+
   <!-- Category icon grid (show first 5, or all if ≤ 5) -->
-  <view class="category__icon-nav">
+  <view wx:if="{{!loadingData}}" class="category__icon-nav">
     <view class="category__icon-grid">
       <view
         wx:for="{{topCategories}}"
@@ -39,8 +41,8 @@
   </view>
 
   <!-- Dropdown overlay -->
-  <view wx:if="{{showMoreMenu}}" class="category__dropdown-mask" bindtap="onCloseMoreMenu"></view>
-  <view wx:if="{{showMoreMenu}}" class="category__dropdown">
+  <view wx:if="{{!loadingData && showMoreMenu}}" class="category__dropdown-mask" bindtap="onCloseMoreMenu"></view>
+  <view wx:if="{{!loadingData && showMoreMenu}}" class="category__dropdown">
     <view class="category__dropdown-grid">
       <view
         wx:for="{{topCategories}}"
@@ -70,7 +72,7 @@
     </view>
   </view>
 
-  <view class="category__body">
+  <view wx:if="{{!loadingData}}" class="category__body">
     <!-- Sidebar — hot recommend + brands -->
     <scroll-view class="category__sidebar" scroll-y enhanced show-scrollbar="{{false}}">
       <view
@@ -171,10 +173,6 @@
           <text class="category__empty-text">未找到商品</text>
         </view>
       </block>
-
-      <view wx:if="{{loadingData}}" class="category__empty">
-        <text class="category__empty-text">加载中...</text>
-      </view>
 
       <view class="category__bottom-spacer"></view>
     </scroll-view>

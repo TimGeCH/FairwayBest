@@ -8,6 +8,7 @@ Page({
     editNickname: '',
     saving: false,
     loginReady: false,
+    loading: true,
     beastEnergy: 0,
     pendingPaymentCount: 0,
     shippedCount: 0,
@@ -62,6 +63,7 @@ Page({
       editNickname: nickname,
       avatarInitial: initial,
       loginReady: true,
+      loading: false,
     });
   },
 
