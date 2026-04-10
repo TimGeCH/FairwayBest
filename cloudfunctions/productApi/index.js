@@ -373,17 +373,22 @@ async function createCategory(data) {
 
 async function updateCategory(data) {
   if (!data || !data._id) return fail('Missing _id');
-  if (!String(data.name || '').trim()) return fail('name is required');
 
-  const name = String(data.name).trim();
+  const fields = { updatedAt: db.serverDate() };
 
-  const existing = await db.collection('categories').where({ name: name }).get();
-  if (existing.data.length > 0 && existing.data[0]._id !== data._id) {
-    return fail('Category "' + name + '" already exists');
+  if (data.name !== undefined) {
+    var name = String(data.name).trim();
+    if (!name) return fail('name is required');
+    var existing = await db.collection('categories').where({ name: name }).get();
+    if (existing.data.length > 0 && existing.data[0]._id !== data._id) {
+      return fail('Category "' + name + '" already exists');
+    }
+    fields.name = name;
   }
 
-  const fields = { name: name, updatedAt: db.serverDate() };
   if (data.icon !== undefined) fields.icon = data.icon;
+
+  if (Object.keys(fields).length <= 1) return fail('No fields to update');
 
   const res = await db.collection('categories').doc(data._id).update({ data: fields });
   return ok({ updated: res.stats.updated });
