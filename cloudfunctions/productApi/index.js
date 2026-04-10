@@ -758,7 +758,7 @@ async function deleteAnnouncement(data) {
   return ok({ removed: res.stats.removed });
 }
 
-// ── Ads (home full-screen banner) ────────────────────────────────
+// ── Ads (home banners) ───────────────────────────────────────────
 
 const ADS_COLLECTION = 'ads';
 
@@ -774,6 +774,7 @@ async function getAds() {
 async function createAd(data) {
   if (!data || !data.image) return fail('image is required');
 
+  const adType = data.type === 'secondary' ? 'secondary' : 'primary';
   const countRes = await db.collection(ADS_COLLECTION).count();
   const now = db.serverDate();
 
@@ -784,6 +785,7 @@ async function createAd(data) {
       titleColor: data.titleColor || '#FFFFFF',
       linkUrl: String(data.linkUrl || '').trim(),
       active: data.active !== false,
+      type: adType,
       order: typeof data.order === 'number' ? data.order : countRes.total + 1,
       createdAt: now,
       updatedAt: now,
@@ -801,6 +803,7 @@ async function updateAd(data) {
   if (data.titleColor !== undefined) fields.titleColor = data.titleColor;
   if (data.linkUrl !== undefined) fields.linkUrl = String(data.linkUrl).trim();
   if (data.active !== undefined) fields.active = Boolean(data.active);
+  if (data.type !== undefined) fields.type = data.type;
   if (data.order !== undefined) fields.order = Number(data.order);
   if (Object.keys(fields).length === 0) return fail('No fields to update');
   fields.updatedAt = db.serverDate();

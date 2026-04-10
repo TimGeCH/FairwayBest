@@ -75,6 +75,7 @@ export interface Ad {
   titleColor: string;
   linkUrl: string;
   active: boolean;
+  type: 'primary' | 'secondary';
   order: number;
 }
 

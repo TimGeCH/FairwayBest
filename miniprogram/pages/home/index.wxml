@@ -1,6 +1,9 @@
 <view class="home">
-  <!-- Full-screen ad carousel -->
-  <view wx:if="{{adList.length > 0}}" class="home-ad">
+  <!-- Announcement bar at very top -->
+  <announcement-bar announcements="{{announcements}}" />
+
+  <!-- Primary ad carousel -->
+  <view wx:if="{{primaryAds.length > 0}}" class="home-ad">
     <swiper
       class="home-ad__swiper"
       autoplay
@@ -10,7 +13,7 @@
       bindchange="onAdChange"
       duration="{{700}}"
     >
-      <swiper-item wx:for="{{adList}}" wx:key="_id">
+      <swiper-item wx:for="{{primaryAds}}" wx:key="_id">
         <view class="home-ad__slide" bindtap="onAdTap" data-url="{{item.linkUrl}}">
           <retry-image src="{{item.image}}" mode="aspectFill" class-name="home-ad__image" />
           <view class="home-ad__slide-overlay">
@@ -30,14 +33,39 @@
     </swiper>
     <view class="home-ad__indicators">
       <view
-        wx:for="{{adList}}"
+        wx:for="{{primaryAds}}"
         wx:key="_id"
         class="home-ad__indicator {{currentAd === index ? 'home-ad__indicator--active' : ''}}"
       ></view>
     </view>
   </view>
 
-  <announcement-bar announcements="{{announcements}}" />
+  <!-- Secondary ads (horizontal cards) -->
+  <view wx:if="{{secondaryAds.length > 0}}" class="home-secondary">
+    <view
+      wx:for="{{secondaryAds}}"
+      wx:key="_id"
+      class="home-secondary__card"
+      bindtap="onAdTap"
+      data-url="{{item.linkUrl}}"
+    >
+      <retry-image src="{{item.image}}" mode="aspectFill" class-name="home-secondary__image" />
+      <view class="home-secondary__overlay">
+        <view class="home-secondary__content">
+          <text
+            wx:if="{{item.title}}"
+            class="home-secondary__title"
+            style="color: {{item.titleColor || '#FFFFFF'}}"
+          >{{item.title}}</text>
+          <text
+            wx:if="{{item.linkUrl}}"
+            class="home-secondary__link"
+            style="color: {{item.titleColor || '#FFFFFF'}}"
+          >>>></text>
+        </view>
+      </view>
+    </view>
+  </view>
 
   <!-- Product carousel -->
   <view class="home__carousel">

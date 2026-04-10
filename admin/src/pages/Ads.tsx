@@ -16,6 +16,25 @@ import RetryImage from '../components/RetryImage';
 
 const ADS_KEY = 'ads';
 
+type AdTab = 'primary' | 'secondary';
+
+const TAB_META: Record<AdTab, { label: string; desc: string; size: string; ratio: string; aspect: string }> = {
+  primary: {
+    label: '主广告',
+    desc: '首页顶部竖屏全屏轮播',
+    size: '750 x 1200 px',
+    ratio: '5:8 竖屏',
+    aspect: '5/8',
+  },
+  secondary: {
+    label: '副广告',
+    desc: '主广告下方横向卡片 · 圆角设计',
+    size: '1380 x 690 px',
+    ratio: '2:1 横屏',
+    aspect: '2/1',
+  },
+};
+
 interface AdFormData {
   title: string;
   titleColor: string;
@@ -23,7 +42,7 @@ interface AdFormData {
 }
 
 export default function Ads() {
-  const { data: ads = [], loading, mutate, softRefresh } = useSWR<Ad[]>(
+  const { data: allAds = [], loading, mutate, softRefresh } = useSWR<Ad[]>(
     ADS_KEY,
     async () => {
       const res = await fetchAds();
@@ -41,6 +60,7 @@ export default function Ads() {
       }
       return list;
     },
+    { staleTTL: 300_000 },
   );
   const setAds = (updater: Ad[] | ((prev: Ad[]) => Ad[])) => {
     mutate(prev => {
@@ -49,6 +69,7 @@ export default function Ads() {
     });
   };
 
+  const [activeTab, setActiveTab] = useState<AdTab>('primary');
   const [showForm, setShowForm] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [form, setForm] = useState<AdFormData>({ title: '', titleColor: '#FFFFFF', linkUrl: '' });
@@ -56,6 +77,15 @@ export default function Ads() {
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [pendingFile, setPendingFile] = useState<File | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+
+  const meta = TAB_META[activeTab];
+  const ads = allAds.filter(a => (a.type || 'primary') === activeTab);
+
+  function switchTab(tab: AdTab) {
+    if (tab === activeTab) return;
+    resetForm();
+    setActiveTab(tab);
+  }
 
   function resetForm() {
     setForm({ title: '', titleColor: '#FFFFFF', linkUrl: '' });
@@ -89,6 +119,7 @@ export default function Ads() {
         titleColor: form.titleColor,
         linkUrl: form.linkUrl,
         active: true,
+        type: activeTab,
         order: ads.length + 1,
       });
       if (res.success) {
@@ -163,6 +194,11 @@ export default function Ads() {
     }
   }
 
+  const isPrimary = activeTab === 'primary';
+  const previewWidth = isPrimary ? '240px' : '100%';
+  const gridCols = isPrimary ? 'grid-cols-[240px_1fr]' : 'grid-cols-1';
+  const thumbWidth = isPrimary ? 'w-16' : 'w-28';
+
   return (
     <div className="space-y-8 font-sans">
       <div className="flex justify-between items-center">
@@ -173,21 +209,38 @@ export default function Ads() {
             className="bg-black text-white py-2 px-5 text-xs uppercase tracking-widest font-bold hover:bg-gray-800 transition-colors flex items-center gap-2"
           >
             <Plus size={14} strokeWidth={2} />
-            新增广告
+            新增{meta.label}
           </button>
         )}
+      </div>
+
+      {/* Tabs */}
+      <div className="flex gap-0 border-b border-gray-200">
+        {(Object.keys(TAB_META) as AdTab[]).map(tab => (
+          <button
+            key={tab}
+            onClick={() => switchTab(tab)}
+            className={`py-3 px-6 text-xs font-bold uppercase tracking-widest transition-colors border-b-2 ${
+              activeTab === tab
+                ? 'text-black border-black'
+                : 'text-gray-400 border-transparent hover:text-gray-600'
+            }`}
+          >
+            {TAB_META[tab].label}
+          </button>
+        ))}
       </div>
 
       <div className="bg-white border border-gray-200 overflow-hidden">
         <div className="p-4 border-b border-gray-100 bg-gray-50">
           <p className="text-[10px] text-gray-500 uppercase tracking-widest font-bold">
-            广告在首页顶部全屏轮播展示 · 推荐图片尺寸 750 x 1200 px（竖屏 5:8）· 支持自定义标题、颜色和外链
+            {meta.desc} · 推荐图片尺寸 {meta.size}（{meta.ratio}）· 支持自定义标题、颜色和外链
           </p>
         </div>
 
         {(showForm || editingId) && (
           <div className="p-6 border-b border-gray-200 bg-gray-50 space-y-5">
-            <div className="grid grid-cols-[240px_1fr] gap-6">
+            <div className={`grid ${gridCols} gap-6`}>
               <div className="space-y-3">
                 <div>
                   <label className="block text-[10px] font-bold uppercase tracking-widest text-gray-500 mb-2">
@@ -195,11 +248,11 @@ export default function Ads() {
                   </label>
                   <input ref={fileRef} type="file" accept="image/*" onChange={handleFileSelect} className="hidden" />
                   {previewUrl ? (
-                    <div className="relative group" style={{ aspectRatio: '5/8' }}>
-                      <img src={previewUrl} alt="" className="w-full h-full object-contain bg-black border border-gray-200" />
+                    <div className="relative group" style={{ width: previewWidth, aspectRatio: meta.aspect }}>
+                      <img src={previewUrl} alt="" className="w-full h-full object-contain bg-black border border-gray-200 rounded" />
                       <button
                         onClick={() => fileRef.current?.click()}
-                        className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-white text-xs font-bold uppercase tracking-widest"
+                        className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-white text-xs font-bold uppercase tracking-widest rounded"
                       >
                         更换图片
                       </button>
@@ -207,16 +260,16 @@ export default function Ads() {
                   ) : (
                     <button
                       onClick={() => fileRef.current?.click()}
-                      className="w-full border-2 border-dashed border-gray-300 hover:border-black transition-colors flex flex-col items-center justify-center gap-2 text-gray-400 hover:text-black"
-                      style={{ aspectRatio: '5/8' }}
+                      className="border-2 border-dashed border-gray-300 hover:border-black transition-colors flex flex-col items-center justify-center gap-2 text-gray-400 hover:text-black rounded"
+                      style={{ width: previewWidth, aspectRatio: meta.aspect }}
                     >
                       <Upload size={24} strokeWidth={1.5} />
                       <span className="text-xs font-bold uppercase tracking-widest">点击上传图片</span>
                     </button>
                   )}
                   <p className="text-[10px] text-gray-400 mt-2 leading-relaxed">
-                    推荐尺寸: <span className="font-bold text-gray-600">750 x 1200 px</span><br />
-                    竖屏比例 5:8 · 支持 JPG / PNG
+                    推荐尺寸: <span className="font-bold text-gray-600">{meta.size}</span><br />
+                    {meta.ratio} · 支持 JPG / PNG
                   </p>
                 </div>
               </div>
@@ -230,7 +283,7 @@ export default function Ads() {
                     type="text"
                     value={form.title}
                     onChange={e => setForm(f => ({ ...f, title: e.target.value }))}
-                    placeholder="在图片左下角显示的标题文字"
+                    placeholder="在图片上显示的标题文字"
                     className="w-full p-2.5 border border-gray-300 focus:outline-none focus:border-black text-xs"
                   />
                 </div>
@@ -298,7 +351,7 @@ export default function Ads() {
                 <div key={id} className={`flex items-center gap-5 p-5 transition-colors hover:bg-gray-50 ${!ad.active ? 'opacity-50' : ''}`}>
                   <span className="text-gray-400 text-xs font-bold w-6 text-center">{index + 1}</span>
 
-                  <div className="w-16 flex-shrink-0 bg-black border border-gray-200 overflow-hidden" style={{ aspectRatio: '5/8' }}>
+                  <div className={`${thumbWidth} flex-shrink-0 bg-black border border-gray-200 overflow-hidden rounded`} style={{ aspectRatio: meta.aspect }}>
                     {(ad.imageUrl || ad.image) ? (
                       <RetryImage src={ad.imageUrl || ad.image} alt={ad.title} className="w-full h-full object-cover" />
                     ) : (
@@ -314,7 +367,7 @@ export default function Ads() {
                       </p>
                     )}
                     <div className="flex items-center gap-2 mt-1">
-                      <span className="inline-block w-3 h-3 border border-gray-200" style={{ backgroundColor: ad.titleColor }} />
+                      <span className="inline-block w-3 h-3 border border-gray-200 rounded-sm" style={{ backgroundColor: ad.titleColor }} />
                       <span className="text-[10px] text-gray-400 font-mono">{ad.titleColor}</span>
                     </div>
                   </div>
@@ -344,7 +397,7 @@ export default function Ads() {
 
             {ads.length === 0 && !showForm && (
               <div className="p-8 text-center text-gray-400 text-xs uppercase tracking-widest">
-                暂无广告，点击右上角新增
+                暂无{meta.label}，点击右上角新增
               </div>
             )}
           </div>

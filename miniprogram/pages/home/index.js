@@ -26,7 +26,8 @@ function _attachLabelDetails(products, labelMap) {
 
 Page({
   data: {
-    adList: [],
+    primaryAds: [],
+    secondaryAds: [],
     currentAd: 0,
     carouselProducts: [],
     announcements: [],
@@ -41,7 +42,16 @@ Page({
     var that = this;
 
     cloudData.getAds().then(function (ads) {
-      that.setData({ adList: ads });
+      var primary = [];
+      var secondary = [];
+      for (var i = 0; i < ads.length; i++) {
+        if (ads[i].type === 'secondary') {
+          secondary.push(ads[i]);
+        } else {
+          primary.push(ads[i]);
+        }
+      }
+      that.setData({ primaryAds: primary, secondaryAds: secondary });
     });
 
     cloudData.getAnnouncements().then(function (texts) {
@@ -77,14 +87,19 @@ Page({
   onAdTap: function (e) {
     var url = e.currentTarget.dataset.url;
     if (!url) return;
-    wx.setClipboardData({
-      data: url,
-      success: function () {
-        wx.showModal({
-          title: '链接已复制',
-          content: '链接已复制到剪贴板，请在浏览器中打开访问',
-          showCancel: false,
-          confirmText: '好的',
+    wx.navigateTo({
+      url: '/pages/webview/index?url=' + encodeURIComponent(url),
+      fail: function () {
+        wx.setClipboardData({
+          data: url,
+          success: function () {
+            wx.showModal({
+              title: '链接已复制',
+              content: '无法直接打开链接，已复制到剪贴板，请在浏览器中访问',
+              showCancel: false,
+              confirmText: '好的',
+            });
+          },
         });
       },
     });
