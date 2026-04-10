@@ -12,7 +12,6 @@ Page({
   },
 
   onShow: function () {
-    // Refresh when returning from product detail
     this._loadFavorites();
   },
 
@@ -30,7 +29,6 @@ Page({
   },
 
   onGoDetail: function (e) {
-    // Navigate by numeric productNumId
     var id = e.currentTarget.dataset.id;
     wx.navigateTo({ url: '/pages/product-detail/index?id=' + id });
   },
@@ -47,18 +45,64 @@ Page({
     });
   },
 
-  onAddCart: function (e) {
-    var idx = e.currentTarget.dataset.index;
-    var item = this.data.favorites[idx];
-    // Build a minimal product object for the cart
-    cartUtil.addToCart({
-      _id: item.productId,
-      id: item.productNumId,
-      name: item.name,
-      price: item.price,
-      image: item.image,
+  onRemoveAll: function () {
+    var that = this;
+    var list = that.data.favorites;
+    if (list.length === 0) return;
+
+    wx.showModal({
+      title: '确认移除',
+      content: '确定要移除全部 ' + list.length + ' 件收藏商品吗？',
+      confirmText: '移除',
+      success: function (res) {
+        if (!res.confirm) return;
+        wx.showLoading({ title: '移除中...' });
+        var tasks = list.map(function (f) {
+          return cloudData.removeFavorite(f._id);
+        });
+        Promise.all(tasks).then(function () {
+          that.setData({ favorites: [] });
+          wx.hideLoading();
+          wx.showToast({ title: '已全部移除', icon: 'success' });
+        }).catch(function () {
+          wx.hideLoading();
+          wx.showToast({ title: '操作失败', icon: 'none' });
+          that._loadFavorites();
+        });
+      },
     });
-    wx.showToast({ title: '已加入购物车', icon: 'none' });
+  },
+
+  onAddAllToCart: function () {
+    var that = this;
+    var list = that.data.favorites;
+    if (list.length === 0) return;
+
+    wx.showLoading({ title: '处理中...' });
+
+    list.forEach(function (item) {
+      cartUtil.addToCart({
+        _id: item.productId,
+        id: item.productNumId,
+        name: item.name,
+        price: item.price,
+        image: item.image,
+      });
+    });
+
+    var removeTasks = list.map(function (f) {
+      return cloudData.removeFavorite(f._id);
+    });
+
+    Promise.all(removeTasks).then(function () {
+      that.setData({ favorites: [] });
+      wx.hideLoading();
+      wx.showToast({ title: '已全部加入购物车', icon: 'success' });
+    }).catch(function () {
+      wx.hideLoading();
+      wx.showToast({ title: '已加入购物车，部分收藏移除失败', icon: 'none' });
+      that._loadFavorites();
+    });
   },
 
   onGoShopping: function () {

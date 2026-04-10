@@ -1,4 +1,3 @@
-<page-meta root-background-color="#ffffff" background-color="#ffffff" />
 <view class="cart">
   <view wx:if="{{loading}}" class="cart__loading">
     <view class="cart__loading-spinner"></view>

@@ -1,7 +1,6 @@
 @import '../../styles/theme.wxss';
 
 .cart {
-  min-height: 100vh;
   background-color: var(--color-bg);
 }
 
@@ -88,7 +87,7 @@
 
 .cart__content {
   padding: var(--spacing-10);
-  padding-bottom: 320rpx;
+  padding-bottom: 440rpx;
 }
 
 .cart__header {
