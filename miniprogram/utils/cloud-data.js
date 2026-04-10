@@ -787,10 +787,39 @@ function getCategories() {
           id: String(c._id || c.id),
           name: c.name,
           value: c.name,
+          icon: c.icon || '',
         };
       });
       if (result.length > 0) categories = result;
-      return result.length > 0 ? result : _defaultCategories;
+      var cats = result.length > 0 ? result : _defaultCategories;
+
+      var iconIds = [];
+      cats.forEach(function (c) {
+        if (c.icon && c.icon.indexOf('cloud://') === 0 && !_urlCache[c.icon]) {
+          iconIds.push(c.icon);
+        }
+      });
+      if (iconIds.length === 0) {
+        return cats.map(function (c) {
+          return Object.assign({}, c, { icon: _urlCache[c.icon] || c.icon });
+        });
+      }
+      return new Promise(function (resolve) {
+        wx.cloud.getTempFileURL({
+          fileList: iconIds,
+          success: function (res) {
+            (res.fileList || []).forEach(function (item) {
+              if (item.tempFileURL) _urlCache[item.fileID] = item.tempFileURL;
+            });
+            resolve(cats.map(function (c) {
+              return Object.assign({}, c, { icon: _urlCache[c.icon] || c.icon });
+            }));
+          },
+          fail: function () {
+            resolve(cats);
+          },
+        });
+      });
     })
     .catch(function (err) {
       console.warn('[cloud-data] getCategories failed:', err);

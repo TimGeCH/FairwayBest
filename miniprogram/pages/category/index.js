@@ -36,8 +36,6 @@ Page({
     featuredProducts: [],
     filteredProducts: [],
     loadingData: true,
-    showMoreMenu: false,
-
     scrollToView: '',
   },
 
@@ -64,8 +62,8 @@ Page({
       that._allProducts = results[2] || [];
       that._labelMap = results[3] || {};
 
-      var topCategories = [{ id: 'all', name: '全部' }].concat(
-        catList.map(function (c) { return { id: c.id, name: c.name }; })
+      var topCategories = [{ id: 'all', name: '全部', icon: '' }].concat(
+        catList.map(function (c) { return { id: c.id, name: c.name, icon: c.icon || '' }; })
       );
 
       that.setData({
@@ -175,16 +173,8 @@ Page({
   onTopCategoryTap: function (e) {
     var id = e.currentTarget.dataset.id;
     if (id === this.data.activeTopId) return;
-    this.setData({ activeTopId: id, activeSideId: 'hot_recommend', showMoreMenu: false });
+    this.setData({ activeTopId: id, activeSideId: 'hot_recommend' });
     this._rebuildSidebar();
-  },
-
-  onToggleMoreMenu: function () {
-    this.setData({ showMoreMenu: !this.data.showMoreMenu });
-  },
-
-  onCloseMoreMenu: function () {
-    this.setData({ showMoreMenu: false });
   },
 
   onSidebarTap: function (e) {

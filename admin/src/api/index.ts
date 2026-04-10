@@ -50,6 +50,8 @@ export interface Category {
   _id?: string;
   id: number | string;
   name: string;
+  icon?: string;
+  iconUrl?: string;
   sortOrder?: number;
 }
 
@@ -203,11 +205,11 @@ export async function createCategory(name: string): Promise<ApiResponse<{ _id: s
   });
 }
 
-export async function updateCategory(id: string, name: string): Promise<ApiResponse<{ updated: number }>> {
+export async function updateCategory(id: string, data: { name?: string; icon?: string }): Promise<ApiResponse<{ updated: number }>> {
   return request(`/api/categories/${id}`, {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ name }),
+    body: JSON.stringify(data),
   });
 }
 
@@ -721,4 +723,11 @@ export function generateAdCloudPath(filename: string): string {
   const rand = Math.random().toString(36).slice(2, 8);
   const ts = Date.now();
   return `ad_images/${ts}_${rand}.${ext}`;
+}
+
+export function generateCategoryIconPath(filename: string): string {
+  const ext = filename.split('.').pop() || 'png';
+  const rand = Math.random().toString(36).slice(2, 8);
+  const ts = Date.now();
+  return `category_icons/${ts}_${rand}.${ext}`;
 }

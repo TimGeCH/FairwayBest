@@ -356,15 +356,16 @@ async function createCategory(data) {
   const sortOrder = typeof data.sortOrder === 'number' ? data.sortOrder : nextId;
   const now = db.serverDate();
 
-  const res = await db.collection('categories').add({
-    data: {
-      id: nextId,
-      name: name,
-      sortOrder: sortOrder,
-      createdAt: now,
-      updatedAt: now,
-    },
-  });
+  const doc = {
+    id: nextId,
+    name: name,
+    icon: data.icon || '',
+    sortOrder: sortOrder,
+    createdAt: now,
+    updatedAt: now,
+  };
+
+  const res = await db.collection('categories').add({ data: doc });
   return ok({ _id: res._id, id: nextId, name: name, sortOrder: sortOrder });
 }
 
@@ -381,9 +382,10 @@ async function updateCategory(data) {
     return fail('Category "' + name + '" already exists');
   }
 
-  const res = await db.collection('categories').doc(data._id).update({
-    data: { name: name, updatedAt: db.serverDate() },
-  });
+  const fields = { name: name, updatedAt: db.serverDate() };
+  if (data.icon !== undefined) fields.icon = data.icon;
+
+  const res = await db.collection('categories').doc(data._id).update({ data: fields });
   return ok({ updated: res.stats.updated });
 }
 

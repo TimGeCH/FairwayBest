@@ -1,13 +1,16 @@
 import { useState, useRef, type FormEvent } from 'react';
-import { Plus, Edit2, Trash2, Check, X, GripVertical, Save } from 'lucide-react';
+import { Plus, Edit2, Trash2, Check, X, GripVertical, Save, Upload } from 'lucide-react';
 import {
   createCategory,
   updateCategory,
   deleteCategory,
   reorderCategories,
+  uploadFile,
+  generateCategoryIconPath,
 } from '../api';
 import { useCategories } from '../hooks/useSharedData';
 import { showToast } from '../utils/toast';
+import RetryImage from '../components/RetryImage';
 
 export default function Categories() {
   const { categories, loading, mutate, softRefresh } = useCategories();
@@ -20,8 +23,11 @@ export default function Categories() {
   const [error, setError] = useState('');
   const [orderChanged, setOrderChanged] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [uploadingIconId, setUploadingIconId] = useState<string | null>(null);
   const dragIndexRef = useRef<number | null>(null);
   const [dragOverIndex, setDragOverIndex] = useState<number | null>(null);
+  const iconFileRef = useRef<HTMLInputElement>(null);
+  const pendingIconCatId = useRef<string | null>(null);
 
   async function handleAdd(e: FormEvent) {
     e.preventDefault();
@@ -62,7 +68,7 @@ export default function Categories() {
     mutate(categories.map(c => (String(c._id ?? c.id)) === id ? { ...c, name } : c));
     setEditingId(null);
     try {
-      const res = await updateCategory(id, name);
+      const res = await updateCategory(id, { name });
       if (!res.success) throw new Error(res.errMsg);
       showToast('品类已更新');
     } catch (err) {
@@ -105,6 +111,37 @@ export default function Categories() {
     }
   }
 
+  function triggerIconUpload(catId: string) {
+    pendingIconCatId.current = catId;
+    iconFileRef.current?.click();
+  }
+
+  async function handleIconFileChange(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    const catId = pendingIconCatId.current;
+    if (!file || !catId) return;
+    e.target.value = '';
+
+    setUploadingIconId(catId);
+    try {
+      const cloudPath = generateCategoryIconPath(file.name);
+      const uploadRes = await uploadFile(file, cloudPath);
+      if (!uploadRes.success) throw new Error(uploadRes.errMsg);
+
+      const icon = uploadRes.data.fileID;
+      const res = await updateCategory(catId, { icon });
+      if (!res.success) throw new Error(res.errMsg);
+
+      showToast('图标已上传');
+      softRefresh();
+    } catch {
+      showToast('图标上传失败', 'error');
+    } finally {
+      setUploadingIconId(null);
+      pendingIconCatId.current = null;
+    }
+  }
+
   function onDragStart(index: number) { dragIndexRef.current = index; }
   function onDragOver(e: React.DragEvent, index: number) { e.preventDefault(); setDragOverIndex(index); }
   function onDragLeave() { setDragOverIndex(null); }
@@ -123,6 +160,8 @@ export default function Categories() {
 
   return (
     <div className="space-y-8 font-sans">
+      <input ref={iconFileRef} type="file" accept="image/*" className="hidden" onChange={handleIconFileChange} />
+
       <div className="flex justify-between items-center">
         <h1 className="text-xl font-bold text-black uppercase tracking-widest">品类管理</h1>
         <div className="flex items-center gap-3">
@@ -145,6 +184,12 @@ export default function Categories() {
       )}
 
       <div className="bg-white border border-gray-200 overflow-hidden">
+        <div className="p-4 border-b border-gray-100 bg-gray-50">
+          <p className="text-[10px] text-gray-500 uppercase tracking-widest font-bold">
+            品类图标推荐尺寸 56 x 56 px（PNG 透明背景）· 前端以图标+文字展示 · 每行 5 个
+          </p>
+        </div>
+
         {loading ? (
           <div className="p-8 text-center text-gray-500 text-xs uppercase tracking-widest">加载中...</div>
         ) : (
@@ -153,6 +198,7 @@ export default function Categories() {
               <tr className="bg-gray-50 text-gray-500 text-[10px] uppercase tracking-widest border-b border-gray-200">
                 <th className="p-4 font-bold w-12"></th>
                 <th className="p-4 font-bold w-16">#</th>
+                <th className="p-4 font-bold w-20">图标</th>
                 <th className="p-4 font-bold">品类名称</th>
                 <th className="p-4 font-bold text-right">操作</th>
               </tr>
@@ -162,6 +208,7 @@ export default function Categories() {
                 <tr className="bg-gray-50">
                   <td className="p-4" />
                   <td className="p-4 text-gray-400 text-xs">—</td>
+                  <td className="p-4 text-gray-300 text-[10px]">创建后上传</td>
                   <td className="p-4">
                     <form onSubmit={handleAdd} className="flex items-center gap-3">
                       <input autoFocus type="text" placeholder="输入品类名称..." value={newName} onChange={e => setNewName(e.target.value)}
@@ -186,6 +233,8 @@ export default function Categories() {
               {categories.map((cat, index) => {
                 const id = String(cat._id ?? cat.id);
                 const isEditing = editingId === id;
+                const isUploadingIcon = uploadingIconId === id;
+                const iconSrc = cat.iconUrl || cat.icon;
                 return (
                   <tr key={id} draggable={!isEditing} onDragStart={() => onDragStart(index)} onDragOver={e => onDragOver(e, index)}
                     onDragLeave={onDragLeave} onDrop={() => onDrop(index)} onDragEnd={onDragEnd}
@@ -194,6 +243,17 @@ export default function Categories() {
                       <GripVertical size={16} className="text-gray-300 cursor-grab active:cursor-grabbing" />
                     </td>
                     <td className="p-4 text-gray-400 text-xs font-bold">{index + 1}</td>
+                    <td className="p-4">
+                      <div className="w-10 h-10 flex items-center justify-center bg-gray-50 border border-gray-200 rounded overflow-hidden">
+                        {isUploadingIcon ? (
+                          <span className="text-[10px] text-gray-400 animate-pulse">...</span>
+                        ) : iconSrc ? (
+                          <RetryImage src={iconSrc} alt={cat.name} className="w-full h-full object-contain" />
+                        ) : (
+                          <span className="text-gray-300 text-[10px]">—</span>
+                        )}
+                      </div>
+                    </td>
                     <td className="p-4">
                       {isEditing ? (
                         <input autoFocus type="text" value={editingName} onChange={e => setEditingName(e.target.value)}
@@ -217,6 +277,14 @@ export default function Categories() {
                         </div>
                       ) : (
                         <div className="flex justify-end gap-4">
+                          <button
+                            onClick={() => triggerIconUpload(id)}
+                            disabled={isUploadingIcon}
+                            className="text-gray-500 hover:text-black transition-colors disabled:opacity-50"
+                            title="上传图标"
+                          >
+                            <Upload size={16} strokeWidth={1.5} />
+                          </button>
                           <button onClick={() => startEdit(cat)} className="text-gray-500 hover:text-black transition-colors" title="编辑">
                             <Edit2 size={16} strokeWidth={1.5} />
                           </button>
@@ -233,7 +301,7 @@ export default function Categories() {
 
               {categories.length === 0 && !showAddRow && (
                 <tr>
-                  <td colSpan={4} className="p-8 text-center text-gray-500 text-xs uppercase tracking-widest">
+                  <td colSpan={5} className="p-8 text-center text-gray-500 text-xs uppercase tracking-widest">
                     暂无品类，点击右上角「新增品类」开始添加。
                   </td>
                 </tr>
@@ -245,7 +313,7 @@ export default function Categories() {
 
       <div className="bg-gray-50 border border-gray-200 px-6 py-4">
         <p className="text-[10px] text-gray-500 uppercase tracking-widest font-bold">
-          提示：拖拽行可调整排序，调整后点击「保存排序」同步到小程序前端。如该品类下有商品，则无法删除。
+          提示：拖拽行可调整排序，调整后点击「保存排序」同步到小程序前端。如该品类下有商品，则无法删除。图标推荐使用 56 x 56 px 的 PNG 透明背景图片。
         </p>
       </div>
     </div>

@@ -1,47 +1,26 @@
 <page-meta root-background-color="#ffffff" background-color="#ffffff" />
 <view class="category">
-  <!-- Top nav bar — fixed 4 items + "更多" -->
-  <view class="category__top-nav">
-    <view class="category__top-nav-inner">
-      <view
-        wx:for="{{topCategories}}"
-        wx:if="{{index < 4}}"
-        wx:key="id"
-        class="category__top-nav-item {{activeTopId === item.id ? 'category__top-nav-item--active' : ''}}"
-        data-id="{{item.id}}"
-        bindtap="onTopCategoryTap"
-      >
-        <text>{{item.name}}</text>
-      </view>
-      <view
-        wx:if="{{topCategories.length > 4}}"
-        class="category__top-nav-item category__top-nav-item--more {{showMoreMenu ? 'category__top-nav-item--active' : ''}}"
-        bindtap="onToggleMoreMenu"
-      >
-        <text>更多</text>
-        <text class="category__top-nav-arrow {{showMoreMenu ? 'category__top-nav-arrow--up' : ''}}">▾</text>
-      </view>
-    </view>
-  </view>
-
-  <!-- Dropdown overlay -->
-  <view wx:if="{{showMoreMenu}}" class="category__dropdown-mask" bindtap="onCloseMoreMenu"></view>
-  <view wx:if="{{showMoreMenu}}" class="category__dropdown">
-    <view class="category__dropdown-grid">
+  <!-- Category icon grid -->
+  <view class="category__icon-nav">
+    <view class="category__icon-grid">
       <view
         wx:for="{{topCategories}}"
         wx:key="id"
-        class="category__dropdown-item {{activeTopId === item.id ? 'category__dropdown-item--active' : ''}}"
+        class="category__icon-item"
         data-id="{{item.id}}"
         bindtap="onTopCategoryTap"
       >
-        <text>{{item.name}}</text>
+        <view class="category__icon-circle {{activeTopId === item.id ? 'category__icon-circle--active' : ''}}">
+          <retry-image
+            wx:if="{{item.icon}}"
+            src="{{item.icon}}"
+            mode="aspectFit"
+            class-name="category__icon-img"
+          />
+          <text wx:else class="category__icon-placeholder">{{item.name[0]}}</text>
+        </view>
+        <text class="category__icon-name {{activeTopId === item.id ? 'category__icon-name--active' : ''}}">{{item.name}}</text>
       </view>
-    </view>
-    <view class="category__dropdown-divider"></view>
-    <view class="category__dropdown-close" bindtap="onCloseMoreMenu">
-      <text class="category__dropdown-close-text">收起</text>
-      <text class="category__dropdown-close-arrow">▴</text>
     </view>
   </view>
 

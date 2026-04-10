@@ -14,6 +14,7 @@ import {
   fetchBrands,
   fetchLabels,
   fetchShippingRules,
+  resolveFileUrls,
   type Category,
   type Brand,
   type Label,
@@ -29,7 +30,20 @@ async function unwrap<T>(promise: Promise<{ success: boolean; data: T; errMsg?: 
 // ── Categories ─────────────────────────────────────────────────
 
 const CAT_KEY = 'categories';
-const catFetcher = () => unwrap(fetchCategories());
+async function catFetcher(): Promise<Category[]> {
+  const list = await unwrap(fetchCategories());
+  const iconIds = list.map(c => c.icon).filter((f): f is string => !!f && f.startsWith('cloud://'));
+  if (iconIds.length > 0) {
+    try {
+      const urlRes = await resolveFileUrls(iconIds);
+      if (urlRes.success && urlRes.data) {
+        const urlMap = urlRes.data as Record<string, string>;
+        return list.map(c => ({ ...c, iconUrl: c.icon ? (urlMap[c.icon] || c.icon) : undefined }));
+      }
+    } catch { /* fall through */ }
+  }
+  return list;
+}
 
 export function useCategories() {
   const { data, loading, refresh, softRefresh, mutate } = useSWR<Category[]>(CAT_KEY, catFetcher);
