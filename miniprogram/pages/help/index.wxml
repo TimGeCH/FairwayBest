@@ -8,12 +8,12 @@
         <view class="help__contact-card" bindtap="onOnlineService">
           <image class="help__contact-icon" src="/assets/icons/message-circle.svg" />
           <text class="help__contact-label">在线客服</text>
-          <text class="help__contact-sub">9:00 - 22:00</text>
+          <text class="help__contact-sub">{{wechatId || '暂未设置'}}</text>
         </view>
         <view class="help__contact-card" bindtap="onCallService">
           <image class="help__contact-icon" src="/assets/icons/phone.svg" />
           <text class="help__contact-label">电话客服</text>
-          <text class="help__contact-sub">400-123-4567</text>
+          <text class="help__contact-sub">{{phone || '暂未设置'}}</text>
         </view>
       </view>
     </view>

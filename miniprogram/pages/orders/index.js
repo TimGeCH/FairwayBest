@@ -1,5 +1,8 @@
 var cloudData = require('../../utils/cloud-data');
 
+var _ordersCache = {};
+var CACHE_TTL = 60000;
+
 Page({
   data: {
     activeTab: 'all',
@@ -8,6 +11,7 @@ Page({
       { id: 'pending_payment', label: '待付款' },
       { id: 'paid', label: '待发货' },
       { id: 'shipped', label: '待收货' },
+      { id: 'completed', label: '已完成' },
     ],
     orders: [],
     loading: true,
@@ -19,46 +23,60 @@ Page({
   },
 
   onShow: function () {
-    this._loadOrders();
+    var status = this.data.activeTab;
+    var cached = _ordersCache[status];
+    if (cached && (Date.now() - cached.ts < CACHE_TTL)) {
+      this.setData({ orders: cached.data, loading: false });
+      this._loadOrders(true);
+    } else {
+      this._loadOrders(false);
+    }
   },
 
-  _loadOrders: function () {
-    var that = this;
-    that.setData({ loading: true });
-    var status = that.data.activeTab;
-
-    cloudData.getOrders(status).then(function (list) {
-      var formatted = (list || []).map(function (order) {
-        var items = Array.isArray(order.items) ? order.items : [];
-        var totalCount = items.reduce(function (acc, cur) {
-          return acc + (cur.quantity || 1);
-        }, 0);
-        var formattedItems = items.map(function (item) {
-          return Object.assign({}, item, {
-            priceDisplay: (item.price || 0).toFixed(2),
-          });
-        });
-        var dateStr = '';
-        if (order.createdAt) {
-          var d = typeof order.createdAt === 'string'
-            ? new Date(order.createdAt)
-            : new Date(order.createdAt);
-          if (!isNaN(d.getTime())) {
-            dateStr = d.getFullYear() + '-' +
-              String(d.getMonth() + 1).padStart(2, '0') + '-' +
-              String(d.getDate()).padStart(2, '0');
-          }
-        }
-        return Object.assign({}, order, {
-          items: formattedItems,
-          totalDisplay: (order.totalAmount || 0).toFixed(2),
-          totalCount: totalCount,
-          date: dateStr,
+  _formatOrders: function (list) {
+    return (list || []).map(function (order) {
+      var items = Array.isArray(order.items) ? order.items : [];
+      var totalCount = items.reduce(function (acc, cur) {
+        return acc + (cur.quantity || 1);
+      }, 0);
+      var formattedItems = items.map(function (item) {
+        return Object.assign({}, item, {
+          priceDisplay: (item.price || 0).toFixed(2),
         });
       });
+      var dateStr = '';
+      if (order.createdAt) {
+        var d = typeof order.createdAt === 'string'
+          ? new Date(order.createdAt)
+          : new Date(order.createdAt);
+        if (!isNaN(d.getTime())) {
+          dateStr = d.getFullYear() + '-' +
+            String(d.getMonth() + 1).padStart(2, '0') + '-' +
+            String(d.getDate()).padStart(2, '0');
+        }
+      }
+      return Object.assign({}, order, {
+        items: formattedItems,
+        totalDisplay: (order.totalAmount || 0).toFixed(2),
+        totalCount: totalCount,
+        date: dateStr,
+      });
+    });
+  },
+
+  _loadOrders: function (background) {
+    var that = this;
+    var status = that.data.activeTab;
+    if (!background) {
+      that.setData({ loading: true });
+    }
+
+    cloudData.getOrders(status).then(function (list) {
+      var formatted = that._formatOrders(list);
+      _ordersCache[status] = { data: formatted, ts: Date.now() };
       that.setData({ orders: formatted, loading: false });
     }).catch(function () {
-      that.setData({ loading: false });
+      if (!background) that.setData({ loading: false });
     });
   },
 
@@ -66,7 +84,13 @@ Page({
     var id = e.currentTarget.dataset.id;
     if (id === this.data.activeTab) return;
     this.setData({ activeTab: id });
-    this._loadOrders();
+    var cached = _ordersCache[id];
+    if (cached && (Date.now() - cached.ts < CACHE_TTL)) {
+      this.setData({ orders: cached.data, loading: false });
+      this._loadOrders(true);
+    } else {
+      this._loadOrders(false);
+    }
   },
 
   onOrderTap: function (e) {
@@ -84,7 +108,8 @@ Page({
         if (!res.confirm) return;
         cloudData.cancelOrder(orderId).then(function () {
           wx.showToast({ title: '订单已取消', icon: 'success' });
-          that._loadOrders();
+          _ordersCache = {};
+          that._loadOrders(false);
         }).catch(function (err) {
           wx.showToast({ title: err.message || '取消失败', icon: 'none' });
         });
@@ -102,7 +127,8 @@ Page({
         if (!res.confirm) return;
         cloudData.confirmReceipt(orderId).then(function () {
           wx.showToast({ title: '已确认收货', icon: 'success' });
-          that._loadOrders();
+          _ordersCache = {};
+          that._loadOrders(false);
         }).catch(function (err) {
           wx.showToast({ title: err.message || '操作失败', icon: 'none' });
         });

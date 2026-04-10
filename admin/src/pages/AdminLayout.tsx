@@ -16,6 +16,7 @@ import {
   Image,
   Warehouse,
   Truck,
+  HelpCircle,
   CheckCircle,
   XCircle,
   LogOut,
@@ -154,6 +155,12 @@ export default function AdminLayout() {
           <NavLink to="/users" className={topNavLinkClass}>
             <Users size={18} strokeWidth={1.5} />
             客户管理
+          </NavLink>
+
+          {/* 帮助与客服 */}
+          <NavLink to="/help-config" className={topNavLinkClass}>
+            <HelpCircle size={18} strokeWidth={1.5} />
+            帮助与客服
           </NavLink>
 
           {/* 设置 */}

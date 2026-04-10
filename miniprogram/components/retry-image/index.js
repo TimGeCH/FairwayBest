@@ -21,18 +21,40 @@ Component({
   observers: {
     src: function (val) {
       this._retryCount = 0;
-      this.setData({ displaySrc: val, failed: false });
+      this._resolveSrc(val);
     },
   },
 
   lifetimes: {
     attached: function () {
       this._retryCount = 0;
-      this.setData({ displaySrc: this.data.src });
+      this._resolveSrc(this.data.src);
     },
   },
 
   methods: {
+    _resolveSrc: function (src) {
+      var that = this;
+      if (!src) {
+        that.setData({ displaySrc: '', failed: false });
+        return;
+      }
+      if (src.indexOf('cloud://') === 0) {
+        wx.cloud.getTempFileURL({
+          fileList: [src],
+          success: function (res) {
+            var url = (res.fileList && res.fileList[0] && res.fileList[0].tempFileURL) || src;
+            that.setData({ displaySrc: url, failed: false });
+          },
+          fail: function () {
+            that.setData({ displaySrc: src, failed: false });
+          },
+        });
+      } else {
+        that.setData({ displaySrc: src, failed: false });
+      }
+    },
+
     onImgError: function () {
       var that = this;
       var max = that.data.maxRetry;
@@ -45,7 +67,10 @@ Component({
       setTimeout(function () {
         var src = that.data.src;
         if (!src) return;
-        // Append or update a cache-bust param to force re-fetch
+        if (src.indexOf('cloud://') === 0) {
+          that._resolveSrc(src);
+          return;
+        }
         var sep = src.indexOf('?') === -1 ? '?' : '&';
         var bustSrc = src + sep + '_retry=' + that._retryCount + '_' + Date.now();
         that.setData({ displaySrc: bustSrc, failed: false });

@@ -76,6 +76,8 @@ export interface Ad {
   title: string;
   titleColor: string;
   linkUrl: string;
+  navType?: 'external' | 'internal';
+  navBrand?: string;
   active: boolean;
   type: 'primary' | 'secondary';
   order: number;
@@ -730,4 +732,31 @@ export function generateCategoryIconPath(filename: string): string {
   const rand = Math.random().toString(36).slice(2, 8);
   const ts = Date.now();
   return `category_icons/${ts}_${rand}.${ext}`;
+}
+
+// ── Site Config (help page) ─────────────────────────────────────
+
+export interface FaqItem {
+  id: number;
+  question: string;
+  answer: string;
+}
+
+export interface SiteConfig {
+  _id?: string;
+  wechatId: string;
+  phone: string;
+  faqs: FaqItem[];
+}
+
+export async function fetchSiteConfig(): Promise<ApiResponse<SiteConfig>> {
+  return request('/api/site-config');
+}
+
+export async function updateSiteConfig(data: Partial<Omit<SiteConfig, '_id'>>): Promise<ApiResponse<{ updated: number }>> {
+  return request('/api/site-config', {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(data),
+  });
 }

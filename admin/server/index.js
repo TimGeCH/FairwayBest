@@ -886,6 +886,37 @@ app.delete("/api/ads/:id", async (req, res) => {
   }
 });
 
+// ── Site Config API (help page) ─────────────────────────────────
+
+app.get("/api/site-config", async (req, res) => {
+  try {
+    const cached = cacheGet("site_config:help");
+    if (cached) return res.json(cached);
+    const result = await callCloudFunction("productApi", {
+      action: "getSiteConfig",
+    });
+    if (result.success) cacheSet("site_config:help", result, 5 * 60 * 1000);
+    res.json(result);
+  } catch (err) {
+    console.error("[GET /api/site-config]", err.message);
+    res.status(500).json({ success: false, errMsg: err.message });
+  }
+});
+
+app.put("/api/site-config", async (req, res) => {
+  try {
+    const result = await callCloudFunction("productApi", {
+      action: "updateSiteConfig",
+      data: req.body,
+    });
+    if (result.success) cacheInvalidate("site_config:");
+    res.json(result);
+  } catch (err) {
+    console.error("[PUT /api/site-config]", err.message);
+    res.status(500).json({ success: false, errMsg: err.message });
+  }
+});
+
 // ── Orders API ──────────────────────────────────────────────────
 
 async function callOrderApi(body) {
@@ -1223,6 +1254,19 @@ app.post('/api/orders/auto-close-expired', async (req, res) => {
     res.json(result);
   } catch (err) {
     console.error('[POST /api/orders/auto-close-expired]', err.message);
+    res.status(500).json({ success: false, errMsg: err.message });
+  }
+});
+
+app.post('/api/orders/auto-complete-received', async (req, res) => {
+  try {
+    const result = await callCloudFunction('orderApi', {
+      action: 'autoCompleteReceivedOrders',
+      data: { days: req.body.days || 14 },
+    });
+    res.json(result);
+  } catch (err) {
+    console.error('[POST /api/orders/auto-complete-received]', err.message);
     res.status(500).json({ success: false, errMsg: err.message });
   }
 });

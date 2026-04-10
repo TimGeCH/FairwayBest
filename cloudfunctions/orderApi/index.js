@@ -7,7 +7,7 @@ const COLLECTION = 'orders';
 
 /*
  * Order status lifecycle:
- *   pending_payment → paid → shipped → received → reviewed
+ *   pending_payment → paid → shipped → received → completed (auto after 14 days)
  *                   → cancelled (only from pending_payment)
  */
 
@@ -16,7 +16,7 @@ const STATUS = {
   PAID: 'paid',
   SHIPPED: 'shipped',
   RECEIVED: 'received',
-  REVIEWED: 'reviewed',
+  COMPLETED: 'completed',
   CANCELLED: 'cancelled',
 };
 
@@ -25,7 +25,7 @@ const STATUS_LABEL = {
   paid: '已付款',
   shipped: '待收货',
   received: '已收货',
-  reviewed: '已评价',
+  completed: '已完成',
   cancelled: '已取消',
 };
 
@@ -46,8 +46,6 @@ exports.main = async (event, context) => {
         return await cancelOrder(data, wxContext.OPENID);
       case 'confirmReceipt':
         return await confirmReceipt(data, wxContext.OPENID);
-      case 'review':
-        return await reviewOrder(data, wxContext.OPENID);
       case 'updateDelivery':
         return await updateOrderDelivery(data, wxContext.OPENID);
 
@@ -84,6 +82,8 @@ exports.main = async (event, context) => {
         return await refundPointsOrder(data);
       case 'autoCloseExpiredOrders':
         return await autoCloseExpiredOrders(data);
+      case 'autoCompleteReceivedOrders':
+        return await autoCompleteReceivedOrders(data);
 
       // ── Admin account management ────────────────────────────────
       case 'adminAccountCreate':
@@ -197,11 +197,10 @@ async function createOrder(data, openid) {
     paidAt: null,
     shippedAt: null,
     receivedAt: null,
-    reviewedAt: null,
+    completedAt: null,
     cancelledAt: null,
     trackingCompany: '',
     trackingNumber: '',
-    review: null,
     omipay: null,
   };
 
@@ -367,35 +366,6 @@ async function updateOrderDelivery(data, openid) {
   return ok({ updated: true, shippingFee: shippingFee, totalAmount: totalAmount });
 }
 
-async function reviewOrder(data, openid) {
-  if (!data || !data._id) return fail('Missing _id');
-  if (!data.rating || data.rating < 1 || data.rating > 5) {
-    return fail('Rating must be between 1 and 5');
-  }
-
-  var res = await db.collection(COLLECTION).doc(data._id).get();
-  var order = res.data;
-
-  if (!order || order._openid !== openid) return fail('Order not found');
-  if (order.status !== STATUS.RECEIVED) {
-    return fail('Order must be received before reviewing');
-  }
-
-  await db.collection(COLLECTION).doc(data._id).update({
-    data: {
-      status: STATUS.REVIEWED,
-      statusLabel: STATUS_LABEL[STATUS.REVIEWED],
-      reviewedAt: db.serverDate(),
-      review: {
-        rating: Number(data.rating),
-        content: String(data.content || ''),
-      },
-    },
-  });
-
-  return ok({ reviewed: true });
-}
-
 // ══════════════════════════════════════════════════════════════════
 // ADMIN ACTIONS (bypass _openid checks, full control)
 // ══════════════════════════════════════════════════════════════════
@@ -449,11 +419,10 @@ async function adminCreateOrder(data) {
     paidAt: null,
     shippedAt: null,
     receivedAt: null,
-    reviewedAt: null,
+    completedAt: null,
     cancelledAt: null,
     trackingCompany: '',
     trackingNumber: '',
-    review: null,
     omipay: null,
   };
 
@@ -524,6 +493,7 @@ async function adminUpdateStatus(data) {
     if (data.trackingNumber) updateFields.trackingNumber = data.trackingNumber;
   }
   if (data.status === STATUS.RECEIVED) updateFields.receivedAt = db.serverDate();
+  if (data.status === STATUS.COMPLETED) updateFields.completedAt = db.serverDate();
   if (data.status === STATUS.CANCELLED) updateFields.cancelledAt = db.serverDate();
 
   if (data.adminNote !== undefined) updateFields.adminNote = data.adminNote;
@@ -785,6 +755,53 @@ async function autoCloseExpiredOrders(data) {
   await closeBatch();
   console.log('[orderApi] autoCloseExpiredOrders: closed', totalClosed, 'orders (timeout:', timeoutMinutes, 'min)');
   return ok({ closed: totalClosed, timeoutMinutes: timeoutMinutes });
+}
+
+// ══════════════════════════════════════════════════════════════════
+// AUTO-COMPLETE RECEIVED ORDERS
+// Transitions received orders to completed after N days (default 14)
+// ══════════════════════════════════════════════════════════════════
+
+async function autoCompleteReceivedOrders(data) {
+  var days = (data && data.days) || 14;
+  var cutoff = new Date(Date.now() - days * 24 * 60 * 60 * 1000);
+
+  var BATCH = 20;
+  var totalCompleted = 0;
+
+  async function completeBatch() {
+    var res = await db.collection(COLLECTION)
+      .where({
+        status: STATUS.RECEIVED,
+        receivedAt: _.lt(cutoff),
+      })
+      .limit(BATCH)
+      .get();
+
+    var orders = res.data || [];
+    if (orders.length === 0) return;
+
+    for (var i = 0; i < orders.length; i++) {
+      await db.collection(COLLECTION).doc(orders[i]._id).update({
+        data: {
+          status: STATUS.COMPLETED,
+          statusLabel: STATUS_LABEL[STATUS.COMPLETED],
+          completedAt: db.serverDate(),
+          adminNote: (orders[i].adminNote ? orders[i].adminNote + ' | ' : '') +
+            'Auto-completed: received for ' + days + ' days',
+        },
+      });
+      totalCompleted++;
+    }
+
+    if (orders.length === BATCH) {
+      await completeBatch();
+    }
+  }
+
+  await completeBatch();
+  console.log('[orderApi] autoCompleteReceivedOrders: completed', totalCompleted, 'orders (days:', days, ')');
+  return ok({ completed: totalCompleted, days: days });
 }
 
 // ── Points management ────────────────────────────────────────────

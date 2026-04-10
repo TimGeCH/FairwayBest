@@ -74,6 +74,11 @@ exports.main = async (event, context) => {
         return await updateAd(data);
       case 'deleteAd':
         return await deleteAd(data);
+      // Site config (help page)
+      case 'getSiteConfig':
+        return await getSiteConfig();
+      case 'updateSiteConfig':
+        return await updateSiteConfig(data);
       default:
         return fail('Unknown action: ' + action);
     }
@@ -495,7 +500,7 @@ async function getStats() {
     orderCount = oc.total;
   } catch (e) {}
 
-  var activeStatuses = ['paid', 'shipped', 'received', 'reviewed'];
+  var activeStatuses = ['paid', 'shipped', 'received', 'completed'];
   var MAX_LIMIT = 100;
 
   try {
@@ -785,12 +790,17 @@ async function createAd(data) {
   const countRes = await db.collection(ADS_COLLECTION).count();
   const now = db.serverDate();
 
+  var navType = data.navType === 'internal' ? 'internal' : 'external';
+  var navBrand = navType === 'internal' ? String(data.navBrand || '').trim() : '';
+
   const res = await db.collection(ADS_COLLECTION).add({
     data: {
       image: data.image || '',
       title: String(data.title || '').trim(),
       titleColor: data.titleColor || '#FFFFFF',
       linkUrl: String(data.linkUrl || '').trim(),
+      navType: navType,
+      navBrand: navBrand,
       active: data.active !== false,
       type: adType,
       order: typeof data.order === 'number' ? data.order : countRes.total + 1,
@@ -809,6 +819,8 @@ async function updateAd(data) {
   if (data.title !== undefined) fields.title = String(data.title).trim();
   if (data.titleColor !== undefined) fields.titleColor = data.titleColor;
   if (data.linkUrl !== undefined) fields.linkUrl = String(data.linkUrl).trim();
+  if (data.navType !== undefined) fields.navType = data.navType === 'internal' ? 'internal' : 'external';
+  if (data.navBrand !== undefined) fields.navBrand = String(data.navBrand || '').trim();
   if (data.active !== undefined) fields.active = Boolean(data.active);
   if (data.type !== undefined) fields.type = data.type;
   if (data.order !== undefined) fields.order = Number(data.order);
@@ -826,6 +838,63 @@ async function deleteAd(data) {
   }
   const res = await db.collection(ADS_COLLECTION).doc(data._id).remove();
   return ok({ removed: res.stats.removed });
+}
+
+// ── Site Config (help page) ──────────────────────────────────────
+
+const SITE_CONFIG_COLLECTION = 'site_config';
+const SITE_CONFIG_KEY = 'help_page';
+
+async function getSiteConfig() {
+  var res = await db.collection(SITE_CONFIG_COLLECTION)
+    .where({ configKey: SITE_CONFIG_KEY })
+    .limit(1)
+    .get();
+
+  if (res.data && res.data.length > 0) {
+    return ok(res.data[0]);
+  }
+  return ok({
+    configKey: SITE_CONFIG_KEY,
+    wechatId: '',
+    phone: '',
+    faqs: [],
+  });
+}
+
+async function updateSiteConfig(data) {
+  if (!data) return fail('No data provided');
+
+  var fields = {};
+  if (data.wechatId !== undefined) fields.wechatId = String(data.wechatId || '').trim();
+  if (data.phone !== undefined) fields.phone = String(data.phone || '').trim();
+  if (data.faqs !== undefined) {
+    if (!Array.isArray(data.faqs)) return fail('faqs must be an array');
+    fields.faqs = data.faqs.map(function (f, i) {
+      return {
+        id: f.id || (i + 1),
+        question: String(f.question || '').trim(),
+        answer: String(f.answer || '').trim(),
+      };
+    });
+  }
+  if (Object.keys(fields).length === 0) return fail('No fields to update');
+  fields.updatedAt = db.serverDate();
+
+  var existing = await db.collection(SITE_CONFIG_COLLECTION)
+    .where({ configKey: SITE_CONFIG_KEY })
+    .limit(1)
+    .get();
+
+  if (existing.data && existing.data.length > 0) {
+    var docId = existing.data[0]._id;
+    await db.collection(SITE_CONFIG_COLLECTION).doc(docId).update({ data: fields });
+  } else {
+    fields.configKey = SITE_CONFIG_KEY;
+    fields.createdAt = db.serverDate();
+    await db.collection(SITE_CONFIG_COLLECTION).add({ data: fields });
+  }
+  return ok({ updated: 1 });
 }
 
 // ── Helpers ─────────────────────────────────────────────────────

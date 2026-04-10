@@ -48,6 +48,8 @@
       class="home-secondary__card"
       bindtap="onAdTap"
       data-url="{{item.linkUrl}}"
+      data-navtype="{{item.navType}}"
+      data-navbrand="{{item.navBrand}}"
     >
       <retry-image src="{{item.image}}" mode="aspectFill" class-name="home-secondary__image" />
       <view class="home-secondary__overlay">

@@ -166,7 +166,7 @@ Page({
           productId: item._id || '',
           productNumId: item.id,
           name: item.name,
-          image: item.image,
+          image: cloudData.toFileId(item.image),
           variant: variantLabel,
           variantPath: item.variantPath || null,
           price: item.price,

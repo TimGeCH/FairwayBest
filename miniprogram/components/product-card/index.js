@@ -15,6 +15,10 @@ Component({
     cardStyle: {
       type: String,
       value: 'vertical'
+    },
+    actionType: {
+      type: String,
+      value: 'cart'
     }
   },
 
@@ -54,9 +58,13 @@ Component({
       this.triggerEvent('cardtap', { product: this.data.product })
     },
 
-    onAddCart(e) {
+    onActionTap(e) {
       e.stopPropagation && e.stopPropagation()
       var product = this.data.product
+      if (this.data.actionType === 'favorite') {
+        this.triggerEvent('addfav', { product: product })
+        return
+      }
       var canPreOrder = checkPreOrder(product.labels)
       if (!canPreOrder && product.stock !== undefined && product.stock <= 0) {
         wx.showToast({ title: '该商品已售罄', icon: 'none' })

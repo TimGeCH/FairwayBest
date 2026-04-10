@@ -11,6 +11,7 @@ Page({
     beastEnergy: 0,
     pendingPaymentCount: 0,
     shippedCount: 0,
+    completedCount: 0,
     menuItems: [
       { id: 'favorites', label: '我的收藏', iconPath: '/assets/icons/heart.svg', url: '/pages/favorites/index' },
       { id: 'address', label: '收货地址', iconPath: '/assets/icons/map-pin.svg', url: '/pages/addresses/index' },
@@ -145,13 +146,16 @@ Page({
       if (!Array.isArray(list)) return;
       var pending = 0;
       var shipped = 0;
+      var completed = 0;
       list.forEach(function (o) {
         if (o.status === 'pending_payment') pending++;
         else if (o.status === 'shipped') shipped++;
+        else if (o.status === 'completed') completed++;
       });
       that.setData({
         pendingPaymentCount: pending,
         shippedCount: shipped,
+        completedCount: completed,
       });
     });
   },

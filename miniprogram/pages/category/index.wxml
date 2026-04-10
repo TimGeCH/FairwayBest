@@ -117,8 +117,9 @@
               wx:key="id"
               product="{{item}}"
               cardStyle="vertical"
+              actionType="favorite"
               bind:cardtap="onProductTap"
-              bind:addcart="onAddCart"
+              bind:addfav="onAddFavorite"
             />
           </view>
         </view>
@@ -136,8 +137,9 @@
               wx:key="id"
               product="{{item}}"
               cardStyle="vertical"
+              actionType="favorite"
               bind:cardtap="onProductTap"
-              bind:addcart="onAddCart"
+              bind:addfav="onAddFavorite"
             />
           </view>
         </view>
@@ -155,8 +157,9 @@
             wx:key="id"
             product="{{item}}"
             cardStyle="vertical"
+            actionType="favorite"
             bind:cardtap="onProductTap"
-            bind:addcart="onAddCart"
+            bind:addfav="onAddFavorite"
           />
         </view>
 

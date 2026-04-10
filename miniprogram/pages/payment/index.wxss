@@ -96,6 +96,62 @@
   flex-shrink: 0;
 }
 
+/* ── Price breakdown ─────────────────────────────────────── */
+
+.payment__price-divider {
+  height: 2rpx;
+  background-color: var(--color-border-light);
+  margin: var(--spacing-6) 0;
+}
+
+.payment__price-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: var(--spacing-2) 0;
+}
+
+.payment__price-row--total {
+  padding-top: var(--spacing-4);
+  margin-top: var(--spacing-2);
+  border-top: 2rpx solid var(--color-border);
+}
+
+.payment__price-label {
+  font-size: var(--font-size-xs);
+  color: var(--color-text-secondary);
+  letter-spacing: var(--letter-spacing-widest);
+}
+
+.payment__price-label--total {
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-bold);
+  color: var(--color-text);
+}
+
+.payment__price-value {
+  font-size: var(--font-size-xs);
+  color: var(--color-text);
+}
+
+.payment__price-value--total {
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-bold);
+}
+
+.payment__gst-divider {
+  height: 2rpx;
+  background-color: var(--color-border-light);
+  margin: var(--spacing-6) 0 var(--spacing-4);
+}
+
+.payment__gst-text {
+  font-size: var(--font-size-2xs);
+  color: var(--color-text-tertiary);
+  letter-spacing: var(--letter-spacing-wider);
+  line-height: var(--line-height-relaxed);
+}
+
 /* ── Payment methods ─────────────────────────────────────── */
 
 .payment__methods {

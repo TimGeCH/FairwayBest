@@ -68,6 +68,15 @@
         </view>
         <text class="profile__orders-label">待收货</text>
       </view>
+      <view class="profile__orders-item" bindtap="onOrderTab" data-tab="completed">
+        <view class="profile__orders-icon-wrap">
+          <image class="profile__orders-icon" src="/assets/icons/check-circle.svg" />
+          <view class="profile__orders-badge" wx:if="{{completedCount > 0}}">
+            <text class="profile__orders-badge-text">{{completedCount > 99 ? '99+' : completedCount}}</text>
+          </view>
+        </view>
+        <text class="profile__orders-label">已完成</text>
+      </view>
       <view class="profile__orders-item" bindtap="onOrderTab" data-tab="all">
         <view class="profile__orders-icon-wrap">
           <image class="profile__orders-icon" src="/assets/icons/refresh.svg" />

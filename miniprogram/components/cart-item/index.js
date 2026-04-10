@@ -13,18 +13,40 @@ Component({
   observers: {
     'item.image': function (val) {
       this._retryCount = 0;
-      this.setData({ _displaySrc: val || '' });
+      this._resolveSrc(val || '');
     },
   },
 
   lifetimes: {
     attached: function () {
       this._retryCount = 0;
-      this.setData({ _displaySrc: this.data.item.image || '' });
+      this._resolveSrc(this.data.item.image || '');
     },
   },
 
   methods: {
+    _resolveSrc: function (src) {
+      var that = this;
+      if (!src) {
+        that.setData({ _displaySrc: '' });
+        return;
+      }
+      if (src.indexOf('cloud://') === 0) {
+        wx.cloud.getTempFileURL({
+          fileList: [src],
+          success: function (res) {
+            var url = (res.fileList && res.fileList[0] && res.fileList[0].tempFileURL) || src;
+            that.setData({ _displaySrc: url });
+          },
+          fail: function () {
+            that.setData({ _displaySrc: src });
+          },
+        });
+      } else {
+        that.setData({ _displaySrc: src });
+      }
+    },
+
     onImgError: function () {
       var that = this;
       if (that._retryCount >= 3) return;
@@ -33,6 +55,10 @@ Component({
       var src = that.data.item.image;
       if (!src) return;
       setTimeout(function () {
+        if (src.indexOf('cloud://') === 0) {
+          that._resolveSrc(src);
+          return;
+        }
         var sep = src.indexOf('?') === -1 ? '?' : '&';
         that.setData({ _displaySrc: src + sep + '_retry=' + count + '_' + Date.now() });
       }, count * 1500);

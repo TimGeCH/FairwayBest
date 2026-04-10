@@ -1,5 +1,5 @@
 import { useState, useRef } from 'react';
-import { Plus, Trash2, Edit2, Check, X, Eye, EyeOff, Upload, ExternalLink } from 'lucide-react';
+import { Plus, Trash2, Edit2, Check, X, Eye, EyeOff, Upload, ExternalLink, Navigation } from 'lucide-react';
 import {
   fetchAds,
   createAd,
@@ -10,6 +10,7 @@ import {
   generateAdCloudPath,
   type Ad,
 } from '../api';
+import { useBrands } from '../hooks/useSharedData';
 import { useSWR } from '../utils/cache';
 import { showToast } from '../utils/toast';
 import RetryImage from '../components/RetryImage';
@@ -35,10 +36,14 @@ const TAB_META: Record<AdTab, { label: string; desc: string; size: string; ratio
   },
 };
 
+type NavType = 'external' | 'internal';
+
 interface AdFormData {
   title: string;
   titleColor: string;
   linkUrl: string;
+  navType: NavType;
+  navBrand: string;
 }
 
 export default function Ads() {
@@ -69,10 +74,12 @@ export default function Ads() {
     });
   };
 
+  const { brands } = useBrands();
+
   const [activeTab, setActiveTab] = useState<AdTab>('primary');
   const [showForm, setShowForm] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
-  const [form, setForm] = useState<AdFormData>({ title: '', titleColor: '#FFFFFF', linkUrl: '' });
+  const [form, setForm] = useState<AdFormData>({ title: '', titleColor: '#FFFFFF', linkUrl: '', navType: 'external', navBrand: '' });
   const [uploading, setUploading] = useState(false);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [pendingFile, setPendingFile] = useState<File | null>(null);
@@ -88,7 +95,7 @@ export default function Ads() {
   }
 
   function resetForm() {
-    setForm({ title: '', titleColor: '#FFFFFF', linkUrl: '' });
+    setForm({ title: '', titleColor: '#FFFFFF', linkUrl: '', navType: 'external', navBrand: '' });
     setPreviewUrl(null);
     setPendingFile(null);
     setShowForm(false);
@@ -117,7 +124,9 @@ export default function Ads() {
         image: uploadRes.data.fileID,
         title: form.title,
         titleColor: form.titleColor,
-        linkUrl: form.linkUrl,
+        linkUrl: form.navType === 'external' ? form.linkUrl : '',
+        navType: activeTab === 'secondary' ? form.navType : 'external',
+        navBrand: form.navType === 'internal' ? form.navBrand : '',
         active: true,
         type: activeTab,
         order: ads.length + 1,
@@ -136,7 +145,13 @@ export default function Ads() {
 
   function startEdit(ad: Ad) {
     setEditingId(ad._id || null);
-    setForm({ title: ad.title, titleColor: ad.titleColor, linkUrl: ad.linkUrl });
+    setForm({
+      title: ad.title,
+      titleColor: ad.titleColor,
+      linkUrl: ad.linkUrl,
+      navType: ad.navType || 'external',
+      navBrand: ad.navBrand || '',
+    });
     setPreviewUrl(ad.imageUrl || ad.image);
     setPendingFile(null);
   }
@@ -148,7 +163,9 @@ export default function Ads() {
       const updates: Partial<Ad> = {
         title: form.title,
         titleColor: form.titleColor,
-        linkUrl: form.linkUrl,
+        linkUrl: form.navType === 'external' ? form.linkUrl : '',
+        navType: activeTab === 'secondary' ? form.navType : 'external',
+        navBrand: form.navType === 'internal' ? form.navBrand : '',
       };
 
       if (pendingFile) {
@@ -306,18 +323,71 @@ export default function Ads() {
                     />
                   </div>
                 </div>
-                <div>
-                  <label className="block text-[10px] font-bold uppercase tracking-widest text-gray-500 mb-2">
-                    外链 URL
-                  </label>
-                  <input
-                    type="url"
-                    value={form.linkUrl}
-                    onChange={e => setForm(f => ({ ...f, linkUrl: e.target.value }))}
-                    placeholder="https://example.com"
-                    className="w-full p-2.5 border border-gray-300 focus:outline-none focus:border-black text-xs"
-                  />
-                </div>
+                {activeTab === 'secondary' && (
+                  <div>
+                    <label className="block text-[10px] font-bold uppercase tracking-widest text-gray-500 mb-2">
+                      导航方式
+                    </label>
+                    <div className="flex gap-4">
+                      <label className="flex items-center gap-2 cursor-pointer">
+                        <input
+                          type="radio"
+                          name="navType"
+                          checked={form.navType === 'external'}
+                          onChange={() => setForm(f => ({ ...f, navType: 'external' }))}
+                          className="accent-black"
+                        />
+                        <span className="text-xs font-bold uppercase tracking-widest">外部链接</span>
+                      </label>
+                      <label className="flex items-center gap-2 cursor-pointer">
+                        <input
+                          type="radio"
+                          name="navType"
+                          checked={form.navType === 'internal'}
+                          onChange={() => setForm(f => ({ ...f, navType: 'internal' }))}
+                          className="accent-black"
+                        />
+                        <span className="text-xs font-bold uppercase tracking-widest">内部导航（品牌分类）</span>
+                      </label>
+                    </div>
+                  </div>
+                )}
+
+                {(activeTab === 'primary' || form.navType === 'external') && (
+                  <div>
+                    <label className="block text-[10px] font-bold uppercase tracking-widest text-gray-500 mb-2">
+                      外链 URL
+                    </label>
+                    <input
+                      type="url"
+                      value={form.linkUrl}
+                      onChange={e => setForm(f => ({ ...f, linkUrl: e.target.value }))}
+                      placeholder="https://example.com"
+                      className="w-full p-2.5 border border-gray-300 focus:outline-none focus:border-black text-xs"
+                    />
+                  </div>
+                )}
+
+                {activeTab === 'secondary' && form.navType === 'internal' && (
+                  <div>
+                    <label className="block text-[10px] font-bold uppercase tracking-widest text-gray-500 mb-2">
+                      选择品牌
+                    </label>
+                    <select
+                      value={form.navBrand}
+                      onChange={e => setForm(f => ({ ...f, navBrand: e.target.value }))}
+                      className="w-full p-2.5 border border-gray-300 focus:outline-none focus:border-black text-xs"
+                    >
+                      <option value="">— 请选择品牌 —</option>
+                      {brands.map(b => (
+                        <option key={b.id} value={b.name}>{b.name}</option>
+                      ))}
+                    </select>
+                    <p className="text-[10px] text-gray-400 mt-1">
+                      点击广告后将跳转到分类页并自动选中该品牌
+                    </p>
+                  </div>
+                )}
               </div>
             </div>
 
@@ -361,11 +431,15 @@ export default function Ads() {
 
                   <div className="flex-1 min-w-0">
                     <p className="text-xs font-bold text-black truncate">{ad.title || '(无标题)'}</p>
-                    {ad.linkUrl && (
+                    {ad.navType === 'internal' && ad.navBrand ? (
+                      <p className="text-[10px] text-gray-400 truncate flex items-center gap-1 mt-1">
+                        <Navigation size={10} /> 内部导航 → {ad.navBrand}
+                      </p>
+                    ) : ad.linkUrl ? (
                       <p className="text-[10px] text-gray-400 truncate flex items-center gap-1 mt-1">
                         <ExternalLink size={10} /> {ad.linkUrl}
                       </p>
-                    )}
+                    ) : null}
                     <div className="flex items-center gap-2 mt-1">
                       <span className="inline-block w-3 h-3 border border-gray-200 rounded-sm" style={{ backgroundColor: ad.titleColor }} />
                       <span className="text-[10px] text-gray-400 font-mono">{ad.titleColor}</span>

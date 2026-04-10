@@ -14,9 +14,55 @@ var PRODUCTS_CACHE_TTL = 30 * 60 * 1000; // 30 minutes (temp URLs valid 2h, so t
 var _db = null;
 var _productCache = null;
 
-// Separate URL cache: fileID → tempURL
+// Separate URL cache: fileID → tempURL (and reverse for persistence)
 // Lives for the entire app session; avoids repeated getTempFileURL calls on every cache miss.
 var _urlCache = {};
+var _reverseUrlCache = {};
+
+function toFileId(url) {
+  if (!url) return '';
+  if (url.indexOf('cloud://') === 0) return url;
+  return _reverseUrlCache[url] || url;
+}
+
+function _getProductImageMap() {
+  var map = {};
+  if (_productCache) {
+    _productCache.forEach(function (p) {
+      if (p.id && p.image) map[p.id] = p.image;
+    });
+  }
+  return map;
+}
+
+function _freshImage(storedUrl, productNumId, imageMap) {
+  if (imageMap && productNumId && imageMap[productNumId]) {
+    return imageMap[productNumId];
+  }
+  if (storedUrl && _urlCache[storedUrl]) return _urlCache[storedUrl];
+  return storedUrl || '';
+}
+
+function _fetchTempUrlBatch(fileList) {
+  return new Promise(function (resolve) {
+    wx.cloud.getTempFileURL({
+      fileList: fileList,
+      success: function (res) {
+        (res.fileList || []).forEach(function (item) {
+          if (item.tempFileURL) {
+            _urlCache[item.fileID] = item.tempFileURL;
+            _reverseUrlCache[item.tempFileURL] = item.fileID;
+          }
+        });
+        resolve();
+      },
+      fail: function (err) {
+        console.warn('[cloud-data] getTempFileURL batch failed:', err);
+        resolve();
+      },
+    });
+  });
+}
 
 function _getDb() {
   if (!_db) {
@@ -91,27 +137,9 @@ function _resolveProductImages(products) {
     batches.push(unique.slice(i, i + BATCH_SIZE));
   }
 
-  function fetchBatch(fileList) {
-    return new Promise(function (resolve) {
-      wx.cloud.getTempFileURL({
-        fileList: fileList,
-        success: function (res) {
-          (res.fileList || []).forEach(function (item) {
-            if (item.tempFileURL) _urlCache[item.fileID] = item.tempFileURL;
-          });
-          resolve();
-        },
-        fail: function (err) {
-          console.warn('[cloud-data] getTempFileURL batch failed:', err);
-          resolve();
-        },
-      });
-    });
-  }
-
   var chain = Promise.resolve();
   batches.forEach(function (batch) {
-    chain = chain.then(function () { return fetchBatch(batch); });
+    chain = chain.then(function () { return _fetchTempUrlBatch(batch); });
   });
   return chain.then(function () { return _applyUrlCache(products); });
 }
@@ -395,24 +423,44 @@ function setDefaultAddress(targetId) {
 // ── FAVORITES ────────────────────────────────────────────────────
 
 function getFavorites() {
-  return _getDb().collection('favorites').orderBy('createdAt', 'desc').get()
-    .then(function (res) {
-      var list = res.data || [];
-      if (list.length === 0) return list;
-      // Resolve cloud:// image URLs using the shared URL cache
-      var placeholders = list.map(function (f) {
-        return { image: f.image, images: [], detailImages: [] };
-      });
-      return _resolveProductImages(placeholders).then(function (resolved) {
-        return list.map(function (f, i) {
-          return Object.assign({}, f, { image: resolved[i].image });
-        });
-      });
-    })
-    .catch(function (err) {
-      console.warn('[cloud-data] getFavorites failed:', err);
-      return [];
+  return Promise.all([
+    _getDb().collection('favorites').orderBy('createdAt', 'desc').get(),
+    getAllProducts(false),
+  ]).then(function (results) {
+    var list = results[0].data || [];
+    if (list.length === 0) return list;
+    var imageMap = _getProductImageMap();
+
+    var toResolve = [];
+    list.forEach(function (f) {
+      if (!imageMap[f.productNumId] && f.image && f.image.indexOf('cloud://') === 0 && !_urlCache[f.image]) {
+        toResolve.push(f.image);
+      }
     });
+    var unique = toResolve.filter(function (f, i, a) { return a.indexOf(f) === i; });
+
+    function applyImages() {
+      return list.map(function (f) {
+        return Object.assign({}, f, { image: _freshImage(f.image, f.productNumId, imageMap) });
+      });
+    }
+
+    if (unique.length === 0) return applyImages();
+
+    var BATCH_SIZE = 50;
+    var batches = [];
+    for (var i = 0; i < unique.length; i += BATCH_SIZE) {
+      batches.push(unique.slice(i, i + BATCH_SIZE));
+    }
+    var chain = Promise.resolve();
+    batches.forEach(function (batch) {
+      chain = chain.then(function () { return _fetchTempUrlBatch(batch); });
+    });
+    return chain.then(applyImages);
+  }).catch(function (err) {
+    console.warn('[cloud-data] getFavorites failed:', err);
+    return [];
+  });
 }
 
 // Checks if a product (by numeric id) is in favorites.
@@ -436,7 +484,7 @@ function addFavorite(product) {
       productNumId: product.id,
       name: product.name,
       price: product.price,
-      image: product.image || (Array.isArray(product.images) && product.images[0]) || '',
+      image: toFileId(product.image || (Array.isArray(product.images) && product.images[0]) || ''),
       createdAt: db.serverDate(),
     },
   });
@@ -451,26 +499,44 @@ function removeFavorite(favoriteId) {
 var CART_COLLECTION = 'carts';
 
 function getCartItems() {
-  return _getDb().collection(CART_COLLECTION)
-    .orderBy('updatedAt', 'desc')
-    .limit(100)
-    .get()
-    .then(function (res) {
-      var list = res.data || [];
-      if (list.length === 0) return list;
-      var placeholders = list.map(function (c) {
-        return { image: c.image, images: [], detailImages: [] };
-      });
-      return _resolveProductImages(placeholders).then(function (resolved) {
-        return list.map(function (c, i) {
-          return Object.assign({}, c, { image: resolved[i].image });
-        });
-      });
-    })
-    .catch(function (err) {
-      console.warn('[cloud-data] getCartItems failed:', err);
-      return [];
+  return Promise.all([
+    _getDb().collection(CART_COLLECTION).orderBy('updatedAt', 'desc').limit(100).get(),
+    getAllProducts(false),
+  ]).then(function (results) {
+    var list = results[0].data || [];
+    if (list.length === 0) return list;
+    var imageMap = _getProductImageMap();
+
+    var toResolve = [];
+    list.forEach(function (c) {
+      if (!imageMap[c.productNumId] && c.image && c.image.indexOf('cloud://') === 0 && !_urlCache[c.image]) {
+        toResolve.push(c.image);
+      }
     });
+    var unique = toResolve.filter(function (f, i, a) { return a.indexOf(f) === i; });
+
+    function applyImages() {
+      return list.map(function (c) {
+        return Object.assign({}, c, { image: _freshImage(c.image, c.productNumId, imageMap) });
+      });
+    }
+
+    if (unique.length === 0) return applyImages();
+
+    var BATCH_SIZE = 50;
+    var batches = [];
+    for (var i = 0; i < unique.length; i += BATCH_SIZE) {
+      batches.push(unique.slice(i, i + BATCH_SIZE));
+    }
+    var chain = Promise.resolve();
+    batches.forEach(function (batch) {
+      chain = chain.then(function () { return _fetchTempUrlBatch(batch); });
+    });
+    return chain.then(applyImages);
+  }).catch(function (err) {
+    console.warn('[cloud-data] getCartItems failed:', err);
+    return [];
+  });
 }
 
 function upsertCartItem(item) {
@@ -496,7 +562,7 @@ function upsertCartItem(item) {
           name: item.name,
           price: item.price,
           category: item.category || '',
-          image: item.image || '',
+          image: toFileId(item.image || ''),
           variant: item.variant || null,
           variantPath: item.variantPath || null,
           variantLabel: item.variantLabel || '',
@@ -582,54 +648,73 @@ function createOrder(orderData) {
 }
 
 function getOrders(status) {
-  return _callOrderApi('getMyOrders', { status: status || 'all' })
-    .then(function (list) {
-      if (!Array.isArray(list) || list.length === 0) return list || [];
-      var toFetch = [];
-      list.forEach(function (o) {
-        (o.items || []).forEach(function (item) {
-          if (item.image && item.image.indexOf('cloud://') === 0 && !_urlCache[item.image]) {
-            toFetch.push(item.image);
-          }
-        });
-      });
-      var unique = toFetch.filter(function (f, i, a) { return a.indexOf(f) === i; });
-      if (unique.length === 0) {
-        return list.map(_applyOrderUrlCache);
-      }
-      return new Promise(function (resolve) {
-        wx.cloud.getTempFileURL({
-          fileList: unique,
-          success: function (res) {
-            (res.fileList || []).forEach(function (item) {
-              if (item.tempFileURL) _urlCache[item.fileID] = item.tempFileURL;
-            });
-            resolve(list.map(_applyOrderUrlCache));
-          },
-          fail: function () { resolve(list.map(_applyOrderUrlCache)); },
-        });
-      });
-    })
-    .catch(function (err) {
-      console.warn('[cloud-data] getOrders failed:', err);
-      return [];
-    });
-}
+  return Promise.all([
+    _callOrderApi('getMyOrders', { status: status || 'all' }),
+    getAllProducts(false),
+  ]).then(function (results) {
+    var list = results[0];
+    if (!Array.isArray(list) || list.length === 0) return list || [];
+    var imageMap = _getProductImageMap();
 
-function _applyOrderUrlCache(order) {
-  var o = Object.assign({}, order);
-  if (Array.isArray(o.items)) {
-    o.items = o.items.map(function (item) {
-      var ni = Object.assign({}, item);
-      if (ni.image && _urlCache[ni.image]) ni.image = _urlCache[ni.image];
-      return ni;
+    var toFetch = [];
+    list.forEach(function (o) {
+      (o.items || []).forEach(function (item) {
+        if (!imageMap[item.productNumId] && item.image && item.image.indexOf('cloud://') === 0 && !_urlCache[item.image]) {
+          toFetch.push(item.image);
+        }
+      });
     });
-  }
-  return o;
+    var unique = toFetch.filter(function (f, i, a) { return a.indexOf(f) === i; });
+
+    function applyImages() {
+      return list.map(function (order) {
+        var o = Object.assign({}, order);
+        if (Array.isArray(o.items)) {
+          o.items = o.items.map(function (item) {
+            var ni = Object.assign({}, item);
+            ni.image = _freshImage(ni.image, ni.productNumId, imageMap);
+            return ni;
+          });
+        }
+        return o;
+      });
+    }
+
+    if (unique.length === 0) return applyImages();
+
+    var BATCH_SIZE = 50;
+    var batches = [];
+    for (var bi = 0; bi < unique.length; bi += BATCH_SIZE) {
+      batches.push(unique.slice(bi, bi + BATCH_SIZE));
+    }
+    var chain = Promise.resolve();
+    batches.forEach(function (batch) {
+      chain = chain.then(function () { return _fetchTempUrlBatch(batch); });
+    });
+    return chain.then(applyImages);
+  }).catch(function (err) {
+    console.warn('[cloud-data] getOrders failed:', err);
+    return [];
+  });
 }
 
 function getOrderDetail(orderId) {
-  return _callOrderApi('getDetail', { _id: orderId });
+  return Promise.all([
+    _callOrderApi('getDetail', { _id: orderId }),
+    getAllProducts(false),
+  ]).then(function (results) {
+    var order = results[0];
+    if (!order) return order;
+    var imageMap = _getProductImageMap();
+    if (Array.isArray(order.items)) {
+      order.items = order.items.map(function (item) {
+        var ni = Object.assign({}, item);
+        ni.image = _freshImage(ni.image, ni.productNumId, imageMap);
+        return ni;
+      });
+    }
+    return order;
+  });
 }
 
 function cancelOrder(orderId) {
@@ -890,13 +975,30 @@ var userOrders = [];
 
 var mockAddresses = [];
 
-var faqs = [
+var _defaultFaqs = [
   { id: 1, question: '如何查询订单状态？', answer: '您可以在"我的"页面点击"全部订单"，在订单列表中查看每个订单的实时状态。发货后也可以点击"查看物流"获取详细配送信息。' },
   { id: 2, question: '支持哪些支付方式？', answer: '我们目前支持微信支付和线下转账，所有商品均以澳币 (AUD) 标价结算。' },
   { id: 3, question: '退换货政策是什么？', answer: '商品在不影响二次销售的情况下，支持7天无理由退换货。定制类商品（如球杆定制服务）除质量问题外不支持退换。' },
   { id: 4, question: '发货需要多长时间？', answer: '现货商品通常在支付成功后48小时内发货。预售或定制商品请参考商品详情页的预计发货时间。' },
   { id: 5, question: '如何联系人工客服？', answer: '您可以点击页面下方的"在线客服"按钮，或拨打我们的客服热线。工作时间为周一至周日 9:00-22:00。' },
 ];
+
+var faqs = _defaultFaqs;
+
+function getSiteConfig() {
+  return _callProductApi('getSiteConfig', {})
+    .then(function (data) {
+      return {
+        wechatId: data && data.wechatId ? data.wechatId : '',
+        phone: data && data.phone ? data.phone : '',
+        faqs: data && Array.isArray(data.faqs) && data.faqs.length > 0 ? data.faqs : _defaultFaqs,
+      };
+    })
+    .catch(function (err) {
+      console.warn('[cloud-data] getSiteConfig failed:', err);
+      return { wechatId: '', phone: '', faqs: _defaultFaqs };
+    });
+}
 
 var logisticsTimeline = [];
 
@@ -1004,6 +1106,12 @@ module.exports = {
   // Points (Beast Energy)
   getMyPoints: getMyPoints,
   payWithPoints: payWithPoints,
+
+  // URL utilities
+  toFileId: toFileId,
+
+  // Site config (help page)
+  getSiteConfig: getSiteConfig,
 
   // Static fallback data
   announcements: announcements,

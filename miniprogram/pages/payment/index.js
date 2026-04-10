@@ -52,7 +52,10 @@ Page({
         order: Object.assign({}, order, {
           items: items,
           addressStr: addressStr.trim(),
+          subtotalDisplay: (order.subtotal || 0).toFixed(2),
+          shippingFeeDisplay: (order.shippingFee || 0).toFixed(2),
           totalDisplay: (order.totalAmount || 0).toFixed(2),
+          isPickup: order.deliveryMethod === 'pickup',
         }),
         loading: false,
       });

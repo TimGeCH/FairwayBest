@@ -86,7 +86,7 @@
   text-decoration: line-through;
 }
 
-.product-card__add-cart {
+.product-card__action-btn {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -96,10 +96,19 @@
   flex-shrink: 0;
 }
 
+.product-card__action-btn--fav {
+  background-color: transparent;
+}
+
 .product-card__add-cart-icon {
   font-size: var(--font-size-base);
   color: var(--color-text-inverse);
   line-height: 1;
+}
+
+.product-card__action-icon {
+  width: 36rpx;
+  height: 36rpx;
 }
 
 .product-card__sold-out {

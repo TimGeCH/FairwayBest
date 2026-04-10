@@ -22,6 +22,23 @@
       <text class="payment__item-name">{{item.name}}</text>
       <text class="payment__item-detail">x{{item.quantity}}  ${{item.subtotalDisplay}}</text>
     </view>
+
+    <view class="payment__price-divider"></view>
+    <view class="payment__price-row">
+      <text class="payment__price-label">小计</text>
+      <text class="payment__price-value">${{order.subtotalDisplay}}</text>
+    </view>
+    <view class="payment__price-row">
+      <text class="payment__price-label">运费</text>
+      <text class="payment__price-value">{{order.isPickup ? '自提免运费' : '$' + order.shippingFeeDisplay}}</text>
+    </view>
+    <view class="payment__price-row payment__price-row--total">
+      <text class="payment__price-label payment__price-label--total">合计</text>
+      <text class="payment__price-value payment__price-value--total">${{order.totalDisplay}}</text>
+    </view>
+
+    <view class="payment__gst-divider"></view>
+    <text class="payment__gst-text">All prices displayed are inclusive of a 10% GST. 商品费用已含税</text>
   </view>
 
   <!-- Read-only remark -->

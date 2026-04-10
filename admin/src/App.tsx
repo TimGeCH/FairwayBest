@@ -16,6 +16,7 @@ import Settings from './pages/Settings';
 import Inventory from './pages/Inventory';
 import InventoryDetail from './pages/InventoryDetail';
 import Shipping from './pages/Shipping';
+import HelpConfig from './pages/HelpConfig';
 
 function ProtectedRoutes() {
   const { isAuthenticated, mustChangePassword } = useAuth();
@@ -45,6 +46,7 @@ function ProtectedRoutes() {
         <Route path="orders" element={<Orders />} />
         <Route path="shipping" element={<Shipping />} />
         <Route path="users" element={<Users />} />
+        <Route path="help-config" element={<HelpConfig />} />
         <Route path="settings" element={<Settings />} />
       </Route>
     </Routes>

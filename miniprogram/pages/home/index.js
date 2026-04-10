@@ -85,7 +85,18 @@ Page({
   },
 
   onAdTap: function (e) {
-    var url = e.currentTarget.dataset.url;
+    var dataset = e.currentTarget.dataset;
+    var navType = dataset.navtype;
+    var navBrand = dataset.navbrand;
+
+    if (navType === 'internal' && navBrand) {
+      var app = getApp();
+      app.globalData._pendingBrandNav = navBrand;
+      wx.switchTab({ url: '/pages/category/index' });
+      return;
+    }
+
+    var url = dataset.url;
     if (!url) return;
     wx.navigateTo({
       url: '/pages/webview/index?url=' + encodeURIComponent(url),

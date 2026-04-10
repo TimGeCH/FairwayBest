@@ -1,5 +1,4 @@
 var cloudData = require('../../utils/cloud-data.js');
-var cart = require('../../utils/cart.js');
 
 function _checkPreOrder(labels) {
   if (!Array.isArray(labels)) return false;
@@ -83,6 +82,14 @@ Page({
       this.getTabBar().setData({ selected: 1 });
       this.getTabBar().updateCartBadge();
     }
+
+    var app = getApp();
+    var pendingBrand = app.globalData._pendingBrandNav;
+    if (pendingBrand) {
+      app.globalData._pendingBrandNav = null;
+      this._pendingBrandNav = pendingBrand;
+    }
+
     if (this.data.sidebarItems.length > 0) {
       var that = this;
       cloudData.getAllProducts(true).then(function (products) {
@@ -122,6 +129,18 @@ Page({
 
     var currentExists = sidebarItems.some(function (s) { return s.id === that.data.activeSideId; });
     var newSideId = currentExists ? that.data.activeSideId : 'hot_recommend';
+
+    if (that._pendingBrandNav) {
+      var targetBrand = that._pendingBrandNav;
+      that._pendingBrandNav = null;
+      var matchItem = sidebarItems.find(function (s) {
+        return s.type === 'brand' && s.brandName === targetBrand;
+      });
+      if (matchItem) {
+        newSideId = matchItem.id;
+        that.setData({ activeTopId: 'all' });
+      }
+    }
 
     that.setData({ sidebarItems: sidebarItems, activeSideId: newSideId });
     that._filterProducts();
@@ -210,12 +229,18 @@ Page({
     wx.navigateTo({ url: '/pages/product-detail/index?id=' + product.id });
   },
 
-  onAddCart: function (e) {
+  onAddFavorite: function (e) {
     var product = e.detail.product || e.detail;
-    cart.addToCart(product);
-    wx.showToast({ title: '已加入购物车', icon: 'success' });
-    if (typeof this.getTabBar === 'function' && this.getTabBar()) {
-      this.getTabBar().updateCartBadge();
-    }
+    cloudData.checkFavorite(product.id).then(function (existingId) {
+      if (existingId) {
+        wx.showToast({ title: '已在收藏中', icon: 'none' });
+        return;
+      }
+      cloudData.addFavorite(product).then(function () {
+        wx.showToast({ title: '已加入收藏', icon: 'success' });
+      }).catch(function () {
+        wx.showToast({ title: '收藏失败', icon: 'none' });
+      });
+    });
   },
 });
