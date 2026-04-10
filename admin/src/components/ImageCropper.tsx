@@ -23,26 +23,35 @@ async function getCroppedImg(imageSrc: string, pixelCrop: Area, rotation = 0): P
     image.src = imageSrc;
   });
 
-  const canvas = document.createElement('canvas');
-  const ctx = canvas.getContext('2d')!;
+  const rotCanvas = document.createElement('canvas');
+  const rotCtx = rotCanvas.getContext('2d')!;
 
   const rotRad = getRadianAngle(rotation);
   const { width: bW, height: bH } = rotatedSize(image.width, image.height, rotation);
 
-  canvas.width = bW;
-  canvas.height = bH;
-  ctx.translate(bW / 2, bH / 2);
-  ctx.rotate(rotRad);
-  ctx.translate(-image.width / 2, -image.height / 2);
-  ctx.drawImage(image, 0, 0);
+  rotCanvas.width = bW;
+  rotCanvas.height = bH;
+  rotCtx.fillStyle = '#FFFFFF';
+  rotCtx.fillRect(0, 0, bW, bH);
+  rotCtx.translate(bW / 2, bH / 2);
+  rotCtx.rotate(rotRad);
+  rotCtx.translate(-image.width / 2, -image.height / 2);
+  rotCtx.drawImage(image, 0, 0);
 
-  const data = ctx.getImageData(pixelCrop.x, pixelCrop.y, pixelCrop.width, pixelCrop.height);
-  canvas.width = pixelCrop.width;
-  canvas.height = pixelCrop.height;
-  ctx.putImageData(data, 0, 0);
+  const outCanvas = document.createElement('canvas');
+  outCanvas.width = pixelCrop.width;
+  outCanvas.height = pixelCrop.height;
+  const outCtx = outCanvas.getContext('2d')!;
+  outCtx.fillStyle = '#FFFFFF';
+  outCtx.fillRect(0, 0, pixelCrop.width, pixelCrop.height);
+  outCtx.drawImage(
+    rotCanvas,
+    pixelCrop.x, pixelCrop.y, pixelCrop.width, pixelCrop.height,
+    0, 0, pixelCrop.width, pixelCrop.height,
+  );
 
   return new Promise((resolve, reject) => {
-    canvas.toBlob(
+    outCanvas.toBlob(
       (blob) => (blob ? resolve(blob) : reject(new Error('Canvas toBlob failed'))),
       'image/webp',
       0.9,
@@ -101,6 +110,9 @@ export default function ImageCropper({ imageSrc, aspect = 4 / 5, onCropDone, onC
           zoom={zoom}
           rotation={rotation}
           aspect={aspect}
+          minZoom={0.4}
+          maxZoom={3}
+          restrictPosition={false}
           onCropChange={setCrop}
           onZoomChange={setZoom}
           onRotationChange={setRotation}
@@ -117,12 +129,12 @@ export default function ImageCropper({ imageSrc, aspect = 4 / 5, onCropDone, onC
       <div className="px-6 py-5 bg-black/90 border-t border-gray-700 flex-shrink-0 space-y-4">
         {/* Zoom slider */}
         <div className="flex items-center gap-4">
-          <button onClick={() => setZoom(z => Math.max(1, z - 0.1))} className="text-gray-400 hover:text-white transition-colors">
+          <button onClick={() => setZoom(z => Math.max(0.4, z - 0.1))} className="text-gray-400 hover:text-white transition-colors">
             <ZoomOut size={18} />
           </button>
           <input
             type="range"
-            min={1}
+            min={0.4}
             max={3}
             step={0.01}
             value={zoom}
