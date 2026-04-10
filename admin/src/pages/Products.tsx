@@ -34,7 +34,11 @@ export default function Products() {
     swrKey,
     async () => {
       const params: Record<string, any> = { page, pageSize: PAGE_SIZE, keyword: debouncedSearch, category: filterCategory };
-      if (filterListed) params.isListed = filterListed;
+      if (filterListed === 'carousel') {
+        params.inCarousel = 'true';
+      } else if (filterListed) {
+        params.isListed = filterListed;
+      }
       const res = await fetchProducts(params);
       if (!res.success) throw new Error('Failed');
       return { list: res.data.list, total: res.data.total };
@@ -127,6 +131,7 @@ export default function Products() {
               <option value="">全部状态</option>
               <option value="true">已上架</option>
               <option value="false">未上架</option>
+              <option value="carousel">首页轮播</option>
             </select>
             <select
               value={filterCategory}

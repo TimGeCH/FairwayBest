@@ -140,6 +140,9 @@ async function listProducts(params) {
   } else if (params.isListed === false || params.isListed === 'false') {
     conditions.isListed = false;
   }
+  if (params.inCarousel === true || params.inCarousel === 'true') {
+    conditions.inCarousel = true;
+  }
 
   if (Object.keys(conditions).length > 0) {
     query = query.where(conditions);
