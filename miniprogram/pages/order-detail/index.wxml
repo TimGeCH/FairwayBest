@@ -181,53 +181,14 @@
     </view>
   </view>
 
-  <!-- Review display (if reviewed) -->
-  <view class="order-detail__card" wx:if="{{order.review}}">
-    <view class="order-detail__card-title">我的评价</view>
-    <view class="order-detail__review">
-      <view class="order-detail__review-stars">
-        <text wx:for="{{5}}" wx:key="*this" class="order-detail__star {{index < order.review.rating ? 'order-detail__star--active' : ''}}">★</text>
-      </view>
-      <text class="order-detail__review-content" wx:if="{{order.review.content}}">{{order.review.content}}</text>
-    </view>
-  </view>
-
-  <!-- Review form (if received, not yet reviewed) -->
-  <view class="order-detail__card" wx:if="{{showReviewForm}}">
-    <view class="order-detail__card-title">评价商品</view>
-    <view class="order-detail__review-form">
-      <view class="order-detail__review-stars">
-        <text wx:for="{{5}}" wx:key="*this"
-          class="order-detail__star order-detail__star--input {{index < reviewRating ? 'order-detail__star--active' : ''}}"
-          data-rating="{{index + 1}}"
-          bindtap="onRatingTap"
-        >★</text>
-      </view>
-      <textarea
-        class="order-detail__review-textarea"
-        placeholder="写下你对商品的评价..."
-        placeholder-class="order-detail__review-placeholder"
-        value="{{reviewContent}}"
-        bindinput="onReviewInput"
-        maxlength="500"
-      />
-      <view class="order-detail__review-submit" bindtap="onSubmitReview">
-        {{submitting ? '提交中...' : '提交评价'}}
-      </view>
-    </view>
-  </view>
-
   <!-- Bottom actions -->
-  <view class="order-detail__bottom" wx:if="{{order.status === 'pending_payment' || order.status === 'shipped' || order.status === 'received'}}">
+  <view class="order-detail__bottom" wx:if="{{order.status === 'pending_payment' || order.status === 'shipped'}}">
     <block wx:if="{{order.status === 'pending_payment'}}">
       <view class="order-detail__action order-detail__action--outline" bindtap="onCancelOrder">取消订单</view>
       <view class="order-detail__action order-detail__action--primary" bindtap="onGoPayment">去付款</view>
     </block>
     <block wx:if="{{order.status === 'shipped'}}">
       <view class="order-detail__action order-detail__action--primary" bindtap="onConfirmReceipt">确认收货</view>
-    </block>
-    <block wx:if="{{order.status === 'received' && !showReviewForm && !order.review}}">
-      <view class="order-detail__action order-detail__action--primary" bindtap="onShowReview">评价商品</view>
     </block>
   </view>
 </view>

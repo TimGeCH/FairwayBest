@@ -8,7 +8,6 @@ Page({
       { id: 'pending_payment', label: '待付款' },
       { id: 'paid', label: '待发货' },
       { id: 'shipped', label: '待收货' },
-      { id: 'received', label: '待评价' },
     ],
     orders: [],
     loading: true,

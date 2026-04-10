@@ -4,11 +4,6 @@ Page({
   data: {
     order: null,
     loading: true,
-    reviewRating: 5,
-    reviewContent: '',
-    showReviewForm: false,
-    submitting: false,
-
     isPending: false,
     deliveryMethod: 'delivery',
     selectedAddress: null,
@@ -227,35 +222,4 @@ Page({
     });
   },
 
-  onShowReview: function () {
-    this.setData({ showReviewForm: true });
-  },
-
-  onRatingTap: function (e) {
-    var rating = Number(e.currentTarget.dataset.rating);
-    this.setData({ reviewRating: rating });
-  },
-
-  onReviewInput: function (e) {
-    this.setData({ reviewContent: e.detail.value });
-  },
-
-  onSubmitReview: function () {
-    var that = this;
-    if (that.data.submitting) return;
-    that.setData({ submitting: true });
-
-    cloudData.reviewOrder(
-      that._orderId,
-      that.data.reviewRating,
-      that.data.reviewContent
-    ).then(function () {
-      wx.showToast({ title: '评价成功', icon: 'success' });
-      that.setData({ showReviewForm: false, submitting: false });
-      that._loadOrder();
-    }).catch(function (err) {
-      that.setData({ submitting: false });
-      wx.showToast({ title: err.message || '评价失败', icon: 'none' });
-    });
-  },
 });

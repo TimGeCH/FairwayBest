@@ -122,7 +122,6 @@
       <view wx:else class="product-detail__meta-tag">
         <text class="product-detail__meta-text">库存 {{product.stock}}</text>
       </view>
-      <view class="product-detail__meta-tag"><text class="product-detail__meta-text">免运费</text></view>
     </view>
   </view>
 

@@ -36,6 +36,7 @@ Page({
     featuredProducts: [],
     filteredProducts: [],
     loadingData: true,
+    showMoreMenu: false,
     scrollToView: '',
   },
 
@@ -173,8 +174,16 @@ Page({
   onTopCategoryTap: function (e) {
     var id = e.currentTarget.dataset.id;
     if (id === this.data.activeTopId) return;
-    this.setData({ activeTopId: id, activeSideId: 'hot_recommend' });
+    this.setData({ activeTopId: id, activeSideId: 'hot_recommend', showMoreMenu: false });
     this._rebuildSidebar();
+  },
+
+  onToggleMoreMenu: function () {
+    this.setData({ showMoreMenu: !this.data.showMoreMenu });
+  },
+
+  onCloseMoreMenu: function () {
+    this.setData({ showMoreMenu: false });
   },
 
   onSidebarTap: function (e) {

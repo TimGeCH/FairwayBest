@@ -1,16 +1,17 @@
 <page-meta root-background-color="#ffffff" background-color="#ffffff" />
 <view class="category">
-  <!-- Category icon grid -->
+  <!-- Category icon grid (show first 5, or all if ≤ 5) -->
   <view class="category__icon-nav">
     <view class="category__icon-grid">
       <view
         wx:for="{{topCategories}}"
+        wx:if="{{index < 5 || topCategories.length <= 5}}"
         wx:key="id"
         class="category__icon-item"
         data-id="{{item.id}}"
         bindtap="onTopCategoryTap"
       >
-        <view class="category__icon-circle {{activeTopId === item.id ? 'category__icon-circle--active' : ''}}">
+        <view class="category__icon-wrap">
           <retry-image
             wx:if="{{item.icon}}"
             src="{{item.icon}}"
@@ -21,6 +22,47 @@
         </view>
         <text class="category__icon-name {{activeTopId === item.id ? 'category__icon-name--active' : ''}}">{{item.name}}</text>
       </view>
+      <!-- "更多" button when > 5 items -->
+      <view
+        wx:if="{{topCategories.length > 5}}"
+        class="category__icon-item"
+        bindtap="onToggleMoreMenu"
+      >
+        <view class="category__icon-wrap">
+          <text class="category__icon-more-arrow {{showMoreMenu ? 'category__icon-more-arrow--up' : ''}}">▾</text>
+        </view>
+        <text class="category__icon-name {{showMoreMenu ? 'category__icon-name--active' : ''}}">更多</text>
+      </view>
+    </view>
+  </view>
+
+  <!-- Dropdown overlay -->
+  <view wx:if="{{showMoreMenu}}" class="category__dropdown-mask" bindtap="onCloseMoreMenu"></view>
+  <view wx:if="{{showMoreMenu}}" class="category__dropdown">
+    <view class="category__dropdown-grid">
+      <view
+        wx:for="{{topCategories}}"
+        wx:key="id"
+        class="category__dropdown-item"
+        data-id="{{item.id}}"
+        bindtap="onTopCategoryTap"
+      >
+        <view class="category__dropdown-icon-wrap">
+          <retry-image
+            wx:if="{{item.icon}}"
+            src="{{item.icon}}"
+            mode="aspectFit"
+            class-name="category__dropdown-icon-img"
+          />
+          <text wx:else class="category__dropdown-icon-placeholder">{{item.name[0]}}</text>
+        </view>
+        <text class="category__dropdown-text {{activeTopId === item.id ? 'category__dropdown-text--active' : ''}}">{{item.name}}</text>
+      </view>
+    </view>
+    <view class="category__dropdown-divider"></view>
+    <view class="category__dropdown-close" bindtap="onCloseMoreMenu">
+      <text class="category__dropdown-close-text">收起</text>
+      <text class="category__dropdown-close-arrow">▴</text>
     </view>
   </view>
 

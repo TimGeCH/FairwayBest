@@ -336,58 +336,6 @@
   border-top: 2rpx dashed var(--color-border-light);
 }
 
-/* ── Review ─────────────────────────────────────────────── */
-
-.order-detail__review-stars {
-  display: flex;
-  gap: var(--spacing-2);
-  margin-bottom: var(--spacing-4);
-}
-
-.order-detail__star {
-  font-size: var(--font-size-xl);
-  color: var(--color-border);
-}
-
-.order-detail__star--active {
-  color: var(--color-black);
-}
-
-.order-detail__star--input {
-  font-size: 56rpx;
-}
-
-.order-detail__review-content {
-  font-size: var(--font-size-sm);
-  color: var(--color-text);
-  line-height: var(--line-height-relaxed);
-}
-
-.order-detail__review-textarea {
-  width: 100%;
-  min-height: 160rpx;
-  font-size: var(--font-size-sm);
-  color: var(--color-text);
-  border: 2rpx solid var(--color-border);
-  padding: var(--spacing-6);
-  margin-bottom: var(--spacing-8);
-  box-sizing: border-box;
-}
-
-.order-detail__review-placeholder {
-  color: var(--color-text-placeholder);
-}
-
-.order-detail__review-submit {
-  background-color: var(--color-black);
-  color: var(--color-text-inverse);
-  text-align: center;
-  padding: 24rpx 0;
-  font-size: var(--font-size-sm);
-  font-weight: var(--font-weight-bold);
-  letter-spacing: var(--letter-spacing-widest);
-}
-
 /* ── Bottom actions ─────────────────────────────────────── */
 
 .order-detail__bottom {

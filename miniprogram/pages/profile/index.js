@@ -11,11 +11,9 @@ Page({
     beastEnergy: 0,
     pendingPaymentCount: 0,
     shippedCount: 0,
-    receivedCount: 0,
     menuItems: [
       { id: 'favorites', label: '我的收藏', iconPath: '/assets/icons/heart.svg', url: '/pages/favorites/index' },
       { id: 'address', label: '收货地址', iconPath: '/assets/icons/map-pin.svg', url: '/pages/addresses/index' },
-      { id: 'payment', label: '支付方式', iconPath: '/assets/icons/credit-card.svg', url: '' },
       { id: 'help', label: '帮助与客服', iconPath: '/assets/icons/help-circle.svg', url: '/pages/help/index' },
       { id: 'settings', label: '设置', iconPath: '/assets/icons/settings.svg', url: '' },
     ],
@@ -147,16 +145,13 @@ Page({
       if (!Array.isArray(list)) return;
       var pending = 0;
       var shipped = 0;
-      var received = 0;
       list.forEach(function (o) {
         if (o.status === 'pending_payment') pending++;
         else if (o.status === 'shipped') shipped++;
-        else if (o.status === 'received') received++;
       });
       that.setData({
         pendingPaymentCount: pending,
         shippedCount: shipped,
-        receivedCount: received,
       });
     });
   },

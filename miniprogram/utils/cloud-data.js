@@ -640,10 +640,6 @@ function confirmReceipt(orderId) {
   return _callOrderApi('confirmReceipt', { _id: orderId });
 }
 
-function reviewOrder(orderId, rating, content) {
-  return _callOrderApi('review', { _id: orderId, rating: rating, content: content });
-}
-
 function getMyPoints() {
   return _callOrderApi('getMyPoints', {}).then(function (data) {
     return (data && data.points) || 0;
@@ -973,7 +969,6 @@ module.exports = {
   getOrderDetail: getOrderDetail,
   cancelOrder: cancelOrder,
   confirmReceipt: confirmReceipt,
-  reviewOrder: reviewOrder,
   updateOrderDelivery: updateOrderDelivery,
 
   // Payment

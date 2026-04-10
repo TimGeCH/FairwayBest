@@ -51,9 +51,6 @@
         <block wx:if="{{item.status === 'shipped'}}">
           <view class="orders__btn orders__btn--primary" data-id="{{item._id}}" catchtap="onConfirmReceipt">确认收货</view>
         </block>
-        <block wx:if="{{item.status === 'received'}}">
-          <view class="orders__btn orders__btn--outline-dark" data-id="{{item._id}}" catchtap="onOrderTap">去评价</view>
-        </block>
       </view>
     </view>
   </view>
