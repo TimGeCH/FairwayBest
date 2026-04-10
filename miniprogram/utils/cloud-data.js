@@ -757,6 +757,27 @@ function getAnnouncements() {
     });
 }
 
+function getAds() {
+  return _callProductApi('getAds', {})
+    .then(function (data) {
+      var list = Array.isArray(data) ? data : [];
+      var active = list.filter(function (a) { return a.active !== false; });
+      if (active.length === 0) return active;
+      var placeholders = active.map(function (a) {
+        return { image: a.image, images: [], detailImages: [] };
+      });
+      return _resolveProductImages(placeholders).then(function (resolved) {
+        return active.map(function (a, i) {
+          return Object.assign({}, a, { image: resolved[i].image });
+        });
+      });
+    })
+    .catch(function (err) {
+      console.warn('[cloud-data] getAds failed:', err);
+      return [];
+    });
+}
+
 function getCategories() {
   return _callProductApi('getCategories', {})
     .then(function (data) {
@@ -939,6 +960,7 @@ module.exports = {
   getProductById: getProductById,
   getProductByIdFresh: getProductByIdFresh,
   resolveHtmlImages: resolveHtmlImages,
+  getAds: getAds,
   getAnnouncements: getAnnouncements,
   getCategories: getCategories,
   getBrands: getBrands,

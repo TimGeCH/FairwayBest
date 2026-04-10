@@ -827,6 +827,65 @@ app.delete("/api/announcements/:id", async (req, res) => {
   }
 });
 
+// ── Ads API ─────────────────────────────────────────────────────
+
+app.get("/api/ads", async (req, res) => {
+  try {
+    const cached = cacheGet("ads:all");
+    if (cached) return res.json(cached);
+    const result = await callCloudFunction("productApi", {
+      action: "getAds",
+    });
+    if (result.success) cacheSet("ads:all", result, 5 * 60 * 1000);
+    res.json(result);
+  } catch (err) {
+    console.error("[GET /api/ads]", err.message);
+    res.status(500).json({ success: false, errMsg: err.message });
+  }
+});
+
+app.post("/api/ads", async (req, res) => {
+  try {
+    const result = await callCloudFunction("productApi", {
+      action: "createAd",
+      data: req.body,
+    });
+    if (result.success) cacheInvalidate("ads:");
+    res.json(result);
+  } catch (err) {
+    console.error("[POST /api/ads]", err.message);
+    res.status(500).json({ success: false, errMsg: err.message });
+  }
+});
+
+app.put("/api/ads/:id", async (req, res) => {
+  try {
+    const result = await callCloudFunction("productApi", {
+      action: "updateAd",
+      data: { _id: req.params.id, ...req.body },
+    });
+    if (result.success) cacheInvalidate("ads:");
+    res.json(result);
+  } catch (err) {
+    console.error("[PUT /api/ads/:id]", err.message);
+    res.status(500).json({ success: false, errMsg: err.message });
+  }
+});
+
+app.delete("/api/ads/:id", async (req, res) => {
+  try {
+    const result = await callCloudFunction("productApi", {
+      action: "deleteAd",
+      data: { _id: req.params.id, image: req.query.image || "" },
+    });
+    if (result.success) cacheInvalidate("ads:");
+    res.json(result);
+  } catch (err) {
+    console.error("[DELETE /api/ads/:id]", err.message);
+    res.status(500).json({ success: false, errMsg: err.message });
+  }
+});
+
 // ── Orders API ──────────────────────────────────────────────────
 
 async function callOrderApi(body) {

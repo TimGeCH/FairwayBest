@@ -2,8 +2,103 @@
 
 .home {
   background-color: var(--color-bg);
-  min-height: 100vh;
 }
+
+/* ── Full-screen Ad Carousel ──────────────────────────────────── */
+
+.home-ad {
+  position: relative;
+  width: 100%;
+  height: 100vh;
+  overflow: hidden;
+}
+
+.home-ad__swiper {
+  width: 100%;
+  height: 100%;
+}
+
+.home-ad__slide {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+
+.home-ad__slide-image {
+  width: 100%;
+  height: 100%;
+}
+
+.home-ad__slide-overlay {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: linear-gradient(to top, rgba(0, 0, 0, 0.45) 0%, transparent 50%);
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  padding: 64rpx 48rpx;
+  padding-bottom: 120rpx;
+}
+
+.home-ad__slide-content {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.home-ad__slide-title {
+  font-size: var(--font-size-3xl);
+  font-weight: var(--font-weight-bold);
+  line-height: 1.2;
+  letter-spacing: var(--letter-spacing-wide);
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  margin-bottom: 20rpx;
+}
+
+.home-ad__slide-tag {
+  border: 2rpx solid rgba(255, 255, 255, 0.7);
+  border-radius: 32rpx;
+  padding: 10rpx 28rpx;
+  background-color: transparent;
+}
+
+.home-ad__slide-tag-text {
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-medium);
+  color: rgba(255, 255, 255, 0.9);
+  letter-spacing: var(--letter-spacing-widest);
+}
+
+.home-ad__indicators {
+  position: absolute;
+  bottom: 52rpx;
+  left: 0;
+  right: 0;
+  display: flex;
+  justify-content: center;
+  gap: 16rpx;
+  z-index: 10;
+}
+
+.home-ad__indicator {
+  height: 4rpx;
+  width: 32rpx;
+  background-color: rgba(255, 255, 255, 0.4);
+  transition: all 0.3s;
+}
+
+.home-ad__indicator--active {
+  width: 64rpx;
+  background-color: var(--color-white);
+}
+
+/* ── Product Carousel ─────────────────────────────────────────── */
 
 .home__carousel {
   position: relative;
@@ -99,7 +194,7 @@
   background-color: var(--color-white);
 }
 
-/* ── Search bar ────────────────────────────────────────────── */
+/* ── Search bar ───────────────────────────────────────────────── */
 
 .home__search {
   padding: var(--spacing-6) var(--spacing-8);

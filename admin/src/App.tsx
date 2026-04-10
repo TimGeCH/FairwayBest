@@ -9,6 +9,7 @@ import Categories from './pages/Categories';
 import Brands from './pages/Brands';
 import Labels from './pages/Labels';
 import Announcements from './pages/Announcements';
+import Ads from './pages/Ads';
 import Orders from './pages/Orders';
 import Users from './pages/Users';
 import Settings from './pages/Settings';
@@ -39,6 +40,7 @@ function ProtectedRoutes() {
         <Route path="labels" element={<Labels />} />
         <Route path="inventory" element={<Inventory />} />
         <Route path="inventory/:id" element={<InventoryDetail />} />
+        <Route path="ads" element={<Ads />} />
         <Route path="announcements" element={<Announcements />} />
         <Route path="orders" element={<Orders />} />
         <Route path="shipping" element={<Shipping />} />

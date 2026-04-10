@@ -67,6 +67,17 @@ export interface Announcement {
   order: number;
 }
 
+export interface Ad {
+  _id?: string;
+  image: string;
+  imageUrl?: string;
+  title: string;
+  titleColor: string;
+  linkUrl: string;
+  active: boolean;
+  order: number;
+}
+
 export interface ApiResponse<T> {
   success: boolean;
   data: T;
@@ -303,6 +314,33 @@ export async function updateAnnouncement(id: string, data: Partial<Omit<Announce
 
 export async function deleteAnnouncement(id: string): Promise<ApiResponse<{ removed: number }>> {
   return request(`/api/announcements/${id}`, { method: 'DELETE' });
+}
+
+// ── Ads (home banners) ──────────────────────────────────────────
+
+export async function fetchAds(): Promise<ApiResponse<Ad[]>> {
+  return request('/api/ads');
+}
+
+export async function createAd(data: Omit<Ad, '_id' | 'imageUrl'>): Promise<ApiResponse<{ _id: string }>> {
+  return request('/api/ads', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(data),
+  });
+}
+
+export async function updateAd(id: string, data: Partial<Omit<Ad, '_id' | 'imageUrl'>>): Promise<ApiResponse<{ updated: number }>> {
+  return request(`/api/ads/${id}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(data),
+  });
+}
+
+export async function deleteAd(id: string, image?: string): Promise<ApiResponse<{ removed: number }>> {
+  const query = image ? `?image=${encodeURIComponent(image)}` : '';
+  return request(`/api/ads/${id}${query}`, { method: 'DELETE' });
 }
 
 // ── Orders ──────────────────────────────────────────────────────
@@ -675,4 +713,11 @@ export function generateCloudPath(productId: number | string, type: 'main' | 'de
   const rand = Math.random().toString(36).slice(2, 8);
   const ts = Date.now();
   return `product_images/${productId}/${type}/${ts}_${rand}.${ext}`;
+}
+
+export function generateAdCloudPath(filename: string): string {
+  const ext = filename.split('.').pop() || 'jpg';
+  const rand = Math.random().toString(36).slice(2, 8);
+  const ts = Date.now();
+  return `ad_images/${ts}_${rand}.${ext}`;
 }

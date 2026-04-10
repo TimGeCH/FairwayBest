@@ -1,7 +1,45 @@
-<page-meta root-background-color="#ffffff" background-color="#ffffff" />
 <view class="home">
+  <!-- Full-screen ad carousel -->
+  <view wx:if="{{adList.length > 0}}" class="home-ad">
+    <swiper
+      class="home-ad__swiper"
+      autoplay
+      interval="{{5000}}"
+      circular
+      indicator-dots="{{false}}"
+      bindchange="onAdChange"
+      duration="{{700}}"
+    >
+      <swiper-item wx:for="{{adList}}" wx:key="_id">
+        <view class="home-ad__slide" bindtap="onAdTap" data-url="{{item.linkUrl}}">
+          <retry-image src="{{item.image}}" mode="aspectFill" class-name="home-ad__slide-image" />
+          <view class="home-ad__slide-overlay">
+            <view class="home-ad__slide-content">
+              <text
+                wx:if="{{item.title}}"
+                class="home-ad__slide-title"
+                style="color: {{item.titleColor || '#FFFFFF'}}"
+              >{{item.title}}</text>
+              <view wx:if="{{item.title}}" class="home-ad__slide-tag">
+                <text class="home-ad__slide-tag-text">即刻探索</text>
+              </view>
+            </view>
+          </view>
+        </view>
+      </swiper-item>
+    </swiper>
+    <view class="home-ad__indicators">
+      <view
+        wx:for="{{adList}}"
+        wx:key="_id"
+        class="home-ad__indicator {{currentAd === index ? 'home-ad__indicator--active' : ''}}"
+      ></view>
+    </view>
+  </view>
+
   <announcement-bar announcements="{{announcements}}" />
 
+  <!-- Product carousel -->
   <view class="home__carousel">
     <swiper
       class="home__swiper"
@@ -51,42 +89,6 @@
       <view class="home__scroll-inner">
         <view
           wx:for="{{searchResults}}"
-          wx:for-item="product"
-          wx:key="id"
-          class="home__product-item home__product-item--snap"
-        >
-          <product-card
-            product="{{product}}"
-            cardStyle="vertical"
-            bind:cardtap="onProductTap"
-            bind:addcart="onAddCart"
-          />
-        </view>
-      </view>
-    </scroll-view>
-  </view>
-
-  <view
-    wx:for="{{sections}}"
-    wx:key="filterKey"
-    class="home__section"
-  >
-    <section-header
-      title="{{item.title}}"
-      showMore
-      moreText="查看全部"
-      data-filterkey="{{item.filterKey}}"
-      bind:more="onViewMore"
-    />
-    <scroll-view
-      class="home__scroll home__scroll--snap"
-      scroll-x
-      enhanced
-      show-scrollbar="{{false}}"
-    >
-      <view class="home__scroll-inner">
-        <view
-          wx:for="{{item.products}}"
           wx:for-item="product"
           wx:key="id"
           class="home__product-item home__product-item--snap"

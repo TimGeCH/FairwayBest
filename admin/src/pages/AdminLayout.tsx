@@ -13,6 +13,7 @@ import {
   Award,
   Bookmark,
   Megaphone,
+  Image,
   Warehouse,
   Truck,
   CheckCircle,
@@ -123,6 +124,12 @@ export default function AdminLayout() {
           <NavLink to="/inventory" className={topNavLinkClass}>
             <Warehouse size={18} strokeWidth={1.5} />
             库存管理
+          </NavLink>
+
+          {/* 广告管理 */}
+          <NavLink to="/ads" className={topNavLinkClass}>
+            <Image size={18} strokeWidth={1.5} />
+            广告管理
           </NavLink>
 
           {/* 公告管理 */}

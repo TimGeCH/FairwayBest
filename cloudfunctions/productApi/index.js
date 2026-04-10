@@ -65,6 +65,15 @@ exports.main = async (event, context) => {
         return await deleteLabel(data);
       case 'reorderLabels':
         return await reorderCollection('labels', data);
+      // Ads (home banner)
+      case 'getAds':
+        return await getAds();
+      case 'createAd':
+        return await createAd(data);
+      case 'updateAd':
+        return await updateAd(data);
+      case 'deleteAd':
+        return await deleteAd(data);
       default:
         return fail('Unknown action: ' + action);
     }
@@ -746,6 +755,66 @@ async function updateAnnouncement(data) {
 async function deleteAnnouncement(data) {
   if (!data || !data._id) return fail('Missing _id');
   const res = await db.collection('announcements').doc(data._id).remove();
+  return ok({ removed: res.stats.removed });
+}
+
+// ── Ads (home full-screen banner) ────────────────────────────────
+
+const ADS_COLLECTION = 'ads';
+
+async function getAds() {
+  const res = await db.collection(ADS_COLLECTION)
+    .orderBy('order', 'asc')
+    .orderBy('createdAt', 'asc')
+    .limit(50)
+    .get();
+  return ok(res.data);
+}
+
+async function createAd(data) {
+  if (!data || !data.image) return fail('image is required');
+
+  const countRes = await db.collection(ADS_COLLECTION).count();
+  const now = db.serverDate();
+
+  const res = await db.collection(ADS_COLLECTION).add({
+    data: {
+      image: data.image || '',
+      title: String(data.title || '').trim(),
+      titleColor: data.titleColor || '#FFFFFF',
+      linkUrl: String(data.linkUrl || '').trim(),
+      active: data.active !== false,
+      order: typeof data.order === 'number' ? data.order : countRes.total + 1,
+      createdAt: now,
+      updatedAt: now,
+    },
+  });
+  return ok({ _id: res._id });
+}
+
+async function updateAd(data) {
+  if (!data || !data._id) return fail('Missing _id');
+
+  const fields = {};
+  if (data.image !== undefined) fields.image = data.image;
+  if (data.title !== undefined) fields.title = String(data.title).trim();
+  if (data.titleColor !== undefined) fields.titleColor = data.titleColor;
+  if (data.linkUrl !== undefined) fields.linkUrl = String(data.linkUrl).trim();
+  if (data.active !== undefined) fields.active = Boolean(data.active);
+  if (data.order !== undefined) fields.order = Number(data.order);
+  if (Object.keys(fields).length === 0) return fail('No fields to update');
+  fields.updatedAt = db.serverDate();
+
+  const res = await db.collection(ADS_COLLECTION).doc(data._id).update({ data: fields });
+  return ok({ updated: res.stats.updated });
+}
+
+async function deleteAd(data) {
+  if (!data || !data._id) return fail('Missing _id');
+  if (data.image) {
+    try { await cloud.deleteFile({ fileList: [data.image] }); } catch (e) {}
+  }
+  const res = await db.collection(ADS_COLLECTION).doc(data._id).remove();
   return ok({ removed: res.stats.removed });
 }
 

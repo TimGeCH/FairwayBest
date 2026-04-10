@@ -26,9 +26,10 @@ function _attachLabelDetails(products, labelMap) {
 
 Page({
   data: {
+    adList: [],
+    currentAd: 0,
     carouselProducts: [],
     announcements: [],
-    sections: [],
     currentCarousel: 0,
     searchResults: [],
   },
@@ -39,6 +40,10 @@ Page({
   onLoad: function () {
     var that = this;
 
+    cloudData.getAds().then(function (ads) {
+      that.setData({ adList: ads });
+    });
+
     cloudData.getAnnouncements().then(function (texts) {
       that.setData({ announcements: texts });
     });
@@ -47,23 +52,12 @@ Page({
       that.setData({ carouselProducts: carouselProducts });
     });
 
-    var filterKeys = ['isNew', 'isHot', 'isFeatured'];
-    var titles = ['新品上市', '热门推荐', '精选商品'];
-
     Promise.all([
-      cloudData.getProductsByFilter('isNew'),
-      cloudData.getProductsByFilter('isHot'),
-      cloudData.getProductsByFilter('isFeatured'),
       cloudData.getLabelMap(),
       cloudData.getAllProducts(true),
     ]).then(function (results) {
-      var labelMap = results[3];
-      that._labelMap = labelMap;
-      that._allProducts = results[4] || [];
-      var sections = results.slice(0, 3).map(function (products, i) {
-        return { title: titles[i], filterKey: filterKeys[i], products: _attachLabelDetails(products, labelMap) };
-      });
-      that.setData({ sections: sections });
+      that._labelMap = results[0];
+      that._allProducts = results[1] || [];
     }).catch(function (err) {
       console.error('[home] Failed to load data:', err);
     });
@@ -74,6 +68,26 @@ Page({
       this.getTabBar().setData({ selected: 0 });
       this.getTabBar().updateCartBadge();
     }
+  },
+
+  onAdChange: function (e) {
+    this.setData({ currentAd: e.detail.current });
+  },
+
+  onAdTap: function (e) {
+    var url = e.currentTarget.dataset.url;
+    if (!url) return;
+    wx.setClipboardData({
+      data: url,
+      success: function () {
+        wx.showModal({
+          title: '链接已复制',
+          content: '链接已复制到剪贴板，请在浏览器中打开访问',
+          showCancel: false,
+          confirmText: '好的',
+        });
+      },
+    });
   },
 
   onCarouselChange: function (e) {
@@ -110,9 +124,4 @@ Page({
       this.getTabBar().updateCartBadge();
     }
   },
-
-  onViewMore: function (e) {
-    var filterKey = e.currentTarget.dataset.filterkey;
-    wx.switchTab({ url: '/pages/category/index' });
-  }
 });
