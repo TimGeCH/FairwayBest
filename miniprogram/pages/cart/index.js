@@ -6,13 +6,23 @@ Page({
     totalPrice: 0,
     totalItems: 0,
     isEmpty: true,
+    loading: false,
   },
 
   onShow: function () {
-    this._refreshCart();
-
     if (typeof this.getTabBar === 'function' && this.getTabBar()) {
       this.getTabBar().setData({ selected: 2 });
+    }
+
+    if (!cart.isCloudLoaded()) {
+      var that = this;
+      that.setData({ loading: true });
+      cart.loadCartFromCloud().then(function () {
+        that.setData({ loading: false });
+        that._refreshCart();
+      });
+    } else {
+      this._refreshCart();
     }
   },
 

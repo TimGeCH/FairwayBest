@@ -1,3 +1,5 @@
+var cartUtil = require('./utils/cart');
+
 App({
   onLaunch() {
     if (!wx.cloud) {
@@ -20,8 +22,6 @@ App({
     _loginCallbacks: [],
   },
 
-  // Pages call this to run cb(profile) after login resolves.
-  // If login already finished, cb is invoked immediately.
   onLoginReady: function (cb) {
     if (this.globalData.openid) {
       cb(this.globalData.userProfile);
@@ -52,7 +52,10 @@ function _initLogin(app) {
         '| isNewUser:', result.isNewUser,
         '| nickname:', result.profile && result.profile.nickname);
 
-      // Notify any pages waiting for login
+      cartUtil.loadCartFromCloud().then(function () {
+        console.log('[login] cart restored from cloud, items:', app.globalData.cart.length);
+      });
+
       var cbs = app.globalData._loginCallbacks.splice(0);
       cbs.forEach(function (cb) { cb(result.profile); });
     })

@@ -446,6 +446,122 @@ function removeFavorite(favoriteId) {
   return _getDb().collection('favorites').doc(favoriteId).remove();
 }
 
+// ── CART (cloud DB persistence) ──────────────────────────────────
+
+var CART_COLLECTION = 'carts';
+
+function getCartItems() {
+  return _getDb().collection(CART_COLLECTION)
+    .orderBy('updatedAt', 'desc')
+    .limit(100)
+    .get()
+    .then(function (res) {
+      var list = res.data || [];
+      if (list.length === 0) return list;
+      var placeholders = list.map(function (c) {
+        return { image: c.image, images: [], detailImages: [] };
+      });
+      return _resolveProductImages(placeholders).then(function (resolved) {
+        return list.map(function (c, i) {
+          return Object.assign({}, c, { image: resolved[i].image });
+        });
+      });
+    })
+    .catch(function (err) {
+      console.warn('[cloud-data] getCartItems failed:', err);
+      return [];
+    });
+}
+
+function upsertCartItem(item) {
+  var db = _getDb();
+  return db.collection(CART_COLLECTION)
+    .where({ cartItemId: item.cartItemId })
+    .limit(1)
+    .get()
+    .then(function (res) {
+      if (res.data && res.data.length > 0) {
+        var existing = res.data[0];
+        return db.collection(CART_COLLECTION).doc(existing._id).update({
+          data: {
+            quantity: existing.quantity + 1,
+            updatedAt: db.serverDate(),
+          },
+        });
+      }
+      return db.collection(CART_COLLECTION).add({
+        data: {
+          productId: item._id || '',
+          productNumId: item.id,
+          name: item.name,
+          price: item.price,
+          category: item.category || '',
+          image: item.image || '',
+          variant: item.variant || null,
+          variantPath: item.variantPath || null,
+          variantLabel: item.variantLabel || '',
+          cartItemId: item.cartItemId,
+          quantity: item.quantity || 1,
+          createdAt: db.serverDate(),
+          updatedAt: db.serverDate(),
+        },
+      });
+    })
+    .catch(function (err) {
+      console.warn('[cloud-data] upsertCartItem failed:', err);
+    });
+}
+
+function updateCartItemQty(cartItemId, quantity) {
+  var db = _getDb();
+  return db.collection(CART_COLLECTION)
+    .where({ cartItemId: cartItemId })
+    .limit(1)
+    .get()
+    .then(function (res) {
+      if (!res.data || res.data.length === 0) return;
+      return db.collection(CART_COLLECTION).doc(res.data[0]._id).update({
+        data: { quantity: quantity, updatedAt: db.serverDate() },
+      });
+    })
+    .catch(function (err) {
+      console.warn('[cloud-data] updateCartItemQty failed:', err);
+    });
+}
+
+function removeCartItem(cartItemId) {
+  var db = _getDb();
+  return db.collection(CART_COLLECTION)
+    .where({ cartItemId: cartItemId })
+    .limit(1)
+    .get()
+    .then(function (res) {
+      if (!res.data || res.data.length === 0) return;
+      return db.collection(CART_COLLECTION).doc(res.data[0]._id).remove();
+    })
+    .catch(function (err) {
+      console.warn('[cloud-data] removeCartItem failed:', err);
+    });
+}
+
+function clearCartItems() {
+  var db = _getDb();
+  return db.collection(CART_COLLECTION)
+    .limit(100)
+    .get()
+    .then(function (res) {
+      var list = res.data || [];
+      if (list.length === 0) return;
+      var tasks = list.map(function (doc) {
+        return db.collection(CART_COLLECTION).doc(doc._id).remove();
+      });
+      return Promise.all(tasks);
+    })
+    .catch(function (err) {
+      console.warn('[cloud-data] clearCartItems failed:', err);
+    });
+}
+
 // ── ORDERS ───────────────────────────────────────────────────────
 
 function _callOrderApi(action, data) {
@@ -787,6 +903,13 @@ module.exports = {
   updateAddress: updateAddress,
   deleteAddress: deleteAddress,
   setDefaultAddress: setDefaultAddress,
+
+  // Cart
+  getCartItems: getCartItems,
+  upsertCartItem: upsertCartItem,
+  updateCartItemQty: updateCartItemQty,
+  removeCartItem: removeCartItem,
+  clearCartItems: clearCartItems,
 
   // Favorites
   getFavorites: getFavorites,

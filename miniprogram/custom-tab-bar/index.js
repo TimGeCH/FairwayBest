@@ -47,6 +47,8 @@ Component({
   },
 
   lifetimes: {
-    attached() {}
+    attached() {
+      this.updateCartBadge();
+    }
   }
 });

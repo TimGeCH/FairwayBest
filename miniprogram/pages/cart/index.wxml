@@ -1,6 +1,11 @@
 <page-meta root-background-color="#ffffff" background-color="#ffffff" />
 <view class="cart">
-  <view wx:if="{{isEmpty}}" class="cart__empty">
+  <view wx:if="{{loading}}" class="cart__loading">
+    <view class="cart__loading-spinner"></view>
+    <text class="cart__loading-text">加载购物车...</text>
+  </view>
+
+  <view wx:elif="{{isEmpty}}" class="cart__empty">
     <view class="cart__empty-icon-box">
       <image class="cart__empty-icon" src="/assets/icons/shopping-bag.svg" />
     </view>

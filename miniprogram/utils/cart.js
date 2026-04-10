@@ -1,7 +1,11 @@
 /**
  * Cart management utility
- * Centralized cart operations using app.globalData as store
+ * Dual-layer architecture: in-memory globalData for instant UI + cloud DB for persistence
  */
+
+var cloudData = require('./cloud-data');
+
+var _cloudLoaded = false;
 
 function _getApp() {
   return getApp();
@@ -24,6 +28,37 @@ function _generateCartItemId(product) {
     return product.id + '-' + (product.selectedVariant.id || product.selectedVariant.name);
   }
   return String(product.id);
+}
+
+function loadCartFromCloud() {
+  return cloudData.getCartItems().then(function (items) {
+    var cart = items.map(function (doc) {
+      return {
+        _id: doc.productId,
+        id: doc.productNumId,
+        name: doc.name,
+        price: doc.price,
+        category: doc.category,
+        image: doc.image,
+        variant: doc.variant,
+        variantPath: doc.variantPath,
+        variantLabel: doc.variantLabel,
+        cartItemId: doc.cartItemId,
+        quantity: doc.quantity,
+      };
+    });
+    _setCart(cart);
+    _cloudLoaded = true;
+    return cart;
+  }).catch(function (err) {
+    console.warn('[cart] loadCartFromCloud failed:', err);
+    _cloudLoaded = true;
+    return _getCart();
+  });
+}
+
+function isCloudLoaded() {
+  return _cloudLoaded;
 }
 
 function addToCart(product) {
@@ -57,6 +92,7 @@ function addToCart(product) {
     cart[existingIndex].quantity += 1;
   } else {
     cart.push({
+      _id: product._id || '',
       id: product.id,
       name: product.name,
       price: priceToUse,
@@ -71,6 +107,22 @@ function addToCart(product) {
   }
 
   _setCart(cart);
+
+  var syncItem = {
+    _id: product._id || '',
+    id: product.id,
+    name: product.name,
+    price: priceToUse,
+    category: product.category,
+    image: product.image,
+    variant: product.selectedVariant || (variantPath ? variantPath[variantPath.length - 1] : null),
+    variantPath: variantPath,
+    variantLabel: variantLabel,
+    cartItemId: cartItemId,
+    quantity: 1,
+  };
+  cloudData.upsertCartItem(syncItem);
+
   return cart;
 }
 
@@ -79,6 +131,9 @@ function removeFromCart(cartItemId) {
     return item.cartItemId !== cartItemId;
   });
   _setCart(cart);
+
+  cloudData.removeCartItem(cartItemId);
+
   return cart;
 }
 
@@ -95,11 +150,17 @@ function updateQuantity(cartItemId, quantity) {
   });
 
   _setCart(cart);
+
+  cloudData.updateCartItemQty(cartItemId, quantity);
+
   return cart;
 }
 
 function clearCart() {
   _setCart([]);
+
+  cloudData.clearCartItems();
+
   return [];
 }
 
@@ -127,4 +188,6 @@ module.exports = {
   getCart: getCart,
   getTotalItems: getTotalItems,
   getTotalPrice: getTotalPrice,
+  loadCartFromCloud: loadCartFromCloud,
+  isCloudLoaded: isCloudLoaded,
 };
