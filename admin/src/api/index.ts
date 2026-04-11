@@ -388,6 +388,7 @@ export interface Order {
   items: OrderItem[];
   subtotal: number;
   shippingFee: number;
+  discount: number;
   totalAmount: number;
   deliveryMethod?: 'delivery' | 'pickup';
   address: {
@@ -456,6 +457,7 @@ export async function adminCreateOrder(data: {
   shippingFee?: number;
   paymentMethod?: string;
   adminNote?: string;
+  discount?: number;
 }): Promise<ApiResponse<{ _id: string; orderNo: string }>> {
   return request('/api/orders/admin-create', {
     method: 'POST',

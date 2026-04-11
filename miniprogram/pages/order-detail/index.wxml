@@ -120,6 +120,10 @@
       <text class="order-detail__price-label">运费</text>
       <text class="order-detail__price-value">{{order.deliveryMethod === 'pickup' ? '免运费' : '$' + order.shippingFeeDisplay}}</text>
     </view>
+    <view wx:if="{{order.discount > 0}}" class="order-detail__price-row">
+      <text class="order-detail__price-label">折扣</text>
+      <text class="order-detail__price-value order-detail__price-value--discount">-${{order.discountDisplay}}</text>
+    </view>
     <view class="order-detail__price-total">
       <text class="order-detail__price-total-label">合计</text>
       <text class="order-detail__price-total-value">${{order.totalDisplay}}</text>

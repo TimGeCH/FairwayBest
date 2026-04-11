@@ -397,7 +397,8 @@ async function adminCreateOrder(data) {
     return sum + i.price * i.quantity;
   }, 0);
   var shippingFee = Number(data.shippingFee) || 0;
-  var totalAmount = subtotal + shippingFee;
+  var discountAmount = Math.min(Math.max(Number(data.discount) || 0, 0), subtotal);
+  var totalAmount = Math.max(0, subtotal + shippingFee - discountAmount);
   var orderNo = generateOrderNo();
   var now = db.serverDate();
 
@@ -409,6 +410,7 @@ async function adminCreateOrder(data) {
     items: items,
     subtotal: subtotal,
     shippingFee: shippingFee,
+    discount: discountAmount,
     totalAmount: totalAmount,
     address: data.address || { name: '', phone: '', province: '', city: '', district: '', detail: '' },
     paymentMethod: data.paymentMethod || 'admin',

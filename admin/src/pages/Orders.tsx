@@ -848,6 +848,9 @@ function OrderDetailModal({
                 <div className="flex justify-end gap-8 items-center">
                   <span className="text-gray-500">小计: <span className="text-black font-bold">${order.subtotal.toFixed(2)}</span></span>
                   <span className="text-gray-500">运费: <span className="text-black font-bold">${order.shippingFee.toFixed(2)}</span></span>
+                  {(order.discount ?? 0) > 0 && (
+                    <span className="text-red-500">折扣: <span className="font-bold">-${order.discount.toFixed(2)}</span></span>
+                  )}
                   {order.paymentMethod === 'points' ? (
                     <span className="inline-flex items-center gap-1.5 text-amber-600 font-bold text-sm">
                       <Zap size={15} strokeWidth={2.5} className="text-amber-500" />

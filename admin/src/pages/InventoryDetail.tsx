@@ -27,6 +27,27 @@ function collectLeaves(nodes: Variant[], path: string[] = []): LeafRow[] {
   return leaves;
 }
 
+function applyDefaultCostToLeaves(nodes: Variant[], defaultCost: number): Variant[] {
+  return nodes.map(n => {
+    if (!n.children || n.children.length === 0) {
+      if (!n.costPrice || n.costPrice === 0) {
+        return { ...n, costPrice: defaultCost };
+      }
+      return n;
+    }
+    return { ...n, children: applyDefaultCostToLeaves(n.children, defaultCost) };
+  });
+}
+
+function syncAllLeafCost(nodes: Variant[], cost: number): Variant[] {
+  return nodes.map(n => {
+    if (!n.children || n.children.length === 0) {
+      return { ...n, costPrice: cost };
+    }
+    return { ...n, children: syncAllLeafCost(n.children, cost) };
+  });
+}
+
 function updateLeafFieldInTree(nodes: Variant[], targetId: string, field: 'costPrice' | 'stock', value: number): Variant[] {
   return nodes.map(n => {
     if (n.id === targetId && (!n.children || n.children.length === 0)) {
@@ -83,10 +104,12 @@ export default function InventoryDetail() {
 
   useEffect(() => {
     if (product && !inited) {
-      setCostPrice(product.costPrice ?? 0);
+      const parentCost = product.costPrice ?? 0;
+      setCostPrice(parentCost);
       setGst(product.gst ?? 10);
       setStock(product.stock ?? 0);
-      setVariants(product.variants || []);
+      const raw = product.variants || [];
+      setVariants(parentCost > 0 ? applyDefaultCostToLeaves(raw, parentCost) : raw);
       setInited(true);
       setDirty(false);
     }
@@ -301,12 +324,33 @@ export default function InventoryDetail() {
           )}
 
           {hasVariants && (
-            <div className="md:col-span-3">
-              <div className={labelClass}>进货价 & 库存</div>
-              <div className="px-3 py-2.5 border border-gray-100 bg-gray-50 text-xs text-gray-400">
-                该商品含多个规格，请在下方规格表中分别配置进货价和库存数量
+            <>
+              <div>
+                <div className={labelClass}>统一进货价 (AUD)</div>
+                <input
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  value={costPrice}
+                  onChange={e => handleCostChange(parseFloat(e.target.value) || 0)}
+                  className={inputClass}
+                />
               </div>
-            </div>
+              <div className="md:col-span-2 flex items-end">
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (costPrice <= 0) { showToast('请先填写统一进货价', 'error'); return; }
+                    setVariants(prev => syncAllLeafCost(prev, costPrice));
+                    setDirty(true);
+                    showToast('已同步至所有规格');
+                  }}
+                  className="px-5 py-2.5 border border-black text-black text-[10px] font-bold uppercase tracking-widest hover:bg-black hover:text-white transition-colors"
+                >
+                  一键同步进货价到所有规格
+                </button>
+              </div>
+            </>
           )}
         </div>
       </div>

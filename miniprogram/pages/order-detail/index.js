@@ -98,6 +98,8 @@ Page({
           totalDisplay: (order.totalAmount || 0).toFixed(2),
           subtotalDisplay: (order.subtotal || 0).toFixed(2),
           shippingFeeDisplay: (order.shippingFee || 0).toFixed(2),
+          discount: order.discount || 0,
+          discountDisplay: (order.discount || 0).toFixed(2),
           dateStr: dateStr,
           addressStr: addressStr.trim(),
           addressName: addr.name || '',

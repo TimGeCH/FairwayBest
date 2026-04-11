@@ -270,6 +270,7 @@ function CreateOrderModal({
 
   const [orderItems, setOrderItems] = useState<OrderLineItem[]>([]);
   const [adminNote, setAdminNote] = useState('');
+  const [discount, setDiscount] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
   const [specProduct, setSpecProduct] = useState<Product | null>(null);
@@ -412,7 +413,9 @@ function CreateOrderModal({
     setOrderItems((prev) => prev.filter((_, i) => i !== index));
   }
 
-  const orderTotal = orderItems.reduce((sum, item) => sum + item.price * item.quantity, 0);
+  const orderSubtotal = orderItems.reduce((sum, item) => sum + item.price * item.quantity, 0);
+  const discountAmount = Math.min(parseFloat(discount) || 0, orderSubtotal);
+  const orderTotal = Math.max(0, orderSubtotal - discountAmount);
 
   async function handleSubmit() {
     if (orderItems.length === 0) {
@@ -425,6 +428,7 @@ function CreateOrderModal({
         buyerOpenid: user._openid,
         items: orderItems,
         adminNote,
+        discount: discountAmount > 0 ? discountAmount : undefined,
       });
       if (!res.success) throw new Error(res.errMsg || '创建失败');
       onSuccess();
@@ -697,11 +701,37 @@ function CreateOrderModal({
               />
             </div>
 
+            {/* Discount */}
+            <div className="px-4 py-3 border-t border-gray-100">
+              <div className="flex items-center gap-3">
+                <span className="text-[10px] font-bold text-gray-500 uppercase tracking-widest flex-shrink-0">折扣金额 $</span>
+                <input
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  placeholder="0.00"
+                  value={discount}
+                  onChange={(e) => setDiscount(e.target.value)}
+                  className="flex-1 border border-gray-200 px-3 py-2 text-xs focus:outline-none focus:border-black transition-colors tabular-nums"
+                />
+              </div>
+            </div>
+
             {/* Total + Submit */}
             <div className="px-4 py-4 border-t border-gray-200 bg-gray-50">
+              <div className="flex items-center justify-between mb-1">
+                <span className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">小计</span>
+                <span className="text-xs text-gray-500 tabular-nums">${orderSubtotal.toFixed(2)}</span>
+              </div>
+              {discountAmount > 0 && (
+                <div className="flex items-center justify-between mb-1">
+                  <span className="text-[10px] font-bold text-red-400 uppercase tracking-widest">折扣</span>
+                  <span className="text-xs text-red-500 tabular-nums">-${discountAmount.toFixed(2)}</span>
+                </div>
+              )}
               <div className="flex items-center justify-between mb-3">
                 <span className="text-[10px] font-bold text-gray-500 uppercase tracking-widest">合计</span>
-                <span className="text-sm font-bold text-black">${orderTotal.toFixed(2)}</span>
+                <span className="text-sm font-bold text-black tabular-nums">${orderTotal.toFixed(2)}</span>
               </div>
               <button
                 onClick={handleSubmit}

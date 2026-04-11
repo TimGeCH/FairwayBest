@@ -6,9 +6,13 @@ interface RetryImageProps extends React.ImgHTMLAttributes<HTMLImageElement> {
 
 const MAX_DEFAULT = 3;
 
+function isCloudUrl(url?: string): boolean {
+  return !!url && url.startsWith('cloud://');
+}
+
 export default function RetryImage({ maxRetry = MAX_DEFAULT, src, alt, ...rest }: RetryImageProps) {
   const [displaySrc, setDisplaySrc] = useState(src);
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState(() => isCloudUrl(src));
   const retryCount = useRef(0);
   const prevSrc = useRef(src);
 
@@ -16,10 +20,14 @@ export default function RetryImage({ maxRetry = MAX_DEFAULT, src, alt, ...rest }
     prevSrc.current = src;
     retryCount.current = 0;
     if (displaySrc !== src) setDisplaySrc(src);
-    if (failed) setFailed(false);
+    setFailed(isCloudUrl(src));
   }
 
   const handleError = useCallback(() => {
+    if (isCloudUrl(prevSrc.current)) {
+      setFailed(true);
+      return;
+    }
     if (retryCount.current >= maxRetry) {
       setFailed(true);
       return;
@@ -29,7 +37,7 @@ export default function RetryImage({ maxRetry = MAX_DEFAULT, src, alt, ...rest }
     const delay = count * 1500;
     setTimeout(() => {
       if (!prevSrc.current) return;
-      const base = prevSrc.current.split('&_retry=')[0];
+      const base = prevSrc.current.split('&_retry=')[0].split('?_retry=')[0];
       const sep = base.includes('?') ? '&' : '?';
       setDisplaySrc(base + sep + '_retry=' + count + '_' + Date.now());
       setFailed(false);

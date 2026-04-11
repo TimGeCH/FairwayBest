@@ -264,6 +264,10 @@
   color: var(--color-text);
 }
 
+.order-detail__price-value--discount {
+  color: #e53e3e;
+}
+
 .order-detail__price-total {
   display: flex;
   justify-content: space-between;
