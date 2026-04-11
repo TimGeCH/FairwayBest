@@ -215,8 +215,8 @@ export default function InventoryDetail() {
       {/* Product info card */}
       <div className="bg-white border border-gray-200 p-6">
         <div className="flex items-start gap-5">
-          {product.imageUrl ? (
-            <RetryImage src={product.imageUrl} alt="" className="w-20 h-20 object-cover bg-gray-100 flex-shrink-0" />
+          {(product.imageUrl || product.image) ? (
+            <RetryImage src={product.imageUrl || ''} cloudFileId={product.image} alt="" className="w-20 h-20 object-cover bg-gray-100 flex-shrink-0" />
           ) : (
             <div className="w-20 h-20 bg-gray-100 flex items-center justify-center flex-shrink-0">
               <Package size={24} strokeWidth={1} className="text-gray-300" />

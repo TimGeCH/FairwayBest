@@ -170,8 +170,8 @@ export default function Products() {
                   <tr key={product._id} className={`hover:bg-gray-50 transition-colors ${product.isListed === false ? 'opacity-50' : ''}`}>
                     <td className="p-4">
                       <div className="w-12 aspect-[4/5] bg-gray-100 overflow-hidden">
-                        {product.imageUrl ? (
-                          <RetryImage src={product.imageUrl} alt={product.name} className="w-full h-full object-cover" />
+                        {(product.imageUrl || product.image) ? (
+                          <RetryImage src={product.imageUrl || ''} cloudFileId={product.image} alt={product.name} className="w-full h-full object-cover" />
                         ) : (
                           <div className="w-full h-full flex items-center justify-center text-gray-300 text-[9px]">N/A</div>
                         )}

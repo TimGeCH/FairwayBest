@@ -423,7 +423,7 @@ export default function Ads() {
 
                   <div className={`${thumbWidth} flex-shrink-0 bg-black border border-gray-200 overflow-hidden rounded`} style={{ aspectRatio: meta.aspect }}>
                     {(ad.imageUrl || ad.image) ? (
-                      <RetryImage src={ad.imageUrl || ad.image} alt={ad.title} className="w-full h-full object-cover" />
+                      <RetryImage src={ad.imageUrl || ''} cloudFileId={ad.image} alt={ad.title} className="w-full h-full object-cover" />
                     ) : (
                       <div className="w-full h-full flex items-center justify-center text-gray-300 text-xs">N/A</div>
                     )}

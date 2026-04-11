@@ -627,11 +627,11 @@ export async function deleteFiles(fileIds: string[]): Promise<ApiResponse<{ dele
   });
 }
 
-export async function resolveFileUrls(fileIds: string[]): Promise<ApiResponse<Record<string, string>>> {
+export async function resolveFileUrls(fileIds: string[], forceRefresh = false): Promise<ApiResponse<Record<string, string>>> {
   return request('/api/resolve-urls', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ fileIds }),
+    body: JSON.stringify({ fileIds, forceRefresh }),
   });
 }
 

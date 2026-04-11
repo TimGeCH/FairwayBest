@@ -154,9 +154,10 @@ export default function Users() {
                 <tr key={user._id} className="hover:bg-gray-50 transition-colors">
                   <td className="p-4">
                     <div className="flex items-center gap-3">
-                      {user.avatarTempUrl ? (
-                        <img
-                          src={user.avatarTempUrl}
+                      {(user.avatarTempUrl || user.avatarUrl) ? (
+                        <RetryImage
+                          src={user.avatarTempUrl || ''}
+                          cloudFileId={user.avatarUrl}
                           alt=""
                           className="w-8 h-8 rounded-full object-cover bg-gray-100"
                         />
@@ -460,8 +461,8 @@ function CreateOrderModal({
 
         {/* Customer info */}
         <div className="px-6 py-3 bg-gray-50 border-b border-gray-200 flex items-center gap-3">
-          {user.avatarTempUrl ? (
-            <img src={user.avatarTempUrl} alt="" className="w-7 h-7 rounded-full object-cover" />
+          {(user.avatarTempUrl || user.avatarUrl) ? (
+            <RetryImage src={user.avatarTempUrl || ''} cloudFileId={user.avatarUrl} alt="" className="w-7 h-7 rounded-full object-cover" />
           ) : (
             <div className="w-7 h-7 rounded-full bg-gray-200 flex items-center justify-center">
               <User size={12} className="text-gray-400" />
@@ -486,9 +487,10 @@ function CreateOrderModal({
                   </button>
                   <div className="flex items-center gap-3 flex-1 min-w-0">
                     <div className="w-10 h-10 bg-gray-100 flex-shrink-0 overflow-hidden">
-                      {(specProduct.imageUrl || specProduct.imageUrls?.[0]) && (
+                      {(specProduct.imageUrl || specProduct.imageUrls?.[0] || specProduct.image) && (
                         <RetryImage
-                          src={specProduct.imageUrl || specProduct.imageUrls?.[0]}
+                          src={specProduct.imageUrl || specProduct.imageUrls?.[0] || ''}
+                          cloudFileId={specProduct.image}
                           alt=""
                           className="w-full h-full object-cover"
                         />
@@ -603,9 +605,10 @@ function CreateOrderModal({
                           className="flex items-center gap-3 px-4 py-3 hover:bg-gray-50 transition-colors"
                         >
                           <div className="w-10 h-10 bg-gray-100 flex-shrink-0 overflow-hidden">
-                            {(product.imageUrl || product.imageUrls?.[0]) && (
+                            {(product.imageUrl || product.imageUrls?.[0] || product.image) && (
                               <RetryImage
-                                src={product.imageUrl || product.imageUrls?.[0]}
+                                src={product.imageUrl || product.imageUrls?.[0] || ''}
+                                cloudFileId={product.image}
                                 alt=""
                                 className="w-full h-full object-cover"
                               />
@@ -857,8 +860,8 @@ function PointsModal({ user, onClose }: { user: UserProfile; onClose: () => void
         {/* User info + current points */}
         <div className="px-6 py-4 bg-gray-50 border-b border-gray-200">
           <div className="flex items-center gap-3 mb-3">
-            {user.avatarTempUrl ? (
-              <img src={user.avatarTempUrl} alt="" className="w-7 h-7 rounded-full object-cover" />
+            {(user.avatarTempUrl || user.avatarUrl) ? (
+              <RetryImage src={user.avatarTempUrl || ''} cloudFileId={user.avatarUrl} alt="" className="w-7 h-7 rounded-full object-cover" />
             ) : (
               <div className="w-7 h-7 rounded-full bg-gray-200 flex items-center justify-center">
                 <User size={12} className="text-gray-400" />

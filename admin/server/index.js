@@ -309,7 +309,7 @@ async function callCloudFunction(fnName, body) {
 // ── Batch Convert cloud:// to HTTPS ─────────────────────────────
 
 const _urlCache = new Map();
-const URL_CACHE_TTL = 90 * 60 * 1000;
+const URL_CACHE_TTL = 10 * 60 * 1000;
 
 async function getTempFileURLs(fileIdList) {
   if (!fileIdList || fileIdList.length === 0) return {};
@@ -417,7 +417,7 @@ function cacheInvalidate(...prefixes) {
 }
 
 const CACHE_TTL = {
-  products: 30 * 1000,
+  products: 2 * 60 * 1000,
   categories: 5 * 60 * 1000,
   stats: 60 * 1000,
 };
@@ -1408,9 +1408,12 @@ app.post("/api/delete-files", async (req, res) => {
 
 app.post("/api/resolve-urls", async (req, res) => {
   try {
-    const { fileIds } = req.body;
+    const { fileIds, forceRefresh } = req.body;
     if (!Array.isArray(fileIds) || fileIds.length === 0) {
       return res.json({ success: true, data: {} });
+    }
+    if (forceRefresh) {
+      fileIds.forEach((fid) => _urlCache.delete(fid));
     }
     const urlMap = await getTempFileURLs(fileIds);
     res.json({ success: true, data: urlMap });
