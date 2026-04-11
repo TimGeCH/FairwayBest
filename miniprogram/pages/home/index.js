@@ -65,7 +65,7 @@ Page({
 
     Promise.all([
       cloudData.getLabelMap(),
-      cloudData.getAllProducts(true),
+      cloudData.getAllProducts(false),
     ]).then(function (results) {
       that._labelMap = results[0];
       that._allProducts = results[1] || [];

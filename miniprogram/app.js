@@ -1,4 +1,5 @@
 var cartUtil = require('./utils/cart');
+var cloudData = require('./utils/cloud-data');
 
 App({
   onLaunch() {
@@ -11,6 +12,8 @@ App({
       env: 'cloud1-7gvi1afj818dcc63',
       traceUser: true,
     });
+
+    cloudData.preloadInit();
 
     var loggedOut = false;
     try { loggedOut = wx.getStorageSync('_loggedOut') === true; } catch (_) {}

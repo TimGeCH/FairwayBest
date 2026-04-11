@@ -1,21 +1,22 @@
 /**
  * Cloud database access layer - replaces mock-data.js
  *
- * READ operations: direct database queries with local storage cache
- *   - In-memory cache: survives page navigations within a session
- *   - wx.storage cache: survives app cold starts (TTL: 5 minutes)
- *   - Single get() instead of count()+loop: 1 read per cache miss
+ * READ operations: batchInit cloud function (single call returns all initial data)
+ *   - First load: one cloud function call fetches products, ads, categories, etc.
+ *   - Subsequent reads: in-memory cache
+ *   - wx.storage cache: survives cold starts (TTL: 30 minutes)
  * WRITE operations: via productApi cloud function (admin privileges, validation)
  */
 
 var PRODUCTS_CACHE_KEY = 'fw_products_cache';
-var PRODUCTS_CACHE_TTL = 30 * 60 * 1000; // 30 minutes (temp URLs valid 2h, so this is safe)
+var INIT_CACHE_KEY = 'fw_init_cache';
+var PRODUCTS_CACHE_TTL = 30 * 60 * 1000;
 
 var _db = null;
 var _productCache = null;
+var _initCache = null;
+var _initPromise = null;
 
-// Separate URL cache: fileID → tempURL (and reverse for persistence)
-// Lives for the entire app session; avoids repeated getTempFileURL calls on every cache miss.
 var _urlCache = {};
 var _reverseUrlCache = {};
 
@@ -86,7 +87,10 @@ function _callProductApi(action, data) {
 
 function _invalidateCache() {
   _productCache = null;
+  _initCache = null;
+  _initPromise = null;
   try { wx.removeStorageSync(PRODUCTS_CACHE_KEY); } catch (e) {}
+  try { wx.removeStorageSync(INIT_CACHE_KEY); } catch (e) {}
 }
 
 // ── Image URL resolution: cloud:// fileID → temp HTTPS URL ──────
@@ -144,15 +148,92 @@ function _resolveProductImages(products) {
   return chain.then(function () { return _applyUrlCache(products); });
 }
 
-// ── READ (direct database, 1 read per cache miss) ───────────────
+// ── Batch Init (single cloud function call for all data) ────────
+
+function _runBatchInit() {
+  if (_initPromise) return _initPromise;
+
+  if (!_initCache) {
+    try {
+      var stored = wx.getStorageSync(INIT_CACHE_KEY);
+      if (stored && stored.ts && (Date.now() - stored.ts) < PRODUCTS_CACHE_TTL) {
+        _initCache = stored.data;
+        console.log('[cloud-data] init from storage cache');
+      }
+    } catch (e) {}
+  }
+
+  if (_initCache) {
+    _applyInitCache(_initCache);
+    return Promise.resolve(_initCache);
+  }
+
+  console.log('[cloud-data] calling batchInit...');
+  var t0 = Date.now();
+  _initPromise = _callProductApi('batchInit', {})
+    .then(function (data) {
+      console.log('[cloud-data] batchInit done in ' + (Date.now() - t0) + 'ms');
+      _initCache = data;
+      _applyInitCache(data);
+      try {
+        wx.setStorageSync(INIT_CACHE_KEY, { data: data, ts: Date.now() });
+      } catch (e) {}
+      _initPromise = null;
+      return data;
+    })
+    .catch(function (err) {
+      console.error('[cloud-data] batchInit failed:', err);
+      _initPromise = null;
+      return null;
+    });
+  return _initPromise;
+}
+
+function _applyInitCache(data) {
+  if (!data) return;
+  if (data.products) {
+    var products = data.products.map(function (p) {
+      var np = Object.assign({}, p);
+      if (np.imageUrl) {
+        _urlCache[np.image] = np.imageUrl;
+        _reverseUrlCache[np.imageUrl] = np.image;
+        np.image = np.imageUrl;
+      }
+      return np;
+    });
+    _productCache = products;
+    try {
+      wx.setStorageSync(PRODUCTS_CACHE_KEY, { data: _productCache, ts: Date.now() });
+    } catch (e) {}
+  }
+  if (data.ads) {
+    data.ads.forEach(function (a) {
+      if (a.imageUrl && a.image) {
+        _urlCache[a.image] = a.imageUrl;
+        _reverseUrlCache[a.imageUrl] = a.image;
+      }
+    });
+  }
+  if (data.categories) {
+    data.categories.forEach(function (c) {
+      if (c.iconUrl && c.icon) {
+        _urlCache[c.icon] = c.iconUrl;
+        _reverseUrlCache[c.iconUrl] = c.icon;
+      }
+    });
+  }
+  if (data.labels) {
+    _labelsCache = data.labels.filter(function (l) { return l.isActive !== false; });
+  }
+}
+
+// ── READ (via batchInit, fallback to direct DB) ─────────────────
 
 function getAllProducts(forceRefresh) {
-  // 1. In-memory cache hit (fastest, same session)
   if (_productCache && !forceRefresh) {
     return Promise.resolve(_productCache);
   }
 
-  // 2. wx.storage cache hit (survives cold start, within TTL)
   if (!forceRefresh) {
     try {
       var stored = wx.getStorageSync(PRODUCTS_CACHE_KEY);
@@ -164,14 +245,23 @@ function getAllProducts(forceRefresh) {
     } catch (e) {}
   }
 
-  // 3. Fetch from database — client SDK max 20 per call, so batch fetch all
+  return _runBatchInit().then(function (data) {
+    if (_productCache && _productCache.length > 0) {
+      return _productCache;
+    }
+    return _fallbackFetchProducts();
+  });
+}
+
+function _fallbackFetchProducts() {
+  console.log('[cloud-data] fallback: fetching products from DB directly');
+  var BATCH = 20;
   var LIST_FIELD = {
     _id: true, id: true, name: true, price: true, salePrice: true, unit: true,
     category: true, brand: true, labels: true, image: true, images: true,
     inCarousel: true, isListed: true, isNew: true, isHot: true, isFeatured: true,
     stock: true, createdAt: true,
   };
-  var BATCH = 20;
 
   function fetchBatch(skip) {
     return _getDb()
@@ -824,42 +914,76 @@ var categories = _defaultCategories;
 
 // Fetch active announcements from DB, returns array of text strings for the banner
 function getAnnouncements() {
-  return _callProductApi('getAnnouncements', {})
-    .then(function (data) {
-      var list = Array.isArray(data) ? data : [];
-      return list
-        .filter(function (a) { return a.active !== false; })
-        .map(function (a) { return a.text || ''; })
-        .filter(Boolean);
-    })
-    .catch(function (err) {
-      console.warn('[cloud-data] getAnnouncements failed:', err);
-      return [];
-    });
+  return _runBatchInit().then(function (data) {
+    if (data && data.announcements) return data.announcements;
+    return _callProductApi('getAnnouncements', {})
+      .then(function (data) {
+        var list = Array.isArray(data) ? data : [];
+        return list
+          .filter(function (a) { return a.active !== false; })
+          .map(function (a) { return a.text || ''; })
+          .filter(Boolean);
+      });
+  }).catch(function (err) {
+    console.warn('[cloud-data] getAnnouncements failed:', err);
+    return [];
+  });
 }
 
 function getAds() {
-  return _callProductApi('getAds', {})
-    .then(function (data) {
-      var list = Array.isArray(data) ? data : [];
-      var active = list.filter(function (a) { return a.active !== false; });
-      if (active.length === 0) return active;
-      var placeholders = active.map(function (a) {
-        return { image: a.image, images: [], detailImages: [] };
+  return _runBatchInit().then(function (data) {
+    if (data && data.ads) {
+      var active = data.ads.filter(function (a) { return a.active !== false; });
+      return active.map(function (a) {
+        var ad = Object.assign({}, a);
+        if (ad.imageUrl) ad.image = ad.imageUrl;
+        else if (ad.image && _urlCache[ad.image]) ad.image = _urlCache[ad.image];
+        return ad;
       });
-      return _resolveProductImages(placeholders).then(function (resolved) {
-        return active.map(function (a, i) {
-          return Object.assign({}, a, { image: resolved[i].image });
+    }
+    return _callProductApi('getAds', {})
+      .then(function (data) {
+        var list = Array.isArray(data) ? data : [];
+        var active = list.filter(function (a) { return a.active !== false; });
+        if (active.length === 0) return active;
+        var placeholders = active.map(function (a) {
+          return { image: a.image, images: [], detailImages: [] };
+        });
+        return _resolveProductImages(placeholders).then(function (resolved) {
+          return active.map(function (a, i) {
+            return Object.assign({}, a, { image: resolved[i].image });
+          });
         });
       });
-    })
-    .catch(function (err) {
-      console.warn('[cloud-data] getAds failed:', err);
-      return [];
-    });
+  }).catch(function (err) {
+    console.warn('[cloud-data] getAds failed:', err);
+    return [];
+  });
 }
 
 function getCategories() {
+  return _runBatchInit().then(function (data) {
+    if (data && data.categories && data.categories.length > 0) {
+      var result = data.categories.map(function (c) {
+        var icon = c.iconUrl || _urlCache[c.icon] || c.icon || '';
+        return {
+          id: String(c._id || c.id),
+          name: c.name,
+          value: c.name,
+          icon: icon,
+        };
+      });
+      if (result.length > 0) categories = result;
+      return result;
+    }
+    return _fallbackGetCategories();
+  }).catch(function (err) {
+    console.warn('[cloud-data] getCategories failed:', err);
+    return _defaultCategories;
+  });
+}
+
+function _fallbackGetCategories() {
   return _callProductApi('getCategories', {})
     .then(function (data) {
       var list = Array.isArray(data) ? data : (data.list || []);
@@ -901,17 +1025,13 @@ function getCategories() {
           },
         });
       });
-    })
-    .catch(function (err) {
-      console.warn('[cloud-data] getCategories failed:', err);
-      return _defaultCategories;
     });
 }
 
 function getBrands() {
-  return _callProductApi('getBrands', {})
-    .then(function (data) {
-      var list = Array.isArray(data) ? data : [];
+  return _runBatchInit().then(function (data) {
+    if (data && data.brands) {
+      var list = Array.isArray(data.brands) ? data.brands : [];
       return list.map(function (b) {
         return {
           id: String(b._id || b.id),
@@ -919,27 +1039,44 @@ function getBrands() {
           value: b.name,
         };
       });
-    })
-    .catch(function (err) {
-      console.warn('[cloud-data] getBrands failed:', err);
-      return _defaultBrands;
-    });
+    }
+    return _callProductApi('getBrands', {})
+      .then(function (data) {
+        var list = Array.isArray(data) ? data : [];
+        return list.map(function (b) {
+          return {
+            id: String(b._id || b.id),
+            name: b.name,
+            value: b.name,
+          };
+        });
+      });
+  }).catch(function (err) {
+    console.warn('[cloud-data] getBrands failed:', err);
+    return _defaultBrands;
+  });
 }
 
 var _labelsCache = null;
 
 function getLabels() {
   if (_labelsCache) return Promise.resolve(_labelsCache);
-  return _callProductApi('getLabels', {})
-    .then(function (data) {
-      var list = Array.isArray(data) ? data : [];
-      _labelsCache = list.filter(function (l) { return l.isActive !== false; });
+  return _runBatchInit().then(function (data) {
+    if (_labelsCache) return _labelsCache;
+    if (data && data.labels) {
+      _labelsCache = data.labels;
       return _labelsCache;
-    })
-    .catch(function (err) {
-      console.warn('[cloud-data] getLabels failed:', err);
-      return [];
-    });
+    }
+    return _callProductApi('getLabels', {})
+      .then(function (data) {
+        var list = Array.isArray(data) ? data : [];
+        _labelsCache = list.filter(function (l) { return l.isActive !== false; });
+        return _labelsCache;
+      });
+  }).catch(function (err) {
+    console.warn('[cloud-data] getLabels failed:', err);
+    return [];
+  });
 }
 
 function getLabelMap() {
@@ -1039,6 +1176,9 @@ function getShippingRules() {
 }
 
 module.exports = {
+  // Preload
+  preloadInit: _runBatchInit,
+
   // Auth / user
   loginUser: loginUser,
   getUserProfile: getUserProfile,

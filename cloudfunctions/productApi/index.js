@@ -79,6 +79,8 @@ exports.main = async (event, context) => {
         return await getSiteConfig();
       case 'updateSiteConfig':
         return await updateSiteConfig(data);
+      case 'batchInit':
+        return await batchInit();
       default:
         return fail('Unknown action: ' + action);
     }
@@ -898,6 +900,91 @@ async function updateSiteConfig(data) {
     await db.collection(SITE_CONFIG_COLLECTION).add({ data: fields });
   }
   return ok({ updated: 1 });
+}
+
+// ── Batch Init (single call returns all initial data) ────────────
+
+const MINI_LIST_FIELDS = {
+  _id: true, id: true, name: true, price: true, salePrice: true, unit: true,
+  category: true, brand: true, labels: true, image: true,
+  inCarousel: true, isListed: true, isNew: true, isHot: true, isFeatured: true,
+  stock: true, createdAt: true,
+};
+
+async function batchInit() {
+  const [productsRaw, adsRaw, announcementsRaw, categoriesRaw, brandsRaw, labelsRaw] =
+    await Promise.all([
+      fetchAllDocs(COLLECTION, { field: MINI_LIST_FIELDS }).catch(() => []),
+      db.collection('ads').orderBy('order', 'asc').orderBy('createdAt', 'asc').limit(50).get().then(r => r.data || []).catch(() => []),
+      db.collection('announcements').orderBy('order', 'asc').orderBy('createdAt', 'asc').limit(50).get().then(r => r.data || []).catch(() => []),
+      db.collection('categories').orderBy('sortOrder', 'asc').orderBy('id', 'asc').limit(100).get().then(r => r.data || []).catch(() => []),
+      db.collection('brands').orderBy('sortOrder', 'asc').orderBy('id', 'asc').limit(100).get().then(r => r.data || []).catch(() => []),
+      db.collection('labels').orderBy('sortOrder', 'asc').limit(100).get().then(r => r.data || []).catch(() => []),
+    ]);
+
+  var products = productsRaw.filter(p => p.isListed !== false);
+
+  var cloudFileIds = [];
+  products.forEach(p => {
+    if (p.image && p.image.startsWith('cloud://')) cloudFileIds.push(p.image);
+  });
+  adsRaw.forEach(a => {
+    if (a.image && a.image.startsWith('cloud://')) cloudFileIds.push(a.image);
+  });
+  categoriesRaw.forEach(c => {
+    if (c.icon && c.icon.startsWith('cloud://')) cloudFileIds.push(c.icon);
+  });
+
+  var unique = [...new Set(cloudFileIds)];
+  var urlMap = {};
+
+  if (unique.length > 0) {
+    var BATCH = 50;
+    var batches = [];
+    for (var i = 0; i < unique.length; i += BATCH) {
+      batches.push(unique.slice(i, i + BATCH));
+    }
+    var results = await Promise.all(batches.map(batch =>
+      cloud.getTempFileURL({ fileList: batch })
+    ));
+    results.forEach(res => {
+      (res.fileList || []).forEach(item => {
+        if (item.tempFileURL) urlMap[item.fileID] = item.tempFileURL;
+      });
+    });
+  }
+
+  products.forEach(p => {
+    if (p.image && urlMap[p.image]) p.imageUrl = urlMap[p.image];
+  });
+
+  var ads = adsRaw.map(a => {
+    var ad = Object.assign({}, a);
+    if (ad.image && urlMap[ad.image]) ad.imageUrl = urlMap[ad.image];
+    return ad;
+  });
+
+  var categories = categoriesRaw.map(c => {
+    var cat = Object.assign({}, c);
+    if (cat.icon && urlMap[cat.icon]) cat.iconUrl = urlMap[cat.icon];
+    return cat;
+  });
+
+  var announcements = announcementsRaw
+    .filter(a => a.active !== false)
+    .map(a => a.text || '')
+    .filter(Boolean);
+
+  var labels = (labelsRaw || []).filter(l => l.isActive !== false);
+
+  return ok({
+    products: products,
+    ads: ads,
+    announcements: announcements,
+    categories: categories,
+    brands: brandsRaw,
+    labels: labels,
+  });
 }
 
 // ── Helpers ─────────────────────────────────────────────────────

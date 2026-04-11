@@ -53,7 +53,7 @@ Page({
     Promise.all([
       cloudData.getCategories(),
       cloudData.getBrands(),
-      cloudData.getAllProducts(true),
+      cloudData.getAllProducts(false),
       cloudData.getLabelMap(),
     ]).then(function (results) {
       var catList = results[0];
@@ -92,7 +92,7 @@ Page({
 
     if (this.data.sidebarItems.length > 0) {
       var that = this;
-      cloudData.getAllProducts(true).then(function (products) {
+      cloudData.getAllProducts(false).then(function (products) {
         that._allProducts = products || [];
         that._rebuildSidebar();
       });
