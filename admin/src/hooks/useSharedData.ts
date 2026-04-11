@@ -7,13 +7,14 @@
  *   - Page switch: return cache instantly (0 ms), refresh in background if stale
  *   - Create/update/delete: call mutate* to update cache immediately
  */
-import { useCallback } from 'react';
-import { useSWR, invalidateCache } from '../utils/cache';
+import { useCallback, useEffect, useRef } from 'react';
+import { useSWR, invalidateCache, mutateCache } from '../utils/cache';
 import {
   fetchCategories,
   fetchBrands,
   fetchLabels,
   fetchShippingRules,
+  fetchCmsInit,
   resolveFileUrls,
   type Category,
   type Brand,
@@ -25,6 +26,37 @@ async function unwrap<T>(promise: Promise<{ success: boolean; data: T; errMsg?: 
   const res = await promise;
   if (!res.success) throw new Error(res.errMsg || 'Request failed');
   return res.data;
+}
+
+let _preloaded = false;
+
+export function useCmsPreload() {
+  const ran = useRef(false);
+  useEffect(() => {
+    if (ran.current || _preloaded) return;
+    ran.current = true;
+    _preloaded = true;
+
+    fetchCmsInit().then(res => {
+      if (!res.success || !res.data) return;
+      const d = res.data;
+
+      if (d.categories) {
+        const cats: Category[] = d.categories.map((c: any) => ({
+          ...c,
+          iconUrl: c.iconUrl || c.icon,
+        }));
+        mutateCache(CAT_KEY, cats);
+      }
+      if (d.brands) mutateCache(BRAND_KEY, d.brands);
+      if (d.labels) mutateCache(LABEL_KEY, d.labels);
+      if (d.announcements) mutateCache('announcements', d.announcements);
+      if (d.ads) mutateCache('ads', d.ads);
+      if (d.stats) {
+        mutateCache('dashboard', { stats: d.stats, topProducts: [] });
+      }
+    }).catch(() => {});
+  }, []);
 }
 
 // ── Categories ─────────────────────────────────────────────────
@@ -46,7 +78,7 @@ async function catFetcher(): Promise<Category[]> {
 }
 
 export function useCategories() {
-  const { data, loading, refresh, softRefresh, mutate } = useSWR<Category[]>(CAT_KEY, catFetcher);
+  const { data, loading, refresh, softRefresh, mutate } = useSWR<Category[]>(CAT_KEY, catFetcher, { staleTTL: 10 * 60 * 1000 });
   const setData = useCallback((list: Category[]) => mutate(list), [mutate]);
   const invalidate = useCallback(() => { invalidateCache(CAT_KEY); refresh(); }, [refresh]);
   return { categories: data ?? [], loading, refresh, softRefresh, mutate: setData, invalidate };
@@ -58,7 +90,7 @@ const BRAND_KEY = 'brands';
 const brandFetcher = () => unwrap(fetchBrands());
 
 export function useBrands() {
-  const { data, loading, refresh, softRefresh, mutate } = useSWR<Brand[]>(BRAND_KEY, brandFetcher);
+  const { data, loading, refresh, softRefresh, mutate } = useSWR<Brand[]>(BRAND_KEY, brandFetcher, { staleTTL: 10 * 60 * 1000 });
   const setData = useCallback((list: Brand[]) => mutate(list), [mutate]);
   const invalidate = useCallback(() => { invalidateCache(BRAND_KEY); refresh(); }, [refresh]);
   return { brands: data ?? [], loading, refresh, softRefresh, mutate: setData, invalidate };
@@ -70,7 +102,7 @@ const LABEL_KEY = 'labels';
 const labelFetcher = () => unwrap(fetchLabels());
 
 export function useLabels() {
-  const { data, loading, refresh, softRefresh, mutate } = useSWR<Label[]>(LABEL_KEY, labelFetcher);
+  const { data, loading, refresh, softRefresh, mutate } = useSWR<Label[]>(LABEL_KEY, labelFetcher, { staleTTL: 10 * 60 * 1000 });
   const setData = useCallback((list: Label[]) => mutate(list), [mutate]);
   const invalidate = useCallback(() => { invalidateCache(LABEL_KEY); refresh(); }, [refresh]);
   return { labels: data ?? [], loading, refresh, softRefresh, mutate: setData, invalidate };
@@ -82,7 +114,7 @@ const SHIPPING_KEY = 'shipping_rules';
 const shippingFetcher = () => unwrap(fetchShippingRules());
 
 export function useShippingRules() {
-  const { data, loading, refresh, softRefresh, mutate } = useSWR<ShippingRule[]>(SHIPPING_KEY, shippingFetcher);
+  const { data, loading, refresh, softRefresh, mutate } = useSWR<ShippingRule[]>(SHIPPING_KEY, shippingFetcher, { staleTTL: 10 * 60 * 1000 });
   const setData = useCallback((list: ShippingRule[]) => mutate(list), [mutate]);
   const invalidate = useCallback(() => { invalidateCache(SHIPPING_KEY); refresh(); }, [refresh]);
   return { rules: data ?? [], loading, refresh, softRefresh, mutate: setData, invalidate };

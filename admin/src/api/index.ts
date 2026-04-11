@@ -607,6 +607,19 @@ export async function fetchStats(): Promise<ApiResponse<StatsData>> {
   return request('/api/stats');
 }
 
+export interface CmsInitData {
+  stats: StatsData | null;
+  categories: Category[];
+  brands: Brand[];
+  labels: Label[];
+  announcements: Announcement[];
+  ads: Ad[];
+}
+
+export async function fetchCmsInit(): Promise<ApiResponse<CmsInitData>> {
+  return request('/api/cms-init');
+}
+
 // ── File Upload ─────────────────────────────────────────────────
 
 export async function uploadFile(

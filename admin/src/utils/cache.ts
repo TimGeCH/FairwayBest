@@ -27,7 +27,7 @@ export function useSWR<T>(
   fetcher: () => Promise<T>,
   options?: { staleTTL?: number; enabled?: boolean },
 ) {
-  const staleTTL = options?.staleTTL ?? 60_000;
+  const staleTTL = options?.staleTTL ?? 120_000;
   const enabled = options?.enabled ?? true;
 
   const fetcherRef = useRef(fetcher);

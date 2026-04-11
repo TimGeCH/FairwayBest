@@ -420,7 +420,71 @@ const CACHE_TTL = {
   products: 2 * 60 * 1000,
   categories: 5 * 60 * 1000,
   stats: 60 * 1000,
+  orders: 10 * 1000,
+  users: 15 * 1000,
 };
+
+// ── CMS Batch Init ──────────────────────────────────────────────
+
+app.get("/api/cms-init", async (req, res) => {
+  try {
+    const cached = cacheGet("cms-init");
+    if (cached) return res.json(cached);
+
+    const [statsResult, categoriesResult, brandsResult, labelsResult, announcementsResult, adsResult] =
+      await Promise.all([
+        callCloudFunction("productApi", { action: "getStats" }).catch(() => ({ success: false })),
+        callCloudFunction("productApi", { action: "getCategories" }).catch(() => ({ success: true, data: [] })),
+        callCloudFunction("productApi", { action: "getBrands" }).catch(() => ({ success: true, data: [] })),
+        callCloudFunction("productApi", { action: "getLabels" }).catch(() => ({ success: true, data: [] })),
+        callCloudFunction("productApi", { action: "getAnnouncements" }).catch(() => ({ success: true, data: [] })),
+        callCloudFunction("productApi", { action: "getAds" }).catch(() => ({ success: true, data: [] })),
+      ]);
+
+    const catIcons = [];
+    const catList = categoriesResult.success ? (categoriesResult.data || []) : [];
+    catList.forEach(c => {
+      if (c.icon && c.icon.startsWith("cloud://")) catIcons.push(c.icon);
+    });
+
+    const adImages = [];
+    const adList = adsResult.success ? (adsResult.data || []) : [];
+    adList.forEach(a => {
+      if (a.image && a.image.startsWith("cloud://")) adImages.push(a.image);
+    });
+
+    const allFileIds = [...new Set([...catIcons, ...adImages])];
+    let urlMap = {};
+    if (allFileIds.length > 0) {
+      urlMap = await getTempFileURLs(allFileIds);
+    }
+
+    catList.forEach(c => {
+      if (c.icon && urlMap[c.icon]) c.iconUrl = urlMap[c.icon];
+    });
+    adList.forEach(a => {
+      if (a.image && urlMap[a.image]) a.imageUrl = urlMap[a.image];
+    });
+
+    const result = {
+      success: true,
+      data: {
+        stats: statsResult.success ? statsResult.data : null,
+        categories: catList,
+        brands: brandsResult.success ? (brandsResult.data || []) : [],
+        labels: labelsResult.success ? (labelsResult.data || []) : [],
+        announcements: announcementsResult.success ? (announcementsResult.data || []) : [],
+        ads: adList,
+      },
+    };
+
+    cacheSet("cms-init", result, 30 * 1000);
+    res.json(result);
+  } catch (err) {
+    console.error("[GET /api/cms-init]", err.message);
+    res.status(500).json({ success: false, errMsg: err.message });
+  }
+});
 
 // ── Inventory API ────────────────────────────────────────────────
 
@@ -512,7 +576,7 @@ app.post("/api/products", async (req, res) => {
       action: "create",
       data: req.body,
     });
-    if (result.success) cacheInvalidate("products:", "stats:");
+    if (result.success) cacheInvalidate("products:", "stats:", "cms-init");
     res.json(result);
   } catch (err) {
     console.error("[POST /api/products]", err.message);
@@ -526,7 +590,7 @@ app.put("/api/products/:id", async (req, res) => {
       action: "update",
       data: { _id: req.params.id, ...req.body },
     });
-    if (result.success) cacheInvalidate("products:");
+    if (result.success) cacheInvalidate("products:", "cms-init");
     res.json(result);
   } catch (err) {
     console.error("[PUT /api/products/:id]", err.message);
@@ -540,7 +604,7 @@ app.delete("/api/products/:id", async (req, res) => {
       action: "delete",
       data: { _id: req.params.id },
     });
-    if (result.success) cacheInvalidate("products:", "stats:");
+    if (result.success) cacheInvalidate("products:", "stats:", "cms-init");
     res.json(result);
   } catch (err) {
     console.error("[DELETE /api/products/:id]", err.message);
@@ -573,7 +637,7 @@ app.post("/api/categories", async (req, res) => {
       action: "createCategory",
       data: req.body,
     });
-    if (result.success) cacheInvalidate("categories:");
+    if (result.success) cacheInvalidate("categories:", "cms-init");
     res.json(result);
   } catch (err) {
     console.error("[POST /api/categories]", err.message);
@@ -587,7 +651,7 @@ app.put("/api/categories/reorder", async (req, res) => {
       action: "reorderCategories",
       data: req.body,
     });
-    if (result.success) cacheInvalidate("categories:");
+    if (result.success) cacheInvalidate("categories:", "cms-init");
     res.json(result);
   } catch (err) {
     console.error("[PUT /api/categories/reorder]", err.message);
@@ -601,7 +665,7 @@ app.put("/api/categories/:id", async (req, res) => {
       action: "updateCategory",
       data: { _id: req.params.id, ...req.body },
     });
-    if (result.success) cacheInvalidate("categories:");
+    if (result.success) cacheInvalidate("categories:", "cms-init");
     res.json(result);
   } catch (err) {
     console.error("[PUT /api/categories/:id]", err.message);
@@ -615,7 +679,7 @@ app.delete("/api/categories/:id", async (req, res) => {
       action: "deleteCategory",
       data: { _id: req.params.id },
     });
-    if (result.success) cacheInvalidate("categories:");
+    if (result.success) cacheInvalidate("categories:", "cms-init");
     res.json(result);
   } catch (err) {
     console.error("[DELETE /api/categories/:id]", err.message);
@@ -646,7 +710,7 @@ app.post("/api/brands", async (req, res) => {
       action: "createBrand",
       data: req.body,
     });
-    if (result.success) cacheInvalidate("brands:");
+    if (result.success) cacheInvalidate("brands:", "cms-init");
     res.json(result);
   } catch (err) {
     console.error("[POST /api/brands]", err.message);
@@ -660,7 +724,7 @@ app.put("/api/brands/reorder", async (req, res) => {
       action: "reorderBrands",
       data: req.body,
     });
-    if (result.success) cacheInvalidate("brands:");
+    if (result.success) cacheInvalidate("brands:", "cms-init");
     res.json(result);
   } catch (err) {
     console.error("[PUT /api/brands/reorder]", err.message);
@@ -674,7 +738,7 @@ app.put("/api/brands/:id", async (req, res) => {
       action: "updateBrand",
       data: { _id: req.params.id, ...req.body },
     });
-    if (result.success) cacheInvalidate("brands:");
+    if (result.success) cacheInvalidate("brands:", "cms-init");
     res.json(result);
   } catch (err) {
     console.error("[PUT /api/brands/:id]", err.message);
@@ -688,7 +752,7 @@ app.delete("/api/brands/:id", async (req, res) => {
       action: "deleteBrand",
       data: { _id: req.params.id },
     });
-    if (result.success) cacheInvalidate("brands:");
+    if (result.success) cacheInvalidate("brands:", "cms-init");
     res.json(result);
   } catch (err) {
     console.error("[DELETE /api/brands/:id]", err.message);
@@ -719,7 +783,7 @@ app.post("/api/labels", async (req, res) => {
       action: "createLabel",
       data: req.body,
     });
-    if (result.success) cacheInvalidate("labels:");
+    if (result.success) cacheInvalidate("labels:", "cms-init");
     res.json(result);
   } catch (err) {
     console.error("[POST /api/labels]", err.message);
@@ -733,7 +797,7 @@ app.put("/api/labels/reorder", async (req, res) => {
       action: "reorderLabels",
       data: req.body,
     });
-    if (result.success) cacheInvalidate("labels:");
+    if (result.success) cacheInvalidate("labels:", "cms-init");
     res.json(result);
   } catch (err) {
     console.error("[PUT /api/labels/reorder]", err.message);
@@ -747,7 +811,7 @@ app.put("/api/labels/:id", async (req, res) => {
       action: "updateLabel",
       data: { _id: req.params.id, ...req.body },
     });
-    if (result.success) cacheInvalidate("labels:");
+    if (result.success) cacheInvalidate("labels:", "cms-init");
     res.json(result);
   } catch (err) {
     console.error("[PUT /api/labels/:id]", err.message);
@@ -761,7 +825,7 @@ app.delete("/api/labels/:id", async (req, res) => {
       action: "deleteLabel",
       data: { _id: req.params.id },
     });
-    if (result.success) cacheInvalidate("labels:");
+    if (result.success) cacheInvalidate("labels:", "cms-init");
     res.json(result);
   } catch (err) {
     console.error("[DELETE /api/labels/:id]", err.message);
@@ -792,7 +856,7 @@ app.post("/api/announcements", async (req, res) => {
       action: "createAnnouncement",
       data: req.body,
     });
-    if (result.success) cacheInvalidate("announcements:");
+    if (result.success) cacheInvalidate("announcements:", "cms-init");
     res.json(result);
   } catch (err) {
     console.error("[POST /api/announcements]", err.message);
@@ -806,7 +870,7 @@ app.put("/api/announcements/:id", async (req, res) => {
       action: "updateAnnouncement",
       data: { _id: req.params.id, ...req.body },
     });
-    if (result.success) cacheInvalidate("announcements:");
+    if (result.success) cacheInvalidate("announcements:", "cms-init");
     res.json(result);
   } catch (err) {
     console.error("[PUT /api/announcements/:id]", err.message);
@@ -820,7 +884,7 @@ app.delete("/api/announcements/:id", async (req, res) => {
       action: "deleteAnnouncement",
       data: { _id: req.params.id },
     });
-    if (result.success) cacheInvalidate("announcements:");
+    if (result.success) cacheInvalidate("announcements:", "cms-init");
     res.json(result);
   } catch (err) {
     console.error("[DELETE /api/announcements/:id]", err.message);
@@ -851,7 +915,7 @@ app.post("/api/ads", async (req, res) => {
       action: "createAd",
       data: req.body,
     });
-    if (result.success) cacheInvalidate("ads:");
+    if (result.success) cacheInvalidate("ads:", "cms-init");
     res.json(result);
   } catch (err) {
     console.error("[POST /api/ads]", err.message);
@@ -865,7 +929,7 @@ app.put("/api/ads/:id", async (req, res) => {
       action: "updateAd",
       data: { _id: req.params.id, ...req.body },
     });
-    if (result.success) cacheInvalidate("ads:");
+    if (result.success) cacheInvalidate("ads:", "cms-init");
     res.json(result);
   } catch (err) {
     console.error("[PUT /api/ads/:id]", err.message);
@@ -879,7 +943,7 @@ app.delete("/api/ads/:id", async (req, res) => {
       action: "deleteAd",
       data: { _id: req.params.id, image: req.query.image || "" },
     });
-    if (result.success) cacheInvalidate("ads:");
+    if (result.success) cacheInvalidate("ads:", "cms-init");
     res.json(result);
   } catch (err) {
     console.error("[DELETE /api/ads/:id]", err.message);
@@ -927,6 +991,10 @@ async function callOrderApi(body) {
 app.get("/api/orders", async (req, res) => {
   try {
     const { page, pageSize, status, keyword } = req.query;
+    const cacheKey = `orders:${page || 1}:${pageSize || 20}:${status || "all"}:${keyword || ""}`;
+    const cached = cacheGet(cacheKey);
+    if (cached) return res.json(cached);
+
     const result = await callOrderApi({
       action: "adminGetOrders",
       data: {
@@ -936,6 +1004,7 @@ app.get("/api/orders", async (req, res) => {
         keyword: keyword || "",
       },
     });
+    if (result.success) cacheSet(cacheKey, result, CACHE_TTL.orders);
     res.json(result);
   } catch (err) {
     console.error("[GET /api/orders]", err.message);
@@ -962,6 +1031,7 @@ app.put("/api/orders/:id/status", async (req, res) => {
       action: "adminUpdateStatus",
       data: { _id: req.params.id, ...req.body },
     });
+    if (result.success) cacheInvalidate("orders:", "stats:", "cms-init");
     res.json(result);
   } catch (err) {
     console.error("[PUT /api/orders/:id/status]", err.message);
@@ -975,6 +1045,7 @@ app.post("/api/orders/admin-create", async (req, res) => {
       action: "adminCreate",
       data: req.body,
     });
+    if (result.success) cacheInvalidate("orders:", "stats:", "cms-init");
     res.json(result);
   } catch (err) {
     console.error("[POST /api/orders/admin-create]", err.message);
@@ -1132,6 +1203,10 @@ app.delete("/api/shipping/:id", async (req, res) => {
 app.get("/api/users", async (req, res) => {
   try {
     const { page, pageSize, keyword } = req.query;
+    const cacheKey = `users:${page || 1}:${pageSize || 20}:${keyword || ""}`;
+    const cached = cacheGet(cacheKey);
+    if (cached) return res.json(cached);
+
     const result = await callOrderApi({
       action: "adminGetUsers",
       data: {
@@ -1156,6 +1231,7 @@ app.get("/api/users", async (req, res) => {
       }
     }
 
+    if (result.success) cacheSet(cacheKey, result, CACHE_TTL.users);
     res.json(result);
   } catch (err) {
     console.error("[GET /api/users]", err.message);

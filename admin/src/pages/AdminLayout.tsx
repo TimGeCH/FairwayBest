@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { Outlet, NavLink, useLocation } from 'react-router-dom';
+import { useCmsPreload } from '../hooks/useSharedData';
 import {
   LayoutDashboard,
   Package,
@@ -33,6 +34,7 @@ interface ToastItem {
 const PRODUCT_ROUTES = ['/products', '/add-product', '/edit-product', '/categories', '/brands', '/labels'];
 
 export default function AdminLayout() {
+  useCmsPreload();
   const location = useLocation();
   const { logout, username } = useAuth();
   const isOnProductSection = PRODUCT_ROUTES.some(r => location.pathname.startsWith(r));
