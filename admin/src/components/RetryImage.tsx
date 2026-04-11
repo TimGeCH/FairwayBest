@@ -53,7 +53,7 @@ export default function RetryImage({ maxRetry = MAX_DEFAULT, src, alt, cloudFile
 
   if (isCloudUrl(src) && !displaySrc && !failed && !resolving.current) {
     resolving.current = true;
-    resolveCloudUrl(src).then(url => {
+    resolveCloudUrl(src!).then(url => {
       resolving.current = false;
       if (url) {
         setDisplaySrc(url);
