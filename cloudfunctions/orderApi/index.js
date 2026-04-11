@@ -353,7 +353,8 @@ async function updateOrderDelivery(data, openid) {
     }
   }
 
-  var totalAmount = (order.subtotal || 0) + shippingFee;
+  var discountVal = order.discount || 0;
+  var totalAmount = Math.max(0, (order.subtotal || 0) + shippingFee - discountVal);
 
   await db.collection(COLLECTION).doc(data._id).update({
     data: {
