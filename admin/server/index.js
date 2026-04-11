@@ -21,9 +21,63 @@ const {
   ADMIN_USERNAME = "FairwayBeastAdmin",
   ADMIN_PASSWORD_HASH,
   JWT_SECRET,
+  WX_APPID,
+  WX_APPSECRET,
 } = process.env;
 
-const WX_API = "http://api.weixin.qq.com";
+const WX_API = "https://api.weixin.qq.com";
+
+// ── WeChat access_token management ──────────────────────────────
+// Required when deployed outside WeChat Cloud hosting (e.g. Firebase).
+// Inside WeChat Cloud hosting, 云调用 works without access_token.
+
+let _accessToken = null;
+let _tokenExpiresAt = 0;
+let _tokenPromise = null;
+
+async function getAccessToken() {
+  if (!WX_APPID || !WX_APPSECRET) {
+    return "";
+  }
+
+  if (_accessToken && Date.now() < _tokenExpiresAt) {
+    return _accessToken;
+  }
+
+  if (_tokenPromise) return _tokenPromise;
+
+  _tokenPromise = (async () => {
+    try {
+      console.log("[Token] Fetching new access_token...");
+      const url = `${WX_API}/cgi-bin/stable_token`;
+      const res = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          grant_type: "client_credential",
+          appid: WX_APPID,
+          secret: WX_APPSECRET,
+        }),
+      });
+      const data = await res.json();
+      if (data.errcode) {
+        console.error("[Token] Error:", data.errcode, data.errmsg);
+        return _accessToken || "";
+      }
+      _accessToken = data.access_token;
+      _tokenExpiresAt = Date.now() + (data.expires_in - 300) * 1000;
+      console.log("[Token] OK, expires in", data.expires_in, "s");
+      return _accessToken;
+    } catch (err) {
+      console.error("[Token] Fetch failed:", err.message);
+      return _accessToken || "";
+    } finally {
+      _tokenPromise = null;
+    }
+  })();
+
+  return _tokenPromise;
+}
 
 app.use(cors());
 app.use(express.json({ limit: "10mb" }));
@@ -278,10 +332,12 @@ app.delete("/api/admin-accounts/:id", async (req, res) => {
   }
 });
 
-// ── Cloud Function via 云调用 (no access_token needed) ───────────
+// ── Cloud Function Invocation ────────────────────────────────────
 
 async function callCloudFunction(fnName, body) {
-  const url = `${WX_API}/tcb/invokecloudfunction?env=${CLOUD_ENV}&name=${fnName}`;
+  const token = await getAccessToken();
+  const tokenQs = token ? `&access_token=${token}` : "";
+  const url = `${WX_API}/tcb/invokecloudfunction?env=${CLOUD_ENV}&name=${fnName}${tokenQs}`;
 
   const res = await fetch(url, {
     method: "POST",
@@ -332,7 +388,9 @@ async function getTempFileURLs(fileIdList) {
   }
 
   console.log("[TempURL] Fetching", toFetch.length, "new URL(s)");
-  const url = `${WX_API}/tcb/batchdownloadfile`;
+  const token = await getAccessToken();
+  const tokenQs = token ? `?access_token=${token}` : "";
+  const url = `${WX_API}/tcb/batchdownloadfile${tokenQs}`;
 
   const fileList = toFetch.map((fid) => ({ fileid: fid, max_age: 7200 }));
   const res = await fetch(url, {
@@ -1413,7 +1471,9 @@ app.post("/api/upload", upload.single("file"), async (req, res) => {
       }
     }
 
-    const credUrl = `${WX_API}/tcb/uploadfile`;
+    const uploadToken = await getAccessToken();
+    const uploadTokenQs = uploadToken ? `?access_token=${uploadToken}` : "";
+    const credUrl = `${WX_API}/tcb/uploadfile${uploadTokenQs}`;
     const credRes = await fetch(credUrl, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -1517,5 +1577,6 @@ const PORT = process.env.PORT || Number(API_PORT);
 app.listen(PORT, () => {
   console.log(`[Server] Running on http://localhost:${PORT}`);
   console.log(`[Server] Cloud env: ${CLOUD_ENV}`);
-  console.log(`[Server] Using 云调用: ${WX_API} (no access_token needed)`);
+  const authMode = WX_APPID ? "access_token (external deployment)" : "云调用 (WeChat Cloud hosting)";
+  console.log(`[Server] Auth mode: ${authMode}`);
 });
