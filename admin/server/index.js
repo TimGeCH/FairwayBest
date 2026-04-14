@@ -16,41 +16,76 @@ const upload = multer({
 });
 
 const {
-  WX_APPID,
-  WX_SECRET,
   CLOUD_ENV,
   API_PORT = "3001",
   ADMIN_USERNAME = "FairwayBeastAdmin",
   ADMIN_PASSWORD_HASH,
   JWT_SECRET,
+  WX_APPID,
+  WX_APPSECRET,
 } = process.env;
 
-const WX_API = "http://api.weixin.qq.com";
-const WX_HTTPS_API = "https://api.weixin.qq.com";
+const WX_API = "https://api.weixin.qq.com";
 
-// ── Access Token (for direct DB query API) ───────────────────────
-let _tokenCache = { token: "", expiresAt: 0 };
+// ── WeChat access_token management ──────────────────────────────
+// Required when deployed outside WeChat Cloud hosting (e.g. Firebase).
+// Inside WeChat Cloud hosting, 云调用 works without access_token.
+
+let _accessToken = null;
+let _tokenExpiresAt = 0;
+let _tokenPromise = null;
 
 async function getAccessToken() {
-  if (_tokenCache.token && Date.now() < _tokenCache.expiresAt) {
-    return _tokenCache.token;
+  if (!WX_APPID || !WX_APPSECRET) {
+    return "";
   }
-  if (!WX_APPID || !WX_SECRET) {
-    throw new Error("WX_APPID or WX_SECRET not configured in .env");
+
+  if (_accessToken && Date.now() < _tokenExpiresAt) {
+    return _accessToken;
   }
-  const url = `${WX_HTTPS_API}/cgi-bin/token?grant_type=client_credential&appid=${WX_APPID}&secret=${WX_SECRET}`;
-  const res = await fetch(url);
-  const data = await res.json();
-  if (data.errcode) throw new Error(`get access_token failed: ${data.errcode} ${data.errmsg}`);
-  _tokenCache = { token: data.access_token, expiresAt: Date.now() + (data.expires_in - 300) * 1000 };
-  return _tokenCache.token;
+
+  if (_tokenPromise) return _tokenPromise;
+
+  _tokenPromise = (async () => {
+    try {
+      console.log("[Token] Fetching new access_token...");
+      const url = `${WX_API}/cgi-bin/stable_token`;
+      const res = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          grant_type: "client_credential",
+          appid: WX_APPID,
+          secret: WX_APPSECRET,
+        }),
+      });
+      const data = await res.json();
+      if (data.errcode) {
+        console.error("[Token] Error:", data.errcode, data.errmsg);
+        return _accessToken || "";
+      }
+      _accessToken = data.access_token;
+      _tokenExpiresAt = Date.now() + (data.expires_in - 300) * 1000;
+      console.log("[Token] OK, expires in", data.expires_in, "s");
+      return _accessToken;
+    } catch (err) {
+      console.error("[Token] Fetch failed:", err.message);
+      return _accessToken || "";
+    } finally {
+      _tokenPromise = null;
+    }
+  })();
+
+  return _tokenPromise;
 }
 
 // ── Direct DB Query — bypasses cloud function 1 MB response limit ─
-// Use this for reads that may contain large fields (e.g. rich-text description).
+// Used as fallback when a product's rich-text description exceeds the
+// cloud function response size limit.
 async function queryProductById(docId) {
   const token = await getAccessToken();
-  const res = await fetch(`${WX_HTTPS_API}/tcb/databasequery?access_token=${token}`, {
+  const tokenQs = token ? `?access_token=${token}` : "";
+  const res = await fetch(`${WX_API}/tcb/databasequery${tokenQs}`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
@@ -319,10 +354,12 @@ app.delete("/api/admin-accounts/:id", async (req, res) => {
   }
 });
 
-// ── Cloud Function via 云调用 (no access_token needed) ───────────
+// ── Cloud Function call ──────────────────────────────────────────
 
 async function callCloudFunction(fnName, body) {
-  const url = `${WX_API}/tcb/invokecloudfunction?env=${CLOUD_ENV}&name=${fnName}`;
+  const token = await getAccessToken();
+  const tokenQs = token ? `&access_token=${token}` : "";
+  const url = `${WX_API}/tcb/invokecloudfunction?env=${CLOUD_ENV}&name=${fnName}${tokenQs}`;
 
   const res = await fetch(url, {
     method: "POST",
@@ -373,7 +410,9 @@ async function getTempFileURLs(fileIdList) {
   }
 
   console.log("[TempURL] Fetching", toFetch.length, "new URL(s)");
-  const url = `${WX_API}/tcb/batchdownloadfile`;
+  const token = await getAccessToken();
+  const tokenQs = token ? `?access_token=${token}` : "";
+  const url = `${WX_API}/tcb/batchdownloadfile${tokenQs}`;
 
   const fileList = toFetch.map((fid) => ({ fileid: fid, max_age: 7200 }));
   const res = await fetch(url, {
@@ -591,9 +630,23 @@ app.get("/api/products", async (req, res) => {
 
 app.get("/api/products/:id", async (req, res) => {
   try {
-    // Use direct DB query API to bypass cloud function 1 MB response limit.
-    // Products with large rich-text descriptions would otherwise exceed the limit.
-    const product = await queryProductById(req.params.id);
+    let product = null;
+
+    // Try cloud function first (works in both 云托管 and external hosting)
+    try {
+      const result = await callCloudFunction("productApi", {
+        action: "get",
+        data: { _id: req.params.id },
+      });
+      if (result.success && result.data) {
+        product = result.data;
+      }
+    } catch (cfErr) {
+      // Cloud function may fail if response exceeds 1 MB (large rich-text description).
+      // Fall back to direct DB query API which has no such limit.
+      console.warn("[GET /api/products/:id] Cloud function failed, trying direct DB query:", cfErr.message);
+      product = await queryProductById(req.params.id);
+    }
 
     if (!product) {
       return res.json({ success: false, errMsg: "Product not found" });
@@ -1455,7 +1508,9 @@ app.post("/api/upload", upload.single("file"), async (req, res) => {
       }
     }
 
-    const credUrl = `${WX_API}/tcb/uploadfile`;
+    const uploadToken = await getAccessToken();
+    const uploadTokenQs = uploadToken ? `?access_token=${uploadToken}` : "";
+    const credUrl = `${WX_API}/tcb/uploadfile${uploadTokenQs}`;
     const credRes = await fetch(credUrl, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -1559,5 +1614,5 @@ const PORT = process.env.PORT || Number(API_PORT);
 app.listen(PORT, () => {
   console.log(`[Server] Running on http://localhost:${PORT}`);
   console.log(`[Server] Cloud env: ${CLOUD_ENV}`);
-  console.log(`[Server] Using 云调用: ${WX_API} (no access_token needed)`);
+  console.log(`[Server] Auth mode: ${WX_APPID ? "access_token" : "云调用 (no token)"}`);
 });
