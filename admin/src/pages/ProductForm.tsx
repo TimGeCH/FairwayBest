@@ -50,6 +50,15 @@ function migrateOldVariants(variants: Variant[]): Variant[] {
   }));
 }
 
+// When the default price changes, sync all variant nodes whose price matched the old default
+function syncVariantPriceIfDefault(nodes: Variant[], oldPrice: number, newPrice: number): Variant[] {
+  return nodes.map(n => ({
+    ...n,
+    price: n.price === oldPrice ? newPrice : n.price,
+    children: syncVariantPriceIfDefault(n.children, oldPrice, newPrice),
+  }));
+}
+
 function VariantEditor({
   nodes,
   depth,
@@ -443,6 +452,15 @@ export default function ProductForm() {
   }
   function onDragEnd() { setDragIndex(null); }
 
+  function handlePriceChange(newPriceStr: string) {
+    const oldPrice = Number(price) || 0;
+    const newPrice = Number(newPriceStr) || 0;
+    if (variants.length > 0 && oldPrice > 0 && oldPrice !== newPrice) {
+      setVariants(prev => syncVariantPriceIfDefault(prev, oldPrice, newPrice));
+    }
+    setPrice(newPriceStr);
+  }
+
   function handleAddTopVariant() {
     const v = createEmptyVariant();
     v.price = Number(price) || 0;
@@ -664,9 +682,14 @@ export default function ProductForm() {
                 step="0.01"
                 min="0"
                 value={price}
-                onChange={e => setPrice(e.target.value)}
+                onChange={e => handlePriceChange(e.target.value)}
                 className="w-full p-3 border border-gray-200 text-sm focus:outline-none focus:border-black transition-colors"
               />
+              {variants.length > 0 && (
+                <p className="text-[10px] text-gray-400 uppercase tracking-widest">
+                  修改后将自动同步仍使用此价格的规格
+                </p>
+              )}
             </div>
             <div className="space-y-2">
               <label className="text-xs font-bold uppercase tracking-widest text-black">折后价格 ($)</label>

@@ -48,7 +48,16 @@ function syncAllLeafCost(nodes: Variant[], cost: number): Variant[] {
   });
 }
 
-function updateLeafFieldInTree(nodes: Variant[], targetId: string, field: 'costPrice' | 'stock', value: number): Variant[] {
+function syncAllLeafPrice(nodes: Variant[], price: number): Variant[] {
+  return nodes.map(n => {
+    if (!n.children || n.children.length === 0) {
+      return { ...n, price };
+    }
+    return { ...n, children: syncAllLeafPrice(n.children, price) };
+  });
+}
+
+function updateLeafFieldInTree(nodes: Variant[], targetId: string, field: 'costPrice' | 'stock' | 'price', value: number): Variant[] {
   return nodes.map(n => {
     if (n.id === targetId && (!n.children || n.children.length === 0)) {
       return { ...n, [field]: value };
@@ -85,6 +94,7 @@ export default function InventoryDetail() {
   const [dirty, setDirty] = useState(false);
   const [inited, setInited] = useState(false);
 
+  const [basePrice, setBasePrice] = useState(0);
   const [costPrice, setCostPrice] = useState(0);
   const [gst, setGst] = useState(10);
   const [stock, setStock] = useState(0);
@@ -105,6 +115,7 @@ export default function InventoryDetail() {
   useEffect(() => {
     if (product && !inited) {
       const parentCost = product.costPrice ?? 0;
+      setBasePrice(product.price ?? 0);
       setCostPrice(parentCost);
       setGst(product.gst ?? 10);
       setStock(product.stock ?? 0);
@@ -137,7 +148,12 @@ export default function InventoryDetail() {
 
   const hasVariants = variants.length > 0;
   const leaves = hasVariants ? collectLeaves(variants) : [];
-  const sellingPrice = (product.salePrice && product.salePrice > 0) ? product.salePrice : product.price;
+  const sellingPrice = inited ? basePrice : ((product.salePrice && product.salePrice > 0) ? product.salePrice : product.price);
+
+  const handleBasePriceChange = (val: number) => {
+    setBasePrice(val);
+    setDirty(true);
+  };
 
   const handleCostChange = (val: number) => {
     setCostPrice(val);
@@ -159,6 +175,11 @@ export default function InventoryDetail() {
     setDirty(true);
   };
 
+  const handleLeafPriceChange = (leafId: string, val: number) => {
+    setVariants(prev => updateLeafFieldInTree(prev, leafId, 'price', val));
+    setDirty(true);
+  };
+
   const handleLeafStockChange = (leafId: string, val: number) => {
     setVariants(prev => updateLeafFieldInTree(prev, leafId, 'stock', Math.max(0, Math.round(val))));
     setDirty(true);
@@ -167,7 +188,7 @@ export default function InventoryDetail() {
   const handleSave = async () => {
     setSaving(true);
     try {
-      const payload: Record<string, any> = { costPrice, gst };
+      const payload: Record<string, any> = { price: basePrice, costPrice, gst };
       if (hasVariants) {
         payload.variants = variants;
         payload.stock = calcTotalStock(variants);
@@ -270,7 +291,7 @@ export default function InventoryDetail() {
           成本、税率与库存配置
         </h2>
 
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
+        <div className={`grid grid-cols-1 gap-6 ${hasVariants ? 'md:grid-cols-4' : 'md:grid-cols-5'}`}>
           {/* GST */}
           <div>
             <div className={labelClass}>GST 税率 (%)</div>
@@ -288,6 +309,17 @@ export default function InventoryDetail() {
 
           {!hasVariants && (
             <>
+              <div>
+                <div className={labelClass}>售价 (AUD)</div>
+                <input
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  value={basePrice}
+                  onChange={e => handleBasePriceChange(parseFloat(e.target.value) || 0)}
+                  className={inputClass}
+                />
+              </div>
               <div>
                 <div className={labelClass}>进货价 (AUD)</div>
                 <input
@@ -326,6 +358,17 @@ export default function InventoryDetail() {
           {hasVariants && (
             <>
               <div>
+                <div className={labelClass}>统一售价 (AUD)</div>
+                <input
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  value={basePrice}
+                  onChange={e => handleBasePriceChange(parseFloat(e.target.value) || 0)}
+                  className={inputClass}
+                />
+              </div>
+              <div>
                 <div className={labelClass}>统一进货价 (AUD)</div>
                 <input
                   type="number"
@@ -336,18 +379,23 @@ export default function InventoryDetail() {
                   className={inputClass}
                 />
               </div>
-              <div className="md:col-span-2 flex items-end">
+              <div className="flex items-end">
                 <button
                   type="button"
                   onClick={() => {
-                    if (costPrice <= 0) { showToast('请先填写统一进货价', 'error'); return; }
-                    setVariants(prev => syncAllLeafCost(prev, costPrice));
+                    if (basePrice <= 0 && costPrice <= 0) { showToast('请先填写统一售价或进货价', 'error'); return; }
+                    setVariants(prev => {
+                      let next = prev;
+                      if (basePrice > 0) next = syncAllLeafPrice(next, basePrice);
+                      if (costPrice > 0) next = syncAllLeafCost(next, costPrice);
+                      return next;
+                    });
                     setDirty(true);
-                    showToast('已同步至所有规格');
+                    showToast('已同步进价和售价至所有规格');
                   }}
-                  className="px-5 py-2.5 border border-black text-black text-[10px] font-bold uppercase tracking-widest hover:bg-black hover:text-white transition-colors"
+                  className="w-full px-4 py-2.5 border border-black text-black text-[10px] font-bold uppercase tracking-widest hover:bg-black hover:text-white transition-colors"
                 >
-                  一键同步进货价到所有规格
+                  一键同步进价和售价
                 </button>
               </div>
             </>
@@ -368,7 +416,7 @@ export default function InventoryDetail() {
               <tr className="bg-gray-50">
                 <th className={th}>规格</th>
                 <th className={`${th} w-36`}>进货价 (AUD)</th>
-                <th className={`${th} w-28 text-center`}>售价</th>
+                <th className={`${th} w-36`}>售价 (AUD)</th>
                 <th className={`${th} w-28 text-center`}>库存</th>
                 <th className={`${th} w-24 text-center`}>利润率</th>
               </tr>
@@ -391,8 +439,15 @@ export default function InventoryDetail() {
                         className="w-full px-2.5 py-2 border border-gray-200 text-xs text-right focus:outline-none focus:border-black transition-colors tabular-nums"
                       />
                     </td>
-                    <td className={`${td} text-center font-bold tabular-nums`}>
-                      ${leafPrice.toFixed(2)}
+                    <td className={td}>
+                      <input
+                        type="number"
+                        min="0"
+                        step="0.01"
+                        value={leafPrice}
+                        onChange={e => handleLeafPriceChange(leaf.id, parseFloat(e.target.value) || 0)}
+                        className="w-full px-2.5 py-2 border border-gray-200 text-xs text-right focus:outline-none focus:border-black transition-colors tabular-nums"
+                      />
                     </td>
                     <td className={td}>
                       <input
