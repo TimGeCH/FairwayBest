@@ -312,10 +312,42 @@ export default function ProductForm() {
     }).finally(() => setLoading(false));
   }, [editId]);
 
-  // ── Wire Quill image handler after editor mounts ─────────────────
+  // Upload a File/Blob to cloud, insert into Quill, and track the URL mapping
+  const uploadAndInsertImage = useCallback(async (
+    editor: ReturnType<ReactQuill['getEditor']>,
+    file: File,
+    insertIndex: number,
+  ) => {
+    const placeholderLen = 8;
+    editor.insertText(insertIndex, '⏳ 图片上传中...', 'user');
+    editor.setSelection(insertIndex + placeholderLen, 0);
+
+    const productId = originalProduct?.id ?? 'draft';
+    const cloudPath = generateCloudPath(productId, 'desc', file.name);
+    const uploadRes = await uploadFile(file, cloudPath);
+
+    editor.deleteText(insertIndex, placeholderLen);
+
+    if (uploadRes.success) {
+      const fileID = uploadRes.data.fileID;
+      const urlRes = await resolveFileUrls([fileID]);
+      const tempUrl = urlRes.success && urlRes.data[fileID]
+        ? urlRes.data[fileID]
+        : fileID;
+      urlToFileId.current.set(tempUrl, fileID);
+      editor.insertEmbed(insertIndex, 'image', tempUrl);
+      editor.setSelection(insertIndex + 1, 0);
+    } else {
+      editor.insertText(insertIndex, '[图片上传失败]', 'user');
+    }
+  }, [originalProduct]);
+
+  // ── Wire Quill image handler + paste/drop interception ─────────
   const wireQuillImageHandler = useCallback(() => {
     const editor = quillRef.current?.getEditor();
     if (!editor) return;
+
+    // Toolbar button → file picker
     const toolbar = editor.getModule('toolbar') as { addHandler: (name: string, fn: () => void) => void };
     toolbar.addHandler('image', () => {
       const input = document.createElement('input');
@@ -325,37 +357,64 @@ export default function ProductForm() {
       input.onchange = async () => {
         const file = input.files?.[0];
         if (!file) return;
-
         const range = editor.getSelection(true);
-        editor.insertText(range.index, '⏳ 图片上传中...', 'user');
-        editor.setSelection(range.index + 8, 0);
-
-        const productId = originalProduct?.id ?? 'draft';
-        const cloudPath = generateCloudPath(productId, 'desc', file.name);
-        const uploadRes = await uploadFile(file, cloudPath);
-
-        editor.deleteText(range.index, 8);
-
-        if (uploadRes.success) {
-          const fileID = uploadRes.data.fileID;
-          // Get a temp display URL for the editor
-          const urlRes = await resolveFileUrls([fileID]);
-          const tempUrl = urlRes.success && urlRes.data[fileID]
-            ? urlRes.data[fileID]
-            : fileID;
-          urlToFileId.current.set(tempUrl, fileID);
-          editor.insertEmbed(range.index, 'image', tempUrl);
-          editor.setSelection(range.index + 1, 0);
-        } else {
-          editor.insertText(range.index, '[图片上传失败]', 'user');
-        }
+        uploadAndInsertImage(editor, file, range.index);
       };
     });
-  }, [originalProduct]);
+
+    // Intercept paste: upload clipboard images instead of embedding base64
+    const editorRoot = editor.root;
+    if ((editorRoot as HTMLElement & { __pasteWired?: boolean }).__pasteWired) return;
+    (editorRoot as HTMLElement & { __pasteWired?: boolean }).__pasteWired = true;
+
+    editorRoot.addEventListener('paste', (e: Event) => {
+      const ce = e as ClipboardEvent;
+      const items = ce.clipboardData?.items;
+      if (!items) return;
+
+      const imageFiles: File[] = [];
+      for (let i = 0; i < items.length; i++) {
+        if (items[i].type.startsWith('image/')) {
+          const f = items[i].getAsFile();
+          if (f) imageFiles.push(f);
+        }
+      }
+      if (imageFiles.length === 0) return;
+
+      ce.preventDefault();
+      ce.stopPropagation();
+
+      const range = editor.getSelection(true);
+      let idx = range.index;
+      for (const file of imageFiles) {
+        uploadAndInsertImage(editor, file, idx);
+        idx++;
+      }
+    });
+
+    // Intercept drop: upload dropped images instead of embedding base64
+    editorRoot.addEventListener('drop', (e: Event) => {
+      const de = e as DragEvent;
+      const files = de.dataTransfer?.files;
+      if (!files || files.length === 0) return;
+
+      const imageFiles = Array.from(files).filter(f => f.type.startsWith('image/'));
+      if (imageFiles.length === 0) return;
+
+      de.preventDefault();
+      de.stopPropagation();
+
+      const range = editor.getSelection(true);
+      let idx = range.index;
+      for (const file of imageFiles) {
+        uploadAndInsertImage(editor, file, idx);
+        idx++;
+      }
+    });
+  }, [originalProduct, uploadAndInsertImage]);
 
   // Re-wire handler when editor is ready or originalProduct changes
   useEffect(() => {
-    // Small delay to ensure Quill is fully mounted
     const t = setTimeout(wireQuillImageHandler, 300);
     return () => clearTimeout(t);
   }, [wireQuillImageHandler]);
@@ -366,6 +425,16 @@ export default function ProductForm() {
     urlToFileId.current.forEach((fileID, tempUrl) => {
       result = result.split(tempUrl).join(fileID);
     });
+
+    // Strip any remaining base64 images that slipped through (paste/drop edge cases).
+    // A single base64 image can be > 1 MB and will blow up the cloud function response limit.
+    const base64Re = /(<img\s[^>]*src=")data:image\/[^"]+("[^>]*>)/gi;
+    if (base64Re.test(result)) {
+      console.warn('[ProductForm] Stripped base64 images from description to prevent oversized payload');
+      result = result.replace(base64Re, '<!-- image removed -->');
+      showToast('部分粘贴/拖拽的图片未能上传，已自动移除。请使用工具栏按钮重新插入。', 'error');
+    }
+
     return result;
   }
 
