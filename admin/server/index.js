@@ -25,7 +25,11 @@ const {
   WX_APPSECRET,
 } = process.env;
 
-const WX_API = "https://api.weixin.qq.com";
+// Inside WeChat Cloud Hosting: http:// = internal 云调用 (no access_token needed)
+// Outside (e.g. Firebase): https:// = public API (requires access_token)
+const WX_API = (WX_APPID && WX_APPSECRET)
+  ? "https://api.weixin.qq.com"
+  : "http://api.weixin.qq.com";
 
 // ── WeChat access_token management ──────────────────────────────
 // Required when deployed outside WeChat Cloud hosting (e.g. Firebase).
