@@ -16,6 +16,8 @@ const upload = multer({
 });
 
 const {
+  WX_APPID,
+  WX_SECRET,
   CLOUD_ENV,
   API_PORT = "3001",
   ADMIN_USERNAME = "FairwayBeastAdmin",
@@ -24,6 +26,45 @@ const {
 } = process.env;
 
 const WX_API = "http://api.weixin.qq.com";
+const WX_HTTPS_API = "https://api.weixin.qq.com";
+
+// ── Access Token (for direct DB query API) ───────────────────────
+let _tokenCache = { token: "", expiresAt: 0 };
+
+async function getAccessToken() {
+  if (_tokenCache.token && Date.now() < _tokenCache.expiresAt) {
+    return _tokenCache.token;
+  }
+  if (!WX_APPID || !WX_SECRET) {
+    throw new Error("WX_APPID or WX_SECRET not configured in .env");
+  }
+  const url = `${WX_HTTPS_API}/cgi-bin/token?grant_type=client_credential&appid=${WX_APPID}&secret=${WX_SECRET}`;
+  const res = await fetch(url);
+  const data = await res.json();
+  if (data.errcode) throw new Error(`get access_token failed: ${data.errcode} ${data.errmsg}`);
+  _tokenCache = { token: data.access_token, expiresAt: Date.now() + (data.expires_in - 300) * 1000 };
+  return _tokenCache.token;
+}
+
+// ── Direct DB Query — bypasses cloud function 1 MB response limit ─
+// Use this for reads that may contain large fields (e.g. rich-text description).
+async function queryProductById(docId) {
+  const token = await getAccessToken();
+  const res = await fetch(`${WX_HTTPS_API}/tcb/databasequery?access_token=${token}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      env: CLOUD_ENV,
+      query: `db.collection('products').doc('${docId}').get()`,
+    }),
+  });
+  const raw = await res.json();
+  if (raw.errcode && raw.errcode !== 0) {
+    throw new Error(`DB query error: ${raw.errcode} ${raw.errmsg}`);
+  }
+  if (!raw.data || raw.data.length === 0) return null;
+  return JSON.parse(raw.data[0]);
+}
 
 app.use(cors());
 app.use(express.json({ limit: "10mb" }));
@@ -550,20 +591,21 @@ app.get("/api/products", async (req, res) => {
 
 app.get("/api/products/:id", async (req, res) => {
   try {
-    const result = await callCloudFunction("productApi", {
-      action: "get",
-      data: { _id: req.params.id },
-    });
+    // Use direct DB query API to bypass cloud function 1 MB response limit.
+    // Products with large rich-text descriptions would otherwise exceed the limit.
+    const product = await queryProductById(req.params.id);
 
-    if (result.success && result.data) {
-      const fileIds = collectCloudFileIds(result.data);
-      if (fileIds.length > 0) {
-        const urlMap = await getTempFileURLs(fileIds);
-        applyTempURLs(result.data, urlMap);
-      }
+    if (!product) {
+      return res.json({ success: false, errMsg: "Product not found" });
     }
 
-    res.json(result);
+    const fileIds = collectCloudFileIds(product);
+    if (fileIds.length > 0) {
+      const urlMap = await getTempFileURLs(fileIds);
+      applyTempURLs(product, urlMap);
+    }
+
+    res.json({ success: true, data: product });
   } catch (err) {
     console.error("[GET /api/products/:id]", err.message);
     res.status(500).json({ success: false, errMsg: err.message });
