@@ -41,6 +41,7 @@ export interface Variant {
   id: string;
   name: string;
   price: number;
+  salePrice?: number | null;
   stock: number;
   costPrice?: number;
   children: Variant[];

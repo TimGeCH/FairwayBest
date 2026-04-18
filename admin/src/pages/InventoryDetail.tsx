@@ -11,6 +11,7 @@ interface LeafRow {
   pathLabels: string[];
   costPrice: number;
   price: number;
+  salePrice: number | null;
   stock: number;
 }
 
@@ -19,7 +20,7 @@ function collectLeaves(nodes: Variant[], path: string[] = []): LeafRow[] {
   for (const n of nodes) {
     const cur = [...path, n.name];
     if (!n.children || n.children.length === 0) {
-      leaves.push({ id: n.id, pathLabels: cur, costPrice: n.costPrice ?? 0, price: n.price, stock: n.stock });
+      leaves.push({ id: n.id, pathLabels: cur, costPrice: n.costPrice ?? 0, price: n.price, salePrice: n.salePrice ?? null, stock: n.stock });
     } else {
       leaves.push(...collectLeaves(n.children, cur));
     }
@@ -57,7 +58,16 @@ function syncAllLeafPrice(nodes: Variant[], price: number): Variant[] {
   });
 }
 
-function updateLeafFieldInTree(nodes: Variant[], targetId: string, field: 'costPrice' | 'stock' | 'price', value: number): Variant[] {
+function syncAllLeafSalePrice(nodes: Variant[], sp: number | null): Variant[] {
+  return nodes.map(n => {
+    if (!n.children || n.children.length === 0) {
+      return { ...n, salePrice: sp };
+    }
+    return { ...n, children: syncAllLeafSalePrice(n.children, sp) };
+  });
+}
+
+function updateLeafFieldInTree(nodes: Variant[], targetId: string, field: 'costPrice' | 'stock' | 'price' | 'salePrice', value: number | null): Variant[] {
   return nodes.map(n => {
     if (n.id === targetId && (!n.children || n.children.length === 0)) {
       return { ...n, [field]: value };
@@ -188,6 +198,13 @@ export default function InventoryDetail() {
     setDirty(true);
   };
 
+  const handleLeafSalePriceChange = (leafId: string, val: string) => {
+    const num = parseFloat(val);
+    const sp = val === '' ? null : (isNaN(num) ? null : num);
+    setVariants(prev => updateLeafFieldInTree(prev, leafId, 'salePrice', sp));
+    setDirty(true);
+  };
+
   const handleLeafStockChange = (leafId: string, val: number) => {
     setVariants(prev => updateLeafFieldInTree(prev, leafId, 'stock', Math.max(0, Math.round(val))));
     setDirty(true);
@@ -226,7 +243,7 @@ export default function InventoryDetail() {
   const td = 'px-4 py-3 text-xs border-b border-gray-100';
 
   return (
-    <div className="space-y-8 max-w-4xl">
+    <div className="space-y-8 max-w-5xl">
       {/* Top bar */}
       <div className="flex items-center justify-between">
         <button
@@ -428,11 +445,12 @@ export default function InventoryDetail() {
                     setVariants(prev => {
                       let next = prev;
                       if (basePrice > 0) next = syncAllLeafPrice(next, basePrice);
+                      next = syncAllLeafSalePrice(next, (salePrice != null && salePrice > 0) ? salePrice : null);
                       if (costPrice > 0) next = syncAllLeafCost(next, costPrice);
                       return next;
                     });
                     setDirty(true);
-                    showToast('已同步进货价和售价至所有规格');
+                    showToast('已同步原价、折后价、进货价至所有规格');
                   }}
                   className="w-full px-4 py-2.5 border border-black text-black text-[10px] font-bold uppercase tracking-widest hover:bg-black hover:text-white transition-colors"
                 >
@@ -456,15 +474,17 @@ export default function InventoryDetail() {
             <thead>
               <tr className="bg-gray-50">
                 <th className={th}>规格</th>
-                <th className={`${th} w-36`}>进货价 (AUD)</th>
-                <th className={`${th} w-36`}>售价 (AUD)</th>
-                <th className={`${th} w-28 text-center`}>库存</th>
-                <th className={`${th} w-24 text-center`}>利润率</th>
+                <th className={`${th} w-28`}>进货价</th>
+                <th className={`${th} w-28`}>原价</th>
+                <th className={`${th} w-28`}>折后价</th>
+                <th className={`${th} w-20 text-center`}>库存</th>
+                <th className={`${th} w-20 text-center`}>利润率</th>
               </tr>
             </thead>
             <tbody>
               {leaves.map(leaf => {
-                const leafPrice = leaf.price || effectiveSellingPrice;
+                const leafBasePrice = leaf.price || basePrice;
+                const leafEffective = (leaf.salePrice != null && leaf.salePrice > 0) ? leaf.salePrice : leafBasePrice;
                 return (
                   <tr key={leaf.id} className="hover:bg-gray-50 transition-colors">
                     <td className={td}>
@@ -485,8 +505,19 @@ export default function InventoryDetail() {
                         type="number"
                         min="0"
                         step="0.01"
-                        value={leafPrice}
+                        value={leafBasePrice}
                         onChange={e => handleLeafPriceChange(leaf.id, parseFloat(e.target.value) || 0)}
+                        className="w-full px-2.5 py-2 border border-gray-200 text-xs text-right focus:outline-none focus:border-black transition-colors tabular-nums"
+                      />
+                    </td>
+                    <td className={td}>
+                      <input
+                        type="number"
+                        min="0"
+                        step="0.01"
+                        placeholder="无折扣"
+                        value={leaf.salePrice != null && leaf.salePrice > 0 ? leaf.salePrice : ''}
+                        onChange={e => handleLeafSalePriceChange(leaf.id, e.target.value)}
                         className="w-full px-2.5 py-2 border border-gray-200 text-xs text-right focus:outline-none focus:border-black transition-colors tabular-nums"
                       />
                     </td>
@@ -501,7 +532,7 @@ export default function InventoryDetail() {
                       />
                     </td>
                     <td className={`${td} text-center tabular-nums`}>
-                      {calcMargin(leafPrice, leaf.costPrice, gst)}
+                      {calcMargin(leafEffective, leaf.costPrice, gst)}
                     </td>
                   </tr>
                 );
@@ -510,6 +541,7 @@ export default function InventoryDetail() {
             <tfoot>
               <tr className="bg-gray-50">
                 <td className="px-4 py-3 text-[10px] font-bold uppercase tracking-widest text-gray-400">合计</td>
+                <td className="px-4 py-3"></td>
                 <td className="px-4 py-3"></td>
                 <td className="px-4 py-3"></td>
                 <td className="px-4 py-3 text-center text-xs font-bold tabular-nums">

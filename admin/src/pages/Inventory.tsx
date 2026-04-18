@@ -11,6 +11,7 @@ interface LeafVariant {
   pathLabel: string;
   costPrice: number;
   price: number;
+  salePrice: number | null;
   stock: number;
 }
 
@@ -19,7 +20,7 @@ function collectLeaves(nodes: Variant[], path: string[] = []): LeafVariant[] {
   for (const n of nodes) {
     const cur = [...path, n.name];
     if (!n.children || n.children.length === 0) {
-      leaves.push({ pathLabel: cur.join(' / '), costPrice: n.costPrice ?? 0, price: n.price, stock: n.stock });
+      leaves.push({ pathLabel: cur.join(' / '), costPrice: n.costPrice ?? 0, price: n.price, salePrice: n.salePrice ?? null, stock: n.stock });
     } else {
       leaves.push(...collectLeaves(n.children, cur));
     }
@@ -70,17 +71,18 @@ export default function Inventory() {
         rows.push({
           '商品ID': p.id, '商品名称': p.name, '品类': p.category, '品牌': p.brand || '',
           '规格': '-', '进货价(AUD)': p.costPrice ?? 0, 'GST(%)': gst,
-          '售价(AUD)': sellingPrice, '库存': p.stock,
+          '原价(AUD)': p.price, '折后价(AUD)': sellingPrice !== p.price ? sellingPrice : '', '库存': p.stock,
           '利润率': calcMargin(sellingPrice, p.costPrice ?? 0, gst),
         });
       } else {
         for (const leaf of collectLeaves(p.variants)) {
-          const leafPrice = leaf.price || sellingPrice;
+          const leafBasePrice = leaf.price || p.price;
+          const leafEffective = (leaf.salePrice != null && leaf.salePrice > 0) ? leaf.salePrice : leafBasePrice;
           rows.push({
             '商品ID': p.id, '商品名称': p.name, '品类': p.category, '品牌': p.brand || '',
             '规格': leaf.pathLabel, '进货价(AUD)': leaf.costPrice, 'GST(%)': gst,
-            '售价(AUD)': leafPrice, '库存': leaf.stock,
-            '利润率': calcMargin(leafPrice, leaf.costPrice, gst),
+            '原价(AUD)': leafBasePrice, '折后价(AUD)': leafEffective !== leafBasePrice ? leafEffective : '', '库存': leaf.stock,
+            '利润率': calcMargin(leafEffective, leaf.costPrice, gst),
           });
         }
       }
@@ -88,7 +90,7 @@ export default function Inventory() {
     const ws = XLSX.utils.json_to_sheet(rows);
     ws['!cols'] = [
       { wch: 8 }, { wch: 30 }, { wch: 12 }, { wch: 15 }, { wch: 20 },
-      { wch: 12 }, { wch: 8 }, { wch: 12 }, { wch: 8 }, { wch: 10 },
+      { wch: 12 }, { wch: 8 }, { wch: 12 }, { wch: 12 }, { wch: 8 }, { wch: 10 },
     ];
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, '库存清单');
