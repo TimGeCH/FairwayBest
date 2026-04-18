@@ -95,6 +95,7 @@ export default function InventoryDetail() {
   const [inited, setInited] = useState(false);
 
   const [basePrice, setBasePrice] = useState(0);
+  const [salePrice, setSalePrice] = useState<number | null>(null);
   const [costPrice, setCostPrice] = useState(0);
   const [gst, setGst] = useState(10);
   const [stock, setStock] = useState(0);
@@ -116,6 +117,7 @@ export default function InventoryDetail() {
     if (product && !inited) {
       const parentCost = product.costPrice ?? 0;
       setBasePrice(product.price ?? 0);
+      setSalePrice(product.salePrice ?? null);
       setCostPrice(parentCost);
       setGst(product.gst ?? 10);
       setStock(product.stock ?? 0);
@@ -148,10 +150,16 @@ export default function InventoryDetail() {
 
   const hasVariants = variants.length > 0;
   const leaves = hasVariants ? collectLeaves(variants) : [];
-  const sellingPrice = inited ? basePrice : ((product.salePrice && product.salePrice > 0) ? product.salePrice : product.price);
+  const effectiveSellingPrice = (salePrice != null && salePrice > 0) ? salePrice : basePrice;
 
   const handleBasePriceChange = (val: number) => {
     setBasePrice(val);
+    setDirty(true);
+  };
+
+  const handleSalePriceChange = (val: string) => {
+    const num = parseFloat(val);
+    setSalePrice(val === '' ? null : (isNaN(num) ? null : num));
     setDirty(true);
   };
 
@@ -188,7 +196,12 @@ export default function InventoryDetail() {
   const handleSave = async () => {
     setSaving(true);
     try {
-      const payload: Record<string, any> = { price: basePrice, costPrice, gst };
+      const payload: Record<string, any> = {
+        price: basePrice,
+        salePrice: (salePrice != null && salePrice > 0) ? salePrice : null,
+        costPrice,
+        gst,
+      };
       if (hasVariants) {
         payload.variants = variants;
         payload.stock = calcTotalStock(variants);
@@ -262,10 +275,10 @@ export default function InventoryDetail() {
             </div>
             <div className="flex items-center gap-6 mt-3">
               <div>
-                <span className="text-[10px] text-gray-400 uppercase tracking-widest font-bold">售价</span>
-                <span className="ml-2 text-sm font-bold text-black tabular-nums">${sellingPrice.toFixed(2)}</span>
-                {product.salePrice && product.salePrice > 0 && product.salePrice !== product.price && (
-                  <span className="ml-2 text-xs text-gray-400 line-through tabular-nums">${product.price.toFixed(2)}</span>
+                <span className="text-[10px] text-gray-400 uppercase tracking-widest font-bold">现价</span>
+                <span className="ml-2 text-sm font-bold text-black tabular-nums">${effectiveSellingPrice.toFixed(2)}</span>
+                {salePrice != null && salePrice > 0 && salePrice !== basePrice && (
+                  <span className="ml-2 text-xs text-gray-400 line-through tabular-nums">${basePrice.toFixed(2)}</span>
                 )}
               </div>
               <div>
@@ -291,7 +304,7 @@ export default function InventoryDetail() {
           成本、税率与库存配置
         </h2>
 
-        <div className={`grid grid-cols-1 gap-6 ${hasVariants ? 'md:grid-cols-4' : 'md:grid-cols-5'}`}>
+        <div className={`grid grid-cols-1 gap-6 ${hasVariants ? 'md:grid-cols-5' : 'md:grid-cols-6'}`}>
           {/* GST */}
           <div>
             <div className={labelClass}>GST 税率 (%)</div>
@@ -310,7 +323,7 @@ export default function InventoryDetail() {
           {!hasVariants && (
             <>
               <div>
-                <div className={labelClass}>售价 (AUD)</div>
+                <div className={labelClass}>原价 (AUD)</div>
                 <input
                   type="number"
                   min="0"
@@ -319,6 +332,20 @@ export default function InventoryDetail() {
                   onChange={e => handleBasePriceChange(parseFloat(e.target.value) || 0)}
                   className={inputClass}
                 />
+                <div className="text-[10px] text-gray-300 mt-1">前端"原价"，有折后价时划线显示</div>
+              </div>
+              <div>
+                <div className={labelClass}>折后价 (AUD)</div>
+                <input
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  placeholder="留空 = 无折扣"
+                  value={salePrice != null && salePrice > 0 ? salePrice : ''}
+                  onChange={e => handleSalePriceChange(e.target.value)}
+                  className={inputClass}
+                />
+                <div className="text-[10px] text-gray-300 mt-1">前端"现价"，留空则不打折</div>
               </div>
               <div>
                 <div className={labelClass}>进货价 (AUD)</div>
@@ -346,7 +373,7 @@ export default function InventoryDetail() {
               <div>
                 <div className={labelClass}>利润率</div>
                 <div className="px-3 py-2.5 border border-gray-100 bg-gray-50 text-sm font-bold tabular-nums">
-                  {calcMargin(sellingPrice, costPrice, gst)}
+                  {calcMargin(effectiveSellingPrice, costPrice, gst)}
                 </div>
                 <div className="text-[10px] text-gray-300 mt-1">
                   (售价 − 进货价×(1+GST%)) / 售价
@@ -358,7 +385,7 @@ export default function InventoryDetail() {
           {hasVariants && (
             <>
               <div>
-                <div className={labelClass}>统一售价 (AUD)</div>
+                <div className={labelClass}>统一原价 (AUD)</div>
                 <input
                   type="number"
                   min="0"
@@ -367,6 +394,20 @@ export default function InventoryDetail() {
                   onChange={e => handleBasePriceChange(parseFloat(e.target.value) || 0)}
                   className={inputClass}
                 />
+                <div className="text-[10px] text-gray-300 mt-1">有折后价时划线显示</div>
+              </div>
+              <div>
+                <div className={labelClass}>统一折后价 (AUD)</div>
+                <input
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  placeholder="留空 = 无折扣"
+                  value={salePrice != null && salePrice > 0 ? salePrice : ''}
+                  onChange={e => handleSalePriceChange(e.target.value)}
+                  className={inputClass}
+                />
+                <div className="text-[10px] text-gray-300 mt-1">前端"现价"，留空则不打折</div>
               </div>
               <div>
                 <div className={labelClass}>统一进货价 (AUD)</div>
@@ -383,7 +424,7 @@ export default function InventoryDetail() {
                 <button
                   type="button"
                   onClick={() => {
-                    if (basePrice <= 0 && costPrice <= 0) { showToast('请先填写统一售价或进货价', 'error'); return; }
+                    if (basePrice <= 0 && costPrice <= 0) { showToast('请先填写统一原价或进货价', 'error'); return; }
                     setVariants(prev => {
                       let next = prev;
                       if (basePrice > 0) next = syncAllLeafPrice(next, basePrice);
@@ -391,11 +432,11 @@ export default function InventoryDetail() {
                       return next;
                     });
                     setDirty(true);
-                    showToast('已同步进价和售价至所有规格');
+                    showToast('已同步进货价和售价至所有规格');
                   }}
                   className="w-full px-4 py-2.5 border border-black text-black text-[10px] font-bold uppercase tracking-widest hover:bg-black hover:text-white transition-colors"
                 >
-                  一键同步进价和售价
+                  一键同步至所有规格
                 </button>
               </div>
             </>
@@ -423,7 +464,7 @@ export default function InventoryDetail() {
             </thead>
             <tbody>
               {leaves.map(leaf => {
-                const leafPrice = leaf.price || sellingPrice;
+                const leafPrice = leaf.price || effectiveSellingPrice;
                 return (
                   <tr key={leaf.id} className="hover:bg-gray-50 transition-colors">
                     <td className={td}>
