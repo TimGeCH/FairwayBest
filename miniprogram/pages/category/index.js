@@ -37,6 +37,7 @@ Page({
     loadingData: true,
     showMoreMenu: false,
     scrollToView: '',
+    bodyHeight: 0,
   },
 
   _brands: [],
@@ -45,6 +46,20 @@ Page({
 
   onLoad: function () {
     this._loadData();
+  },
+
+  _measureBodyHeight: function () {
+    var that = this;
+    wx.nextTick(function () {
+      wx.createSelectorQuery().select('.category__icon-nav').boundingClientRect(function (rect) {
+        var navH = rect ? rect.height : 0;
+        var sysInfo = wx.getSystemInfoSync();
+        var h = sysInfo.windowHeight - navH;
+        if (h > 0 && h !== that.data.bodyHeight) {
+          that.setData({ bodyHeight: h });
+        }
+      }).exec();
+    });
   },
 
   _loadData: function () {
@@ -74,6 +89,7 @@ Page({
       });
 
       that._rebuildSidebar();
+      that._measureBodyHeight();
     });
   },
 

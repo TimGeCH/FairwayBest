@@ -72,9 +72,9 @@
     </view>
   </view>
 
-  <view wx:if="{{!loadingData}}" class="category__body">
+  <view wx:if="{{!loadingData}}" class="category__body" style="{{bodyHeight ? 'height:' + bodyHeight + 'px' : ''}}">
     <!-- Sidebar — hot recommend + brands -->
-    <scroll-view class="category__sidebar" scroll-y enhanced show-scrollbar="{{false}}">
+    <scroll-view class="category__sidebar" scroll-y enhanced show-scrollbar="{{false}}" style="{{bodyHeight ? 'height:' + bodyHeight + 'px' : ''}}">
       <view
         wx:for="{{sidebarItems}}"
         wx:key="id"
@@ -87,6 +87,7 @@
           {{item.name}}
         </text>
       </view>
+      <view class="category__sidebar-spacer"></view>
     </scroll-view>
 
     <!-- Product grid -->
@@ -97,6 +98,7 @@
       show-scrollbar="{{false}}"
       scroll-into-view="{{scrollToView}}"
       scroll-with-animation
+      style="{{bodyHeight ? 'height:' + bodyHeight + 'px' : ''}}"
     >
       <!-- Hot recommend: sectioned by new + featured -->
       <block wx:if="{{activeSideId === 'hot_recommend'}}">
