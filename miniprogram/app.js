@@ -1,6 +1,23 @@
 var cartUtil = require('./utils/cart');
 var cloudData = require('./utils/cloud-data');
 
+// Enable share/forward on all pages by default.
+// Pages with their own onShareAppMessage will override this.
+(function () {
+  var _Page = Page;
+  Page = function (config) {
+    if (!config.onShareAppMessage) {
+      config.onShareAppMessage = function () {
+        return {
+          title: 'Fairway Beast 高尔夫精品',
+          path: '/pages/home/index',
+        };
+      };
+    }
+    _Page(config);
+  };
+})();
+
 App({
   onLaunch() {
     if (!wx.cloud) {

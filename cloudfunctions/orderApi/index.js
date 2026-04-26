@@ -138,6 +138,15 @@ async function createOrder(data, openid) {
   if (deliveryMethod === 'delivery' && (!data.address || !data.address.name)) {
     return fail('Delivery address is required');
   }
+  if (deliveryMethod === 'pickup') {
+    var contact = data.pickupContact || data.address;
+    if (!contact || !contact.name) {
+      return fail('Pickup contact name is required');
+    }
+    if (!contact.phone) {
+      return fail('Pickup contact phone is required');
+    }
+  }
 
   var items = data.items.map(function (item) {
     var orderItem = {
@@ -169,14 +178,27 @@ async function createOrder(data, openid) {
   var now = db.serverDate();
   var orderNo = generateOrderNo();
 
-  var addressDoc = deliveryMethod === 'delivery' ? {
-    name: String(data.address.name || ''),
-    phone: String(data.address.phone || ''),
-    streetAddress: String(data.address.streetAddress || data.address.detail || ''),
-    city: String(data.address.city || ''),
-    state: String(data.address.state || data.address.province || ''),
-    postcode: String(data.address.postcode || data.address.district || ''),
-  } : null;
+  var addressDoc;
+  if (deliveryMethod === 'delivery') {
+    addressDoc = {
+      name: String(data.address.name || ''),
+      phone: String(data.address.phone || ''),
+      streetAddress: String(data.address.streetAddress || data.address.detail || ''),
+      city: String(data.address.city || ''),
+      state: String(data.address.state || data.address.province || ''),
+      postcode: String(data.address.postcode || data.address.district || ''),
+    };
+  } else {
+    var pc = data.pickupContact || data.address || {};
+    addressDoc = {
+      name: String(pc.name || ''),
+      phone: String(pc.phone || ''),
+      streetAddress: '',
+      city: '',
+      state: '',
+      postcode: '',
+    };
+  }
 
   var doc = {
     _openid: openid,
@@ -334,6 +356,20 @@ async function updateOrderDelivery(data, openid) {
       state: String(data.address.state || ''),
       postcode: String(data.address.postcode || ''),
     };
+  } else if (data.deliveryMethod === 'pickup') {
+    var pc = data.pickupContact || data.address || {};
+    if (!pc.name) return fail('Pickup contact name is required');
+    addressObj = {
+      name: String(pc.name || ''),
+      phone: String(pc.phone || ''),
+      streetAddress: '',
+      city: '',
+      state: '',
+      postcode: '',
+    };
+  }
+
+  if (data.deliveryMethod === 'delivery') {
 
     var rules = (await db.collection('shipping_rules').orderBy('sortOrder', 'asc').limit(100).get()).data || [];
     var city = (data.address.city || '').trim().toLowerCase();

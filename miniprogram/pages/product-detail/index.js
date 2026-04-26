@@ -258,8 +258,59 @@ Page({
   },
 
   onBuyNow: function () {
-    this.onAddToCart();
-    wx.navigateTo({ url: '/pages/checkout/index' });
+    var product = this.data.product;
+    if (!product) return;
+
+    var variants = product.variants || [];
+    var isNested = this.data.isNested;
+
+    if (isNested && variants.length > 0 && !this.data.selectedLeaf) {
+      wx.showToast({ title: '请选择完整规格', icon: 'none' });
+      return;
+    }
+    if (!isNested && variants.length > 0 && !this.data.selectedVariant) {
+      wx.showToast({ title: '请选择规格', icon: 'none' });
+      return;
+    }
+
+    var priceToUse = product.price;
+    var variantObj = null;
+    var variantPath = null;
+    var variantLabel = '';
+    var cartItemId = String(product.id);
+
+    if (isNested && this.data.selectedPath.length > 0) {
+      var leaf = this.data.selectedPath[this.data.selectedPath.length - 1];
+      priceToUse = leaf.price || product.price;
+      variantPath = this.data.selectedPath;
+      variantObj = leaf;
+      variantLabel = this.data.selectedPath.map(function (v) { return v.name; }).join(' / ');
+      cartItemId = product.id + '-' + this.data.selectedPath.map(function (v) { return v.id; }).join('-');
+    } else if (this.data.selectedVariant) {
+      priceToUse = this.data.selectedVariant.price || product.price;
+      variantObj = this.data.selectedVariant;
+      variantPath = [this.data.selectedVariant];
+      variantLabel = this.data.selectedVariant.name;
+      cartItemId = product.id + '-' + (this.data.selectedVariant.id || this.data.selectedVariant.name);
+    } else if (product.salePrice && product.salePrice > 0) {
+      priceToUse = product.salePrice;
+    }
+
+    getApp().globalData._buyNowItem = {
+      _id: product._id || '',
+      id: product.id,
+      name: product.name,
+      price: priceToUse,
+      category: product.category,
+      image: product.image,
+      variant: variantObj,
+      variantPath: variantPath,
+      variantLabel: variantLabel,
+      cartItemId: cartItemId,
+      quantity: 1,
+    };
+
+    wx.navigateTo({ url: '/pages/checkout/index?source=buyNow' });
   },
 
   onGoToCart: function () {

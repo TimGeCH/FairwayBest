@@ -38,18 +38,38 @@ Page({
     matchedZoneName: '',
   },
 
-  onLoad: function () {
-    var items = cart.getCart();
-    var totalPrice = cart.getTotalPrice();
+  _isBuyNow: false,
+  _orderSubmitted: false,
 
-    var formattedItems = items.map(function (item) {
-      return Object.assign({}, item, {
-        subtotal: (item.price * item.quantity).toFixed(2),
+  onLoad: function (options) {
+    var items;
+    var totalPrice;
+
+    if (options && options.source === 'buyNow') {
+      this._isBuyNow = true;
+      var buyItem = getApp().globalData._buyNowItem;
+      if (buyItem) {
+        items = [Object.assign({}, buyItem, {
+          subtotal: (buyItem.price * buyItem.quantity).toFixed(2),
+        })];
+        totalPrice = buyItem.price * buyItem.quantity;
+      } else {
+        items = [];
+        totalPrice = 0;
+      }
+    } else {
+      this._isBuyNow = false;
+      var rawItems = cart.getCart();
+      totalPrice = cart.getTotalPrice();
+      items = rawItems.map(function (item) {
+        return Object.assign({}, item, {
+          subtotal: (item.price * item.quantity).toFixed(2),
+        });
       });
-    });
+    }
 
     this.setData({
-      cartItems: formattedItems,
+      cartItems: items,
       totalPrice: totalPrice,
       totalPriceDisplay: totalPrice.toFixed(2),
     });
@@ -69,6 +89,12 @@ Page({
       that.setData({ address: addr || null });
       that._recalcShipping();
     }).catch(function () {});
+  },
+
+  onUnload: function () {
+    if (this._isBuyNow && !this._orderSubmitted) {
+      getApp().globalData._buyNowItem = null;
+    }
   },
 
   onShow: function () {
@@ -133,6 +159,54 @@ Page({
     wx.navigateTo({ url: '/pages/addresses/index' });
   },
 
+  onItemQtyChange: function (e) {
+    var index = e.currentTarget.dataset.index;
+    var delta = e.currentTarget.dataset.delta;
+    var items = this.data.cartItems.slice();
+    var item = items[index];
+    if (!item) return;
+
+    var newQty = item.quantity + delta;
+    if (newQty < 1) newQty = 1;
+
+    item.quantity = newQty;
+    item.subtotal = (item.price * newQty).toFixed(2);
+    items[index] = item;
+
+    this._recalcTotal(items);
+
+    if (!this._isBuyNow) {
+      cart.updateQuantity(item.cartItemId, newQty);
+    }
+  },
+
+  onRemoveItem: function (e) {
+    var index = e.currentTarget.dataset.index;
+    var items = this.data.cartItems.slice();
+    var removed = items.splice(index, 1)[0];
+
+    this._recalcTotal(items);
+
+    if (!this._isBuyNow && removed) {
+      cart.removeFromCart(removed.cartItemId);
+    }
+  },
+
+  _recalcTotal: function (items) {
+    var totalPrice = 0;
+    for (var i = 0; i < items.length; i++) {
+      totalPrice += items[i].price * items[i].quantity;
+    }
+    var grandTotal = totalPrice + this.data.shippingFee;
+    this.setData({
+      cartItems: items,
+      totalPrice: totalPrice,
+      totalPriceDisplay: totalPrice.toFixed(2),
+      grandTotal: grandTotal,
+      grandTotalDisplay: grandTotal.toFixed(2),
+    });
+  },
+
   onRemarkInput: function (e) {
     this.setData({ remark: e.detail.value });
   },
@@ -141,11 +215,15 @@ Page({
     var that = this;
     if (that.data.submitting) return;
 
-    if (that.data.deliveryMethod === 'delivery') {
-      if (!that.data.address || !that.data.address.name) {
-        wx.showToast({ title: '请先添加收货地址', icon: 'none' });
-        return;
-      }
+    var isPickup = that.data.deliveryMethod === 'pickup';
+
+    if (!that.data.address || !that.data.address.name) {
+      wx.showToast({ title: isPickup ? '请先添加提货人信息' : '请先添加收货地址', icon: 'none' });
+      return;
+    }
+    if (!that.data.address.phone) {
+      wx.showToast({ title: '请填写联系电话', icon: 'none' });
+      return;
     }
     if (that.data.cartItems.length === 0) {
       wx.showToast({ title: '购物车为空', icon: 'none' });
@@ -153,6 +231,11 @@ Page({
     }
 
     that.setData({ submitting: true });
+
+    var pickupContact = isPickup ? {
+      name: that.data.address.name,
+      phone: that.data.address.phone,
+    } : null;
 
     var orderData = {
       items: that.data.cartItems.map(function (item) {
@@ -174,15 +257,21 @@ Page({
         };
       }),
       address: that.data.deliveryMethod === 'delivery' ? that.data.address : null,
+      pickupContact: pickupContact,
       shippingFee: that.data.shippingFee,
       deliveryMethod: that.data.deliveryMethod,
       remark: that.data.remark,
     };
 
     cloudData.createOrder(orderData).then(function (result) {
-      cart.clearCart();
-      if (typeof that.getTabBar === 'function' && that.getTabBar()) {
-        that.getTabBar().updateCartBadge();
+      that._orderSubmitted = true;
+      if (that._isBuyNow) {
+        getApp().globalData._buyNowItem = null;
+      } else {
+        cart.clearCart();
+        if (typeof that.getTabBar === 'function' && that.getTabBar()) {
+          that.getTabBar().updateCartBadge();
+        }
       }
       that.setData({ submitting: false });
       wx.redirectTo({

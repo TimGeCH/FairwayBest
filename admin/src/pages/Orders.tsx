@@ -593,10 +593,10 @@ function OrderDetailModal({
 
   <!-- Customer / Shipping info -->
   <div class="section">
-    <div class="section-title">收货人信息 / SHIPPING TO</div>
+    <div class="section-title">${order.deliveryMethod === 'pickup' ? '提货人信息 / PICKUP BY' : '收货人信息 / SHIPPING TO'}</div>
     <div class="address-block">
       <div class="name-phone">${addr.name || '—'}　　${addr.phone || '—'}</div>
-      <div>${fullAddress || '未提供地址'}</div>
+      <div>${order.deliveryMethod === 'pickup' ? '自提地址：114/16 Orion Rd, Lane Cove West, NSW 2066' : (fullAddress || '未提供地址')}</div>
     </div>
   </div>
 
@@ -796,7 +796,10 @@ function OrderDetailModal({
             <div className="border border-gray-200 p-5 space-y-3">
               <div className="flex items-center gap-2 text-[10px] text-gray-500 uppercase tracking-widest font-bold">
                 <User size={13} strokeWidth={2} />
-                收货人信息
+                {order.deliveryMethod === 'pickup' ? '提货人信息' : '收货人信息'}
+                {order.deliveryMethod === 'pickup' && (
+                  <span className="ml-2 px-2 py-0.5 bg-gray-100 text-gray-500 text-[9px] font-bold tracking-widest">自提</span>
+                )}
               </div>
               <div className="flex items-start gap-6">
                 <div className="flex items-center gap-2">
@@ -807,10 +810,17 @@ function OrderDetailModal({
                   {addr.phone || '—'}
                 </div>
               </div>
-              <div className="flex items-start gap-2 text-xs text-gray-600">
-                <MapPin size={14} strokeWidth={1.5} className="flex-shrink-0 mt-0.5" />
-                <span>{fullAddress || '未提供地址'}</span>
-              </div>
+              {order.deliveryMethod === 'pickup' ? (
+                <div className="flex items-start gap-2 text-xs text-gray-500">
+                  <MapPin size={14} strokeWidth={1.5} className="flex-shrink-0 mt-0.5" />
+                  <span>自提地址：114/16 Orion Rd, Lane Cove West, NSW 2066</span>
+                </div>
+              ) : (
+                <div className="flex items-start gap-2 text-xs text-gray-600">
+                  <MapPin size={14} strokeWidth={1.5} className="flex-shrink-0 mt-0.5" />
+                  <span>{fullAddress || '未提供地址'}</span>
+                </div>
+              )}
             </div>
 
             {/* Items */}

@@ -194,19 +194,63 @@
   margin-bottom: var(--spacing-1);
 }
 
-.checkout__item-qty {
-  font-size: var(--font-size-xs);
-  color: var(--color-text-secondary);
+.checkout__item-qty-row {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-4);
+  margin-top: var(--spacing-4);
+}
+
+.checkout__qty-btn {
+  width: 48rpx;
+  height: 48rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 2rpx solid var(--color-border);
+  background-color: var(--color-bg-secondary);
+}
+
+.checkout__qty-btn-text {
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-bold);
+  color: var(--color-text);
+  line-height: 1;
+}
+
+.checkout__item-qty-num {
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-bold);
+  color: var(--color-text);
+  min-width: 48rpx;
+  text-align: center;
   letter-spacing: var(--letter-spacing-widest);
+}
+
+.checkout__item-right {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  flex-shrink: 0;
+  margin-left: var(--spacing-4);
+  gap: var(--spacing-4);
 }
 
 .checkout__item-price {
   font-size: var(--font-size-sm);
   font-weight: var(--font-weight-bold);
   color: var(--color-text);
-  flex-shrink: 0;
   padding-top: var(--spacing-1);
-  margin-left: var(--spacing-4);
+}
+
+.checkout__item-remove {
+  padding: var(--spacing-1) var(--spacing-4);
+}
+
+.checkout__item-remove-text {
+  font-size: var(--font-size-2xs);
+  color: var(--color-text-tertiary);
+  letter-spacing: var(--letter-spacing-wider);
 }
 
 /* ---- Price summary ---- */
