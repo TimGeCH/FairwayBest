@@ -1,3 +1,5 @@
+var cloudData = require('../../utils/cloud-data');
+
 Component({
   options: {
     virtualHost: true,
@@ -39,9 +41,10 @@ Component({
         that.setData({ displaySrc: '', failed: false });
         return;
       }
-      if (src.indexOf('cloud://') === 0) {
+      var fileId = cloudData.toFileId(src);
+      if (fileId && fileId.indexOf('cloud://') === 0) {
         wx.cloud.getTempFileURL({
-          fileList: [src],
+          fileList: [fileId],
           success: function (res) {
             var url = (res.fileList && res.fileList[0] && res.fileList[0].tempFileURL) || src;
             that.setData({ displaySrc: url, failed: false });
@@ -67,8 +70,9 @@ Component({
       setTimeout(function () {
         var src = that.data.src;
         if (!src) return;
-        if (src.indexOf('cloud://') === 0) {
-          that._resolveSrc(src);
+        var fileId = cloudData.toFileId(src);
+        if (fileId && fileId.indexOf('cloud://') === 0) {
+          that._resolveSrc(fileId);
           return;
         }
         var sep = src.indexOf('?') === -1 ? '?' : '&';

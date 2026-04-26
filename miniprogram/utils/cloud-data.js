@@ -1175,6 +1175,43 @@ function getShippingRules() {
   return _callShippingApi('getRules');
 }
 
+// Resolve cart/order item images to fresh temp HTTPS URLs.
+// Handles both cloud:// fileIDs and expired temp URLs (via reverse cache).
+function resolveCartImages(items) {
+  var toFetch = [];
+  items.forEach(function (item) {
+    if (!item.image) return;
+    var fileId = toFileId(item.image);
+    if (fileId && fileId.indexOf('cloud://') === 0 && !_urlCache[fileId]) {
+      toFetch.push(fileId);
+    }
+  });
+  var unique = toFetch.filter(function (f, i, a) { return a.indexOf(f) === i; });
+  if (unique.length === 0) {
+    return Promise.resolve(items.map(function (item) {
+      if (!item.image) return item;
+      var fid = toFileId(item.image);
+      return Object.assign({}, item, { image: _urlCache[fid] || item.image });
+    }));
+  }
+  var BATCH = 50;
+  var batches = [];
+  for (var i = 0; i < unique.length; i += BATCH) {
+    batches.push(unique.slice(i, i + BATCH));
+  }
+  var chain = Promise.resolve();
+  batches.forEach(function (batch) {
+    chain = chain.then(function () { return _fetchTempUrlBatch(batch); });
+  });
+  return chain.then(function () {
+    return items.map(function (item) {
+      if (!item.image) return item;
+      var fid = toFileId(item.image);
+      return Object.assign({}, item, { image: _urlCache[fid] || item.image });
+    });
+  });
+}
+
 module.exports = {
   // Preload
   preloadInit: _runBatchInit,
@@ -1239,6 +1276,9 @@ module.exports = {
   updateProduct: updateProduct,
   deleteProduct: deleteProduct,
   listProducts: listProducts,
+
+  // Image resolution
+  resolveCartImages: resolveCartImages,
 
   // Shipping
   getShippingRules: getShippingRules,

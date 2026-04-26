@@ -76,6 +76,10 @@ Page({
 
     var that = this;
 
+    cloudData.resolveCartImages(items).then(function (resolved) {
+      that.setData({ cartItems: resolved });
+    }).catch(function () {});
+
     cloudData.getShippingRules().then(function (rules) {
       that.setData({ shippingRules: rules || [], shippingLoaded: true });
       that._recalcShipping();

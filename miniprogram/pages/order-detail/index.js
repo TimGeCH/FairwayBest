@@ -92,26 +92,32 @@ Page({
       var selectedAddress = (addr.name || addr.streetAddress) ? addr : null;
       var deliverySaved = !isPending || (selectedAddress !== null) || deliveryMethod === 'pickup';
 
+      var orderObj = Object.assign({}, order, {
+        items: items,
+        totalDisplay: (order.totalAmount || 0).toFixed(2),
+        subtotalDisplay: (order.subtotal || 0).toFixed(2),
+        shippingFeeDisplay: (order.shippingFee || 0).toFixed(2),
+        discount: order.discount || 0,
+        discountDisplay: (order.discount || 0).toFixed(2),
+        dateStr: dateStr,
+        addressStr: addressStr.trim(),
+        addressName: addr.name || '',
+        addressPhone: addr.phone || '',
+        omipayDisplay: omipayDisplay,
+      });
+
       that.setData({
-        order: Object.assign({}, order, {
-          items: items,
-          totalDisplay: (order.totalAmount || 0).toFixed(2),
-          subtotalDisplay: (order.subtotal || 0).toFixed(2),
-          shippingFeeDisplay: (order.shippingFee || 0).toFixed(2),
-          discount: order.discount || 0,
-          discountDisplay: (order.discount || 0).toFixed(2),
-          dateStr: dateStr,
-          addressStr: addressStr.trim(),
-          addressName: addr.name || '',
-          addressPhone: addr.phone || '',
-          omipayDisplay: omipayDisplay,
-        }),
+        order: orderObj,
         loading: false,
         isPending: isPending,
         deliveryMethod: deliveryMethod,
         selectedAddress: selectedAddress,
         deliverySaved: deliverySaved,
       });
+
+      cloudData.resolveCartImages(items).then(function (resolved) {
+        that.setData({ 'order.items': resolved });
+      }).catch(function () {});
 
       if (isPending && !selectedAddress && deliveryMethod === 'delivery') {
         cloudData.getDefaultAddress().then(function (defAddr) {
