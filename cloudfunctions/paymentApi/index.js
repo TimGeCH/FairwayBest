@@ -2,13 +2,13 @@ const cloud = require('wx-server-sdk');
 const crypto = require('crypto');
 const https = require('https');
 const url = require('url');
+const nodemailer = require('nodemailer');
 
 cloud.init({ env: cloud.DYNAMIC_CURRENT_ENV });
 const db = cloud.database();
 const dbCmd = db.command;
 
 // OmiPay configuration — set via cloud environment variables
-// In production, set these in WeChat Cloud Console → Cloud Functions → paymentApi → Environment Variables
 const OMIPAY_M_NUMBER = process.env.OMIPAY_M_NUMBER || '';
 const OMIPAY_SECRET_KEY = process.env.OMIPAY_SECRET_KEY || '';
 const OMIPAY_APP_ID = process.env.OMIPAY_APP_ID || '';
@@ -17,6 +17,45 @@ const OMIPAY_BASE_URL = 'https://www.omipay.com.au/omipay/api/v2';
 
 // When no merchant credentials, run in mock mode
 const IS_MOCK = !OMIPAY_M_NUMBER || !OMIPAY_SECRET_KEY;
+
+// ── Email notification (shares env vars with orderApi) ──
+const SMTP_HOST = process.env.SMTP_HOST || '';
+const SMTP_PORT = Number(process.env.SMTP_PORT) || 465;
+const SMTP_USER = process.env.SMTP_USER || '';
+const SMTP_PASS = process.env.SMTP_PASS || '';
+const NOTIFY_TO = process.env.NOTIFY_TO || '';
+
+var _mailTransporter = null;
+function _notifyAdmin(subject, html) {
+  if (!SMTP_HOST || !SMTP_USER || !SMTP_PASS || !NOTIFY_TO) return;
+  if (!_mailTransporter) {
+    _mailTransporter = nodemailer.createTransport({
+      host: SMTP_HOST, port: SMTP_PORT, secure: SMTP_PORT === 465,
+      auth: { user: SMTP_USER, pass: SMTP_PASS },
+    });
+  }
+  _mailTransporter.sendMail({
+    from: '"Fairway Beast" <' + SMTP_USER + '>',
+    to: NOTIFY_TO,
+    subject: subject,
+    html: html,
+  }).catch(function (err) {
+    console.error('[paymentApi] Email notification failed:', err.message);
+  });
+}
+
+function _paidEmailHtml(orderNo, totalAmount, paymentMethod) {
+  return '<!DOCTYPE html><html><head><meta charset="utf-8"></head><body style="font-family:-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif;max-width:600px;margin:0 auto;padding:20px;color:#333;">'
+    + '<div style="background:#000;color:#fff;padding:20px 24px;text-align:center;letter-spacing:2px;font-size:18px;font-weight:700;">FAIRWAY BEAST</div>'
+    + '<div style="padding:24px 0;text-align:center;">'
+    + '<h2 style="margin:0 0 8px;font-size:16px;color:#16a34a;">Payment Confirmed / 付款成功</h2>'
+    + '<p style="margin:0 0 12px;color:#888;font-size:13px;">Order No: <strong style="color:#000;">' + orderNo + '</strong></p>'
+    + '<div style="font-size:24px;font-weight:700;color:#000;">$' + totalAmount.toFixed(2) + '</div>'
+    + '<div style="margin-top:8px;color:#888;font-size:13px;">Payment Method: ' + (paymentMethod || 'Online') + '</div>'
+    + '</div>'
+    + '<div style="padding:16px 0;border-top:1px solid #eee;text-align:center;color:#aaa;font-size:11px;">Please prepare the order for shipment/pickup.</div>'
+    + '</body></html>';
+}
 
 exports.main = async (event, context) => {
   // HTTP trigger: OmiPay webhook calls this cloud function via public HTTPS URL
@@ -431,6 +470,12 @@ async function handleWebhook(data) {
   });
 
   console.log('[paymentApi] Webhook: order paid:', outOrderNo);
+
+  _notifyAdmin(
+    '💰 Payment Confirmed ' + outOrderNo,
+    _paidEmailHtml(outOrderNo, order.totalAmount || 0, 'OmiPay WeChat'),
+  );
+
   return { return_code: 'SUCCESS' };
 }
 

@@ -1,9 +1,99 @@
 const cloud = require('wx-server-sdk');
 cloud.init({ env: cloud.DYNAMIC_CURRENT_ENV });
+const nodemailer = require('nodemailer');
 
 const db = cloud.database();
 const _ = db.command;
 const COLLECTION = 'orders';
+
+// ── Email notification config (read from environment variables) ──
+const SMTP_HOST = process.env.SMTP_HOST || '';
+const SMTP_PORT = Number(process.env.SMTP_PORT) || 465;
+const SMTP_USER = process.env.SMTP_USER || '';
+const SMTP_PASS = process.env.SMTP_PASS || '';
+const NOTIFY_TO = process.env.NOTIFY_TO || '';
+
+var _transporter = null;
+function _getTransporter() {
+  if (_transporter) return _transporter;
+  if (!SMTP_HOST || !SMTP_USER || !SMTP_PASS) return null;
+  _transporter = nodemailer.createTransport({
+    host: SMTP_HOST,
+    port: SMTP_PORT,
+    secure: SMTP_PORT === 465,
+    auth: { user: SMTP_USER, pass: SMTP_PASS },
+  });
+  return _transporter;
+}
+
+function _sendNotification(subject, html) {
+  var transporter = _getTransporter();
+  if (!transporter || !NOTIFY_TO) return;
+  transporter.sendMail({
+    from: '"Fairway Beast" <' + SMTP_USER + '>',
+    to: NOTIFY_TO,
+    subject: subject,
+    html: html,
+  }).catch(function (err) {
+    console.error('[orderApi] Email notification failed:', err.message);
+  });
+}
+
+function _buildNewOrderEmail(orderNo, items, addressDoc, deliveryMethod, subtotal, shippingFee, totalAmount, remark) {
+  var itemRows = items.map(function (item) {
+    return '<tr>'
+      + '<td style="padding:8px 12px;border-bottom:1px solid #eee;">' + item.name + (item.variant ? ' <span style="color:#888;">(' + item.variant + ')</span>' : '') + '</td>'
+      + '<td style="padding:8px 12px;border-bottom:1px solid #eee;text-align:center;">' + item.quantity + '</td>'
+      + '<td style="padding:8px 12px;border-bottom:1px solid #eee;text-align:right;">$' + item.price.toFixed(2) + '</td>'
+      + '<td style="padding:8px 12px;border-bottom:1px solid #eee;text-align:right;">$' + (item.price * item.quantity).toFixed(2) + '</td>'
+      + '</tr>';
+  }).join('');
+
+  var addr = addressDoc || {};
+  var addressLine = [addr.streetAddress, addr.city, addr.state, addr.postcode].filter(Boolean).join(', ') || '—';
+  var methodLabel = deliveryMethod === 'pickup' ? '自提 Pickup' : '邮寄 Delivery';
+
+  return '<!DOCTYPE html><html><head><meta charset="utf-8"></head><body style="font-family:-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif;max-width:600px;margin:0 auto;padding:20px;color:#333;">'
+    + '<div style="background:#000;color:#fff;padding:20px 24px;text-align:center;letter-spacing:2px;font-size:18px;font-weight:700;">FAIRWAY BEAST</div>'
+    + '<div style="padding:24px 0;">'
+    + '<h2 style="margin:0 0 4px;font-size:16px;color:#000;">New Order / 新订单通知</h2>'
+    + '<p style="margin:0 0 20px;color:#888;font-size:13px;">Order No: <strong style="color:#000;">' + orderNo + '</strong></p>'
+    + '<table style="width:100%;border-collapse:collapse;font-size:13px;">'
+    + '<thead><tr style="background:#f5f5f5;">'
+    + '<th style="padding:8px 12px;text-align:left;">Item</th>'
+    + '<th style="padding:8px 12px;text-align:center;">Qty</th>'
+    + '<th style="padding:8px 12px;text-align:right;">Price</th>'
+    + '<th style="padding:8px 12px;text-align:right;">Subtotal</th>'
+    + '</tr></thead><tbody>' + itemRows + '</tbody></table>'
+    + '<div style="margin-top:16px;padding:16px;background:#fafafa;font-size:13px;">'
+    + '<div style="margin-bottom:6px;"><strong>Subtotal:</strong> $' + subtotal.toFixed(2) + '</div>'
+    + '<div style="margin-bottom:6px;"><strong>Shipping:</strong> $' + shippingFee.toFixed(2) + '</div>'
+    + '<div style="font-size:15px;font-weight:700;color:#000;"><strong>Total: $' + totalAmount.toFixed(2) + '</strong></div>'
+    + '</div>'
+    + '<div style="margin-top:16px;padding:16px;background:#fafafa;font-size:13px;">'
+    + '<div style="margin-bottom:6px;"><strong>Delivery:</strong> ' + methodLabel + '</div>'
+    + '<div style="margin-bottom:6px;"><strong>Contact:</strong> ' + (addr.name || '—') + ' / ' + (addr.phone || '—') + '</div>'
+    + '<div><strong>Address:</strong> ' + addressLine + '</div>'
+    + (remark ? '<div style="margin-top:6px;"><strong>Remark:</strong> ' + remark + '</div>' : '')
+    + '</div>'
+    + '</div>'
+    + '<div style="padding:16px 0;border-top:1px solid #eee;text-align:center;color:#aaa;font-size:11px;">This is an automated notification from Fairway Beast Admin System.</div>'
+    + '</body></html>';
+}
+
+function _buildPaidEmail(orderNo, totalAmount, paymentMethod) {
+  var methodLabel = paymentMethod === 'points' ? 'Beast Energy Points' : (paymentMethod || 'Online Payment');
+  return '<!DOCTYPE html><html><head><meta charset="utf-8"></head><body style="font-family:-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif;max-width:600px;margin:0 auto;padding:20px;color:#333;">'
+    + '<div style="background:#000;color:#fff;padding:20px 24px;text-align:center;letter-spacing:2px;font-size:18px;font-weight:700;">FAIRWAY BEAST</div>'
+    + '<div style="padding:24px 0;text-align:center;">'
+    + '<h2 style="margin:0 0 8px;font-size:16px;color:#16a34a;">Payment Confirmed / 付款成功</h2>'
+    + '<p style="margin:0 0 12px;color:#888;font-size:13px;">Order No: <strong style="color:#000;">' + orderNo + '</strong></p>'
+    + '<div style="font-size:24px;font-weight:700;color:#000;">$' + totalAmount.toFixed(2) + '</div>'
+    + '<div style="margin-top:8px;color:#888;font-size:13px;">Payment Method: ' + methodLabel + '</div>'
+    + '</div>'
+    + '<div style="padding:16px 0;border-top:1px solid #eee;text-align:center;color:#aaa;font-size:11px;">Please prepare the order for shipment/pickup.</div>'
+    + '</body></html>';
+}
 
 /*
  * Order status lifecycle:
@@ -213,6 +303,12 @@ async function createOrder(data, openid) {
   };
 
   var res = await db.collection(COLLECTION).add({ data: doc });
+
+  _sendNotification(
+    '🛒 New Order ' + orderNo,
+    _buildNewOrderEmail(orderNo, items, addressDoc, deliveryMethod, subtotal, shippingFee, totalAmount, data.remark || ''),
+  );
+
   return ok({ _id: res._id, orderNo: orderNo });
 }
 
@@ -526,6 +622,15 @@ async function adminUpdateStatus(data) {
 
   if (data.status === STATUS.PAID) {
     await deductStock(data._id);
+    try {
+      var orderDoc = (await db.collection(COLLECTION).doc(data._id).get()).data;
+      if (orderDoc) {
+        _sendNotification(
+          '💰 Payment Confirmed ' + (orderDoc.orderNo || ''),
+          _buildPaidEmail(orderDoc.orderNo || '', orderDoc.totalAmount || 0, data.paymentMethod || 'manual'),
+        );
+      }
+    } catch (e) { /* ignore fetch failure */ }
   }
 
   return ok({ updated: true });
@@ -999,6 +1104,11 @@ async function payWithPoints(data, openid) {
   });
 
   await deductStock(data.orderId);
+
+  _sendNotification(
+    '💰 Payment Confirmed ' + (order.orderNo || ''),
+    _buildPaidEmail(order.orderNo || '', totalAmount, 'points'),
+  );
 
   return ok({ paid: true, pointsUsed: pointsNeeded, remainingPoints: newPoints });
 }

@@ -187,6 +187,21 @@ wx.cloud.callFunction({
 
 > 如果不设置这些变量，`paymentApi` 将以 **模拟模式** 运行 — 适合开发测试。
 
+### 订单通知邮件环境变量
+
+新订单创建和付款成功时会自动发送邮件通知管理员。需要在 **`orderApi` 和 `paymentApi` 两个云函数** 上都设置以下环境变量：  
+**云开发控制台 → 云函数 → orderApi / paymentApi → 编辑 → 环境变量**
+
+| 变量名 | 说明 | 示例 |
+|--------|------|------|
+| `SMTP_HOST` | SMTP 服务器地址 | `smtp.163.com`、`smtp.qq.com`、`smtp.gmail.com` |
+| `SMTP_PORT` | SMTP 端口（SSL 用 465，非 SSL 用 25 或 587） | `465` |
+| `SMTP_USER` | 发件人邮箱地址 | `notify@example.com` |
+| `SMTP_PASS` | 邮箱授权码（非登录密码，需在邮箱设置中生成） | |
+| `NOTIFY_TO` | 管理员收件邮箱（多个用逗号分隔） | `admin@example.com,boss@example.com` |
+
+> 如果不设置这些变量，通知功能自动跳过，不影响正常下单和付款流程。
+
 ---
 
 ## 第五步：配置小程序代码
