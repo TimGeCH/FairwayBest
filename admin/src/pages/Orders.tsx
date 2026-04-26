@@ -596,7 +596,7 @@ function OrderDetailModal({
     <div class="section-title">${order.deliveryMethod === 'pickup' ? '提货人信息 / PICKUP BY' : '收货人信息 / SHIPPING TO'}</div>
     <div class="address-block">
       <div class="name-phone">${addr.name || '—'}　　${addr.phone || '—'}</div>
-      <div>${order.deliveryMethod === 'pickup' ? '自提地址：114/16 Orion Rd, Lane Cove West, NSW 2066' : (fullAddress || '未提供地址')}</div>
+      <div>${fullAddress || '未提供地址'}</div>
     </div>
   </div>
 
@@ -810,17 +810,10 @@ function OrderDetailModal({
                   {addr.phone || '—'}
                 </div>
               </div>
-              {order.deliveryMethod === 'pickup' ? (
-                <div className="flex items-start gap-2 text-xs text-gray-500">
-                  <MapPin size={14} strokeWidth={1.5} className="flex-shrink-0 mt-0.5" />
-                  <span>自提地址：114/16 Orion Rd, Lane Cove West, NSW 2066</span>
-                </div>
-              ) : (
-                <div className="flex items-start gap-2 text-xs text-gray-600">
-                  <MapPin size={14} strokeWidth={1.5} className="flex-shrink-0 mt-0.5" />
-                  <span>{fullAddress || '未提供地址'}</span>
-                </div>
-              )}
+              <div className="flex items-start gap-2 text-xs text-gray-600">
+                <MapPin size={14} strokeWidth={1.5} className="flex-shrink-0 mt-0.5" />
+                <span>{fullAddress || '未提供地址'}</span>
+              </div>
             </div>
 
             {/* Items */}

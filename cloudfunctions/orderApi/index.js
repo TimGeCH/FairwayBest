@@ -139,11 +139,10 @@ async function createOrder(data, openid) {
     return fail('Delivery address is required');
   }
   if (deliveryMethod === 'pickup') {
-    var contact = data.pickupContact || data.address;
-    if (!contact || !contact.name) {
+    if (!data.address || !data.address.name) {
       return fail('Pickup contact name is required');
     }
-    if (!contact.phone) {
+    if (!data.address.phone) {
       return fail('Pickup contact phone is required');
     }
   }
@@ -178,27 +177,14 @@ async function createOrder(data, openid) {
   var now = db.serverDate();
   var orderNo = generateOrderNo();
 
-  var addressDoc;
-  if (deliveryMethod === 'delivery') {
-    addressDoc = {
-      name: String(data.address.name || ''),
-      phone: String(data.address.phone || ''),
-      streetAddress: String(data.address.streetAddress || data.address.detail || ''),
-      city: String(data.address.city || ''),
-      state: String(data.address.state || data.address.province || ''),
-      postcode: String(data.address.postcode || data.address.district || ''),
-    };
-  } else {
-    var pc = data.pickupContact || data.address || {};
-    addressDoc = {
-      name: String(pc.name || ''),
-      phone: String(pc.phone || ''),
-      streetAddress: '',
-      city: '',
-      state: '',
-      postcode: '',
-    };
-  }
+  var addressDoc = {
+    name: String(data.address.name || ''),
+    phone: String(data.address.phone || ''),
+    streetAddress: String(data.address.streetAddress || data.address.detail || ''),
+    city: String(data.address.city || ''),
+    state: String(data.address.state || data.address.province || ''),
+    postcode: String(data.address.postcode || data.address.district || ''),
+  };
 
   var doc = {
     _openid: openid,
@@ -357,15 +343,14 @@ async function updateOrderDelivery(data, openid) {
       postcode: String(data.address.postcode || ''),
     };
   } else if (data.deliveryMethod === 'pickup') {
-    var pc = data.pickupContact || data.address || {};
-    if (!pc.name) return fail('Pickup contact name is required');
+    if (!data.address || !data.address.name) return fail('Pickup contact name is required');
     addressObj = {
-      name: String(pc.name || ''),
-      phone: String(pc.phone || ''),
-      streetAddress: '',
-      city: '',
-      state: '',
-      postcode: '',
+      name: String(data.address.name || ''),
+      phone: String(data.address.phone || ''),
+      streetAddress: String(data.address.streetAddress || ''),
+      city: String(data.address.city || ''),
+      state: String(data.address.state || ''),
+      postcode: String(data.address.postcode || ''),
     };
   }
 

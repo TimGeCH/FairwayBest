@@ -236,11 +236,6 @@ Page({
 
     that.setData({ submitting: true });
 
-    var pickupContact = isPickup ? {
-      name: that.data.address.name,
-      phone: that.data.address.phone,
-    } : null;
-
     var orderData = {
       items: that.data.cartItems.map(function (item) {
         var variantLabel = '';
@@ -260,8 +255,7 @@ Page({
           quantity: item.quantity,
         };
       }),
-      address: that.data.deliveryMethod === 'delivery' ? that.data.address : null,
-      pickupContact: pickupContact,
+      address: that.data.address,
       shippingFee: that.data.shippingFee,
       deliveryMethod: that.data.deliveryMethod,
       remark: that.data.remark,

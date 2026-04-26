@@ -154,7 +154,7 @@ Page({
     }
 
     that.setData({ savingDelivery: true });
-    var addressData = method === 'delivery' ? that.data.selectedAddress : null;
+    var addressData = that.data.selectedAddress;
 
     cloudData.updateOrderDelivery(that._orderId, method, addressData).then(function () {
       wx.showToast({ title: '已保存', icon: 'success' });
